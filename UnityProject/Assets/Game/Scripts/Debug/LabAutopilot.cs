@@ -167,7 +167,7 @@ namespace UncleExtraction
             if (PlayerControls.Local) { player = PlayerControls.Local.GetComponent<PlayerMotor>(); hands = PlayerControls.Local.GetComponent<PlayerHands>(); }
             if (!player || !hands) { Debug.LogWarning("[Autopilot] sin jugador local todavia"); return; }
             Mode = mode; Running = true; Timeline.Clear();
-            lastNpc = npc.State; lastFalls = player.FallCount; handsOffUntil = -1f; switchedToAnkles = false; lastTarget = null; cartClearedDoor = false; cartNeedsSpace = false; cartTargetsSet = false; emptyAimFailSince = Time.time; emptyApproachUntil = -1f; cartClearing = false; recenterUntil = -1f; offLineLogged = false; zigLogged = false; stuckSince = Time.time; stuckRef = Vector3.zero;
+            lastNpc = npc.State; lastFalls = player.FallCount; handsOffUntil = -1f; switchedToAnkles = false; lastTarget = null; cartClearedDoor = false; cartNeedsSpace = false; cartTargetsSet = false; emptyAimFailSince = Time.time; emptyApproachUntil = -1f; cartClearing = false; recenterUntil = -1f; offLineLogged = false; facadeLogged = false; vanHandLogged = false; zigLogged = false; stuckSince = Time.time; stuckRef = Vector3.zero;
             aimSince = Time.time; nextReport = Time.time + 10f; idleCheckAt = 0f;
             Log($"inicio modo {mode}: tio en {body.Body.position}, jugador en {player.transform.position}");
             routine = StartCoroutine(mode == AutopilotMode.Drag ? DragRun() : mode == AutopilotMode.Cart ? CartRun() : RaceRun());
@@ -584,6 +584,14 @@ namespace UncleExtraction
                 }
                 if (zone.AllPointsInside && !zone.Secured && !NeedsPushingIn()) { yield return CloseStep(); continue; }
 
+                if (CartInVanWithUncle())
+                {   // Sesion 21 (UE-18): carrito vacio y tio adentro de la camioneta. Llevar el carrito al bar no tiene sentido (y con
+                    // el tio acostado tapando el asa alternaba de lado cada segundo): terminar a mano, metiendolo y cerrando.
+                    if (!vanHandLogged) { vanHandLogged = true; cartNeedsSpace = false; Log($"carrito vacio y tio dentro de la camioneta: lo termina de meter a mano"); }
+                    if (HoldingCart()) { Idle(); yield return Tap(Act.ReleaseAll); continue; }
+                    yield return DragStep(DragPath, DragFinalStand, false); continue;
+                }
+                vanHandLogged = false;
                 if (!cart.IsStrapped && cartNeedsSpace)
                 {   // llevar el carrito vacio a un lugar despejado del bar y volver a intentarlo
                     var h = GrabSocket.All.First(s => s.socketId == "cart_handle");
@@ -721,6 +729,17 @@ namespace UncleExtraction
                     goal = besideVan ? new Vector3(Me.x, 0f, L.vanRearZ + 2.2f) : CartPullPath[cartWp];
                 }
                 else offLineLogged = false;
+                // Sesion 21 (UE-18): apretado entre el carrito y la fachada (afuera, lejos de la abertura): primero separarse de
+                // la pared caminando hacia la calle por el costado del carrito; si no, el realineo lo volvia a llevar contra ella.
+                if (Me.z > L.doorZ - 0.7f && Me.z < L.doorZ && Mathf.Abs(Me.x - L.doorX) > 0.9f && Time.time - stuckSince > 1.5f)
+                {
+                    if (!facadeLogged) { facadeLogged = true; Log($"apretado contra la fachada en {Me} (carrito {cc}): se separa de la pared"); }
+                    float sideX = Me.x >= cc.x ? 1f : -1f;
+                    LabInput.Simulated[(int)Act.Effort] = false; MoveWorld(new Vector3(sideX * 0.7f, 0f, -1f));
+                    yield return null; continue;
+                }
+                facadeLogged = false;
+                goal = OffFacade(goal);
                 // Mientras el carrito no cruzo la puerta (z = -2), tirar recto por el centro: en diagonal se traba en el marco.
                 if (cc.z < L.doorZ - 2.0f) cartClearedDoor = true;          // carrito + tio que sobresale, del todo afuera
                 // Sesion 21 (UE-18): ya afuera pero corrido del eje (una sacudida lo dejo contra la fachada): ya paso la puerta.
@@ -747,7 +766,7 @@ namespace UncleExtraction
                 if (cc.z < L.doorZ - 1.2f && skew > 50f && skew < 130f && Time.time - stuckSince <= 2f)
                 {
                     if (!realignLogged) { realignLogged = true; Log($"carrito atravesado en {cc} ({skew:0} grados): lo realinea"); }
-                    Vector3 lead = cc + pullDir.normalized * 1.7f;
+                    Vector3 lead = OffFacade(cc + pullDir.normalized * 1.7f);
                     if (gap > 1.25f) LabInput.SimulatedMove = Vector2.zero; else MoveWorld(lead - Me);
                     yield return null; continue;
                 }
@@ -842,7 +861,7 @@ namespace UncleExtraction
             SetHold(0, aimed); SetHold(1, aimed);
         }
 
-        bool cartClearing, offLineLogged; float recenterUntil = -1f;
+        bool cartClearing, offLineLogged, facadeLogged, vanHandLogged; float recenterUntil = -1f;
         /// El carrito vacio impide cerrar: la camioneta lo informa como objeto en la puerta; una vez empezado, seguir hasta que
         /// el carrito pase 1,5 m de la abertura (si no, al soltarlo vuelve a rodar adentro).
         bool CartBlocksDoorway()
@@ -852,6 +871,20 @@ namespace UncleExtraction
             if (why.StartsWith("van.object_in_door") && why.Contains(cart.name)) return true;
             Vector3 c = Flat(cart.transform.position);
             return cartClearing && !cart.IsStrapped && c.z < L.vanRearZ + 1.5f && Mathf.Abs(c.x - L.vanAxisX) < 1.6f;
+        }
+
+        /// Un destino afuera pegado a la fachada (fuera de la abertura) se corre 0,9 m hacia la calle.
+        Vector3 OffFacade(Vector3 p)
+        {
+            if (p.z < L.doorZ && p.z > L.doorZ - 0.9f && Mathf.Abs(p.x - L.doorX) > 0.8f) p.z = L.doorZ - 0.9f;
+            return p;
+        }
+
+        /// El carrito vacio quedo dentro de la caja de la camioneta y el tio tambien esta ahi (se solto adentro).
+        bool CartInVanWithUncle()
+        {
+            Vector3 c = Flat(cart.transform.position), pel = Flat(body.pelvis.position);
+            return !cart.IsStrapped && c.z < L.vanRearZ + 0.3f && Mathf.Abs(c.x - L.vanAxisX) < 1.4f && pel.z < L.vanRearZ + 1.5f && Mathf.Abs(pel.x - L.vanAxisX) < 1.6f;
         }
 
         bool HoldingCart() => Held(0)?.socketId == "cart_handle" || Held(1)?.socketId == "cart_handle";
