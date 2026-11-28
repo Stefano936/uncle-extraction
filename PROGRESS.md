@@ -2,6 +2,36 @@
 
 ## Sesión 21 · tío de cuerpo completo y luz con volumen · fusionada en `main` (`52bc0f8`)
 
+**Movimiento del tío (pedido de Stefano, 2026-11-28, UE-15):** PR #18 (`claude/s21-anim-tio`, sobre `main` `8408847`).
+- `UncleMotion`: capa física aditiva sobre los objetivos de las articulaciones, en el anfitrión.
+  - Paso según el desplazamiento real de la pelvis (antes se deslizaba con las piernas rectas).
+  - Quieto: respiración, balanceo, cambio de apoyo y cabeza que sigue al jugador.
+  - Agarrado y tirando: inclina el torso hacia donde tira. Cerca de caerse: abre los brazos.
+  - Durante un ataque mandan las poses del ataque.
+  - `-ueOldMotion` la apaga para comparar; `-ueUncleFrom x,z@s` sirve para capturas.
+- Comparativa: [paso antes/después](docs/capturas/sesion21/tio_paso_antes_despues.jpg).
+- Pruebas nuevas `UncleMotionTests` (3): sin pasos quieto, mirada ±45°, camina 8 m y llega, el ataque manda.
+- Bot (UE-18): tres debilidades expuestas por el cambio (fachada ×2, carrito vacío en la camioneta), corregidas.
+
+  | Tanda del bot | Resultado |
+  | --- | --- |
+  | Esta rama con `-ueOldMotion` | 30/30 |
+  | Movimiento nuevo, sin arreglos del bot | 46/50 |
+  | Movimiento nuevo, con arreglos | 39/40 (queda carrito atravesado contra la fachada) |
+
+- Verificación:
+
+  | Comprobación | SHA | Resultado |
+  | --- | --- | --- |
+  | PlayMode completo | `4ed258d` | 182 PASS, 0 FAIL |
+  | EditMode | `4ed258d` | 76 PASS |
+  | Red localhost | `3470f2e` | 4/4 PASS |
+
+- Pendiente:
+  - levantarse sigue siendo instantáneo;
+  - camina inclinado ~30° (ya pasaba antes; corregirlo cambia el arrastre, a decidir);
+  - revisión visual en partida por una persona.
+
 **UE-18, resto (pedido de Stefano, 2026-11-24):** PR #17 fusionado en `main` (`8408847`); **UE-18 cerrada** en Trello con aprobación de Stefano.
 - **Bot que ganaba sin correa** (Cart_Normal articulado, 2/25 en `main`): el carrito vacío quedaba lejos y el bot llevaba al tío a mano. Ahora vuelve a acercar el carrito.
 - **C3:** con el tío ya adentro, el carrito cargado asomaba por la abertura. Ahora el bot lo empuja más adentro.
@@ -218,7 +248,7 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 **Comparativas:** [tío Alta](docs/capturas/sesion21/tio_alta.jpg) · [tío Baja](docs/capturas/sesion21/tio_baja.jpg) · [recorrido Alta](docs/capturas/sesion21/recorrido_alta.jpg) · [recorrido Baja](docs/capturas/sesion21/recorrido_baja.jpg) · [modelo en 4 ángulos](docs/capturas/sesion21/tio_blender_4_angulos.jpg) · clips [antes](docs/capturas/sesion21/clip_antes_a793e8c.webp) / [después](docs/capturas/sesion21/clip_despues_s21.webp).
 
 **Próxima acción exacta:**
-1. Stefano juega `main` (`8408847`): S21 completa y UE-18 cerrada.
+1. Stefano revisa el PR #18 (movimiento del tío) y decide sobre la inclinación al caminar.
 2. Robustecer el rescate del pie en la camioneta (UE-18).
 3. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
 
