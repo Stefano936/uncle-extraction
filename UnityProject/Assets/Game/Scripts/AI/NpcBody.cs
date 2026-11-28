@@ -96,7 +96,11 @@ namespace UncleExtraction
             for (int i = 0; i < colliders.Count; i++) for (int j = i + 1; j < colliders.Count; j++) Physics.IgnoreCollision(colliders[i], colliders[j], true);
             spawnPos = transform.position; spawnRot = transform.rotation;
             SetStrength(true);
+            if (Articulated) { getUp = GetComponent<UncleGetUp>(); if (!getUp) getUp = gameObject.AddComponent<UncleGetUp>(); getUp.Init(this, rb, parts); }
         }
+        UncleGetUp getUp;
+        /// Se esta levantando (secuencia animada en curso; la postura sigue siendo Fallen hasta terminar).
+        public bool GettingUp => getUp && getUp.Active;
 
         public override void OnNetworkSpawn()
         {   // clientes: presentan la pose del anfitrion, no simulan (evita simulaciones contradictorias)
@@ -263,7 +267,7 @@ namespace UncleExtraction
             else if (Posture == NpcPosture.Carried) { Posture = NpcPosture.Fallen; fallenSince = Time.time; }
         }
 
-        public bool CanTryStandUp => Posture == NpcPosture.Fallen && Time.time - fallenSince >= standUpDelay;
+        public bool CanTryStandUp => Posture == NpcPosture.Fallen && Time.time - fallenSince >= standUpDelay && !GettingUp;
 
         /// Se levanta si hay espacio. Simplificacion de prototipo: recoloca el cuerpo de pie (sin animacion).
         static readonly RaycastHit[] standHits = new RaycastHit[12];
@@ -297,7 +301,9 @@ namespace UncleExtraction
                 if (found) break;
             }
             if (!found) { fallenSince = Time.time - standUpDelay + 0.5f; return false; }
-            TeleportTo(p, Quaternion.LookRotation(Forward * FaceSign, Vector3.up)); // conserva el giro de la raiz
+            var standRot = Quaternion.LookRotation(Forward * FaceSign, Vector3.up); // conserva el giro de la raiz
+            if (getUp && UncleGetUp.Enabled) { getUp.Begin(p, standRot); return true; } // sesion 21: se levanta animado (~1,3 s)
+            TeleportTo(p, standRot);
             Posture = NpcPosture.Upright; SetStrength(true);
             Debug.Log("[Npc] stood up");
             return true;
@@ -308,8 +314,19 @@ namespace UncleExtraction
         public bool SetSpawnOverride(Vector3? p) { bool ch = spawnOverride != p; spawnOverride = p; return ch; }
         public Vector3 SpawnPosition => spawnOverride ?? spawnPos;
         public Quaternion SpawnRotation => spawnRot;
+        /// Fin de la secuencia animada: pose exacta de pie, de vuelta a la fisica.
+        public void OnGetUpFinished(Vector3 pos, Quaternion rot)
+        {
+            SetKinematic(false); TeleportTo(pos, rot);
+            Posture = NpcPosture.Upright; SetStrength(true);
+            Debug.Log("[Npc] stood up");
+        }
+        /// Lo agarraron mientras se levantaba: sigue en el piso y vuelve a esperar antes de intentarlo.
+        public void OnGetUpAborted() { fallenSince = Time.time; }
+
         public void ResetState()
         {
+            if (getUp) getUp.Abort("reinicio");
             Posture = NpcPosture.Upright; desiredWalkVelocity = desiredFacing = resistForce = Vector3.zero;
             SetKinematic(false);
             TeleportTo(SpawnPosition, spawnRot);
