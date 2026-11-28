@@ -2,6 +2,24 @@
 
 ## Sesión 21 · tío de cuerpo completo y luz con volumen · fusionada en `main` (`52bc0f8`)
 
+**Levantarse animado (pedido de Stefano, 2026-11-28, UE-15):** PR #19 (`claude/s21-levantarse`, sobre `main` `0f70c02`).
+- `UncleGetUp`: del piso a agachado (0,7 s) y de agachado a de pie (0,6 s), en lugar de aparecer de pie de golpe.
+  - Interpola los ángulos de las articulaciones y rearma la cadena desde la cadera; nada se hunde en el piso.
+  - Durante la secuencia se mueve sin física en el anfitrión; los clientes lo ven por las partes replicadas.
+  - Si lo agarran a mitad de camino, se corta y queda en el piso.
+  - `-ueInstantGetUp` vuelve al comportamiento anterior; `-ueUncleFall s` sirve para capturas.
+- Comparativa: [levantarse antes/después](docs/capturas/sesion21/tio_levantarse_antes_despues.jpg).
+- `UncleGetUpTests`:
+  - cadera 0,16 → 0,60 → 0,94 en 1,31 s; pieza más baja a 0,01 sobre el piso;
+  - agarrarlo a mitad de camino corta la secuencia.
+- Verificación sobre `b6f66d5` (localhost):
+
+  | Comprobación | Resultado |
+  | --- | --- |
+  | PlayMode completo | 184 PASS, 0 FAIL |
+  | Tanda del bot | 30/30 |
+  | Red | 4/4 PASS |
+
 **Movimiento del tío (pedido de Stefano, 2026-11-28, UE-15):** PR #18 fusionado en `main` (`0f70c02`) con aprobación de Stefano.
 - `UncleMotion`: capa física aditiva sobre los objetivos de las articulaciones, en el anfitrión.
   - Paso según el desplazamiento real de la pelvis (antes se deslizaba con las piernas rectas).
@@ -248,7 +266,7 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 **Comparativas:** [tío Alta](docs/capturas/sesion21/tio_alta.jpg) · [tío Baja](docs/capturas/sesion21/tio_baja.jpg) · [recorrido Alta](docs/capturas/sesion21/recorrido_alta.jpg) · [recorrido Baja](docs/capturas/sesion21/recorrido_baja.jpg) · [modelo en 4 ángulos](docs/capturas/sesion21/tio_blender_4_angulos.jpg) · clips [antes](docs/capturas/sesion21/clip_antes_a793e8c.webp) / [después](docs/capturas/sesion21/clip_despues_s21.webp).
 
 **Próxima acción exacta:**
-1. Stefano juega `main` (`0f70c02`) y decide sobre la inclinación al caminar y la animación de levantarse.
+1. Stefano revisa el PR #19 (levantarse) y decide sobre la inclinación al caminar.
 2. Robustecer el rescate del pie en la camioneta (UE-18).
 3. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
 
