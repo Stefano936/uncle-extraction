@@ -2,7 +2,7 @@
 
 ## Sesión 21 · tío de cuerpo completo y luz con volumen · fusionada en `main` (`52bc0f8`)
 
-**Levantarse animado (pedido de Stefano, 2026-11-28, UE-15):** PR #19 (`claude/s21-levantarse`, sobre `main` `0f70c02`).
+**Levantarse animado (pedido de Stefano, 2026-11-28, UE-15):** PR #19 fusionado en `main` (`49deb4d`) con aprobación de Stefano.
 - `UncleGetUp`: del piso a agachado (0,7 s) y de agachado a de pie (0,6 s), en lugar de aparecer de pie de golpe.
   - Interpola los ángulos de las articulaciones y rearma la cadena desde la cadera; nada se hunde en el piso.
   - Durante la secuencia se mueve sin física en el anfitrión; los clientes lo ven por las partes replicadas.
@@ -266,7 +266,7 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 **Comparativas:** [tío Alta](docs/capturas/sesion21/tio_alta.jpg) · [tío Baja](docs/capturas/sesion21/tio_baja.jpg) · [recorrido Alta](docs/capturas/sesion21/recorrido_alta.jpg) · [recorrido Baja](docs/capturas/sesion21/recorrido_baja.jpg) · [modelo en 4 ángulos](docs/capturas/sesion21/tio_blender_4_angulos.jpg) · clips [antes](docs/capturas/sesion21/clip_antes_a793e8c.webp) / [después](docs/capturas/sesion21/clip_despues_s21.webp).
 
 **Próxima acción exacta:**
-1. Stefano revisa el PR #19 (levantarse) y decide sobre la inclinación al caminar.
+1. Stefano juega `main` (`49deb4d`) y decide sobre la inclinación al caminar.
 2. Robustecer el rescate del pie en la camioneta (UE-18).
 3. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
 
