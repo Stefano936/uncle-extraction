@@ -723,6 +723,9 @@ namespace UncleExtraction
                 else offLineLogged = false;
                 // Mientras el carrito no cruzo la puerta (z = -2), tirar recto por el centro: en diagonal se traba en el marco.
                 if (cc.z < L.doorZ - 2.0f) cartClearedDoor = true;          // carrito + tio que sobresale, del todo afuera
+                // Sesion 21 (UE-18): ya afuera pero corrido del eje (una sacudida lo dejo contra la fachada): ya paso la puerta.
+                // Antes seguia tratandolo como trabado en el marco y lo empujaba contra la pared 100+ s.
+                else if (cc.z < L.doorZ - 0.6f && Mathf.Abs(cc.x - L.doorX) > 1.2f) cartClearedDoor = true;
                 else if (cc.z > L.doorZ + 1.0f) cartClearedDoor = false;
                 if (!cartClearedDoor && Me.z < L.doorZ + 2.8f)
                 {   // antes de la puerta, recentrar el carrito en x; dentro del marco, tirar recto
@@ -756,7 +759,7 @@ namespace UncleExtraction
                     LookAt(handle.Position); LabInput.Simulated[(int)Act.Effort] = true; MoveWorld(Flat(cc - Me));
                     yield return null; continue;
                 }
-                if (Time.time - stuckSince > 3f && Mathf.Abs(cc.z - L.doorZ) <= 1.6f)
+                if (Time.time - stuckSince > 3f && Mathf.Abs(cc.z - L.doorZ) <= 1.6f && Mathf.Abs(cc.x - L.doorX) < 1.2f)
                 {
                     unjamUntil = Time.time + 1.8f; stuckSince = Time.time; stuckRef = cc;
                     Log($"carrito trabado en la puerta en {cc} (yaw {cart.transform.eulerAngles.y:0}): lo empuja hacia adentro y vuelve a tirar alineado");
