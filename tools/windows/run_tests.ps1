@@ -22,7 +22,7 @@ try {
     $xml = Join-Path $LogDir "tests_${pl}_$Tag.xml"; $log = Join-Path $LogDir "tests_${pl}_$Tag.log"
     $a = @('-batchmode', '-nographics', '-projectPath', "`"$Project`"", '-logFile', "`"$log`"", '-runTests', '-testPlatform', $pl, '-testResults', "`"$xml`"")
     if ($Filter) { $a += @('-testFilter', "`"$Filter`"") }
-    if ($Extra.Count) { $a += $Extra }  # sesion 21: argumentos del juego para A/B (p. ej. -ueOldBody)
+    if ($Extra.Count) { $a += $Extra }  # sesion 21: argumentos del juego para A/B (p. ej. -ueOldMotion)
     $p = Start-Tracked $U.FullName $a
     if (-not $p.WaitForExit(90 * 60 * 1000)) { Stop-AllTracked; Write-Host "$pl TIMEOUT"; $exit = 1; continue }
     # Sesion 21 (UE-18): con errores de compilacion Unity puede correr las pruebas con los ensamblados ANTERIORES y escribir

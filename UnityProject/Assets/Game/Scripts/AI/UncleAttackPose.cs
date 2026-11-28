@@ -38,7 +38,16 @@ namespace UncleExtraction
         Pose rest;
         public bool HasRestPose => rest != null && rest.targets.Length > 0;
 
-        void Start() { if (body && body.Articulated && LowerArms) rest = BuildRest(); }
+        UncleMotion motion;
+        void Start()
+        {
+            if (body && body.Articulated && LowerArms) rest = BuildRest();
+            if (body && body.Articulated)
+            {   // sesion 21: capa de movimiento propio (paso, respiracion, mirada, resistencia, equilibrio), con el mismo reposo
+                motion = GetComponent<UncleMotion>(); if (!motion) motion = gameObject.AddComponent<UncleMotion>();
+                motion.Init(body, brain);
+            }
+        }
 
         Pose BuildRest()
         {
@@ -96,6 +105,8 @@ namespace UncleExtraction
             bool shaking = pose == shakeStrike && pose != null;
             float k = 1f - Mathf.Exp(-rate * Time.fixedDeltaTime);
             ActivePose = pose != null && pose != rest ? pose.name : ""; // el reposo con brazos bajos no cuenta como pose activa
+            bool attacking = brain && (brain.State == NpcState.Windup || brain.State == NpcState.Attack);
+            if (motion) motion.Step(Time.fixedDeltaTime, !attacking);
             for (int i = 0; i < parts.Length; i++)
             {
                 var p = parts[i]; if (!p || !p.joint) continue;
@@ -107,7 +118,7 @@ namespace UncleExtraction
                     current[i] = goal;
                 }
                 else current[i] = Quaternion.Slerp(current[i], goal, k);
-                p.joint.targetRotation = current[i];
+                p.joint.targetRotation = motion ? motion.Apply(i, current[i]) : current[i];
             }
         }
 

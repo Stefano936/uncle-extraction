@@ -2,7 +2,7 @@
 
 ## Sesión 21 · tío de cuerpo completo y luz con volumen · fusionada en `main` (`52bc0f8`)
 
-**Movimiento del tío (pedido de Stefano, 2026-11-28, UE-15):** PR #18 (`claude/s21-anim-tio`, sobre `main` `8408847`).
+**Movimiento del tío (pedido de Stefano, 2026-11-28, UE-15):** PR #18 fusionado en `main` (`0f70c02`) con aprobación de Stefano.
 - `UncleMotion`: capa física aditiva sobre los objetivos de las articulaciones, en el anfitrión.
   - Paso según el desplazamiento real de la pelvis (antes se deslizaba con las piernas rectas).
   - Quieto: respiración, balanceo, cambio de apoyo y cabeza que sigue al jugador.
@@ -248,7 +248,7 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 **Comparativas:** [tío Alta](docs/capturas/sesion21/tio_alta.jpg) · [tío Baja](docs/capturas/sesion21/tio_baja.jpg) · [recorrido Alta](docs/capturas/sesion21/recorrido_alta.jpg) · [recorrido Baja](docs/capturas/sesion21/recorrido_baja.jpg) · [modelo en 4 ángulos](docs/capturas/sesion21/tio_blender_4_angulos.jpg) · clips [antes](docs/capturas/sesion21/clip_antes_a793e8c.webp) / [después](docs/capturas/sesion21/clip_despues_s21.webp).
 
 **Próxima acción exacta:**
-1. Stefano revisa el PR #18 (movimiento del tío) y decide sobre la inclinación al caminar.
+1. Stefano juega `main` (`0f70c02`) y decide sobre la inclinación al caminar y la animación de levantarse.
 2. Robustecer el rescate del pie en la camioneta (UE-18).
 3. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
 
