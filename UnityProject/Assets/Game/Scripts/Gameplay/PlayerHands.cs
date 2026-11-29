@@ -442,7 +442,9 @@ namespace UncleExtraction
             {
                 if (s || down || lastRejectedAt >= pendingFrom[hand]) rig.CancelPulse();
                 float strain = s && !down ? Mathf.InverseLerp(0.6f, 1f, Tension01(hand)) : 0f;
-                rig.Set(down ? 0.05f : s ? 1f : pending ? 0.48f : 0.15f, s == null ? sleeveFree : c, strain, hand);
+                // sesion 21 (UE-15): la mano toma la forma de la superficie (cinturon, ropa, brazo, asa, vaso); pendiente ya se prepara
+                var grip = down ? HandGrip.Open : HandRig.GripFor(s ? s.socketId : pending && Candidate ? Candidate.socketId : null);
+                rig.Set(down ? 0.05f : s ? 1f : pending ? 0.48f : 0.15f, s == null ? sleeveFree : c, strain, hand, grip);
             }
             else if (r) r.material.color = c;
         }
