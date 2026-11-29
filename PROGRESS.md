@@ -15,7 +15,7 @@
   - `HandGripTests` y las pruebas de agarre: 46/46 PASS.
   - Bot: 20/20.
   - Suite completa: `Narrow` falló una vez (intermitente).
-  - `net_smoke`: **BLOCKED (entorno)**. Fallaron coop, repeat y party4 con latencia de hasta 1 s en localhost; `main` (`f21eec9`) también falló en ese momento. Repetir con la pantalla encendida.
+  - `net_smoke -Scenario all` (localhost): **PASS 20/20** con builds QA y desarrollo de `70896da`, rtt 7–11 ms (repetición del 2026-11-29 11:46). La tanda anterior había dado BLOCKED por el entorno: latencia de hasta 1 s, y `main` también falló en ese momento. LAN e internet: NOT_RUN.
   - LAN, internet y revisión humana: NOT_RUN.
 
 **Inclinación al caminar (pedido de Stefano, 2026-11-28, UE-15):** [PR #20](https://github.com/Stefano936/uncle-extraction/pull/20) fusionado en `main` (`f21eec9`) con aprobación de Stefano.
@@ -295,7 +295,7 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 **Comparativas:** [tío Alta](docs/capturas/sesion21/tio_alta.jpg) · [tío Baja](docs/capturas/sesion21/tio_baja.jpg) · [recorrido Alta](docs/capturas/sesion21/recorrido_alta.jpg) · [recorrido Baja](docs/capturas/sesion21/recorrido_baja.jpg) · [modelo en 4 ángulos](docs/capturas/sesion21/tio_blender_4_angulos.jpg) · clips [antes](docs/capturas/sesion21/clip_antes_a793e8c.webp) / [después](docs/capturas/sesion21/clip_despues_s21.webp).
 
 **Próxima acción exacta:**
-1. Repetir `net_smoke -Scenario coop,race,repeat,party4` con la pantalla encendida (PR #21) y, si pasa, que Stefano lo revise.
+1. PR #21 listo para revisión de Stefano: pruebas, bot y `net_smoke` 20/20 en PASS. Falta probarlo jugando con una persona.
 2. Stefano juega `main` (`f21eec9`) y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 2. Robustecer el rescate del pie en la camioneta (UE-18).
 3. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
