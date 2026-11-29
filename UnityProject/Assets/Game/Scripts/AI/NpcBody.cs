@@ -237,7 +237,14 @@ namespace UncleExtraction
             // Sesion 21 (UE-15): cuando camina por su cuenta los pies acompanan el paso; la friccion se opone solo a la diferencia
             // con la marcha que quiere. Antes frenaba tambien su propio caminar en el punto de apoyo y ese par lo volcaba ~30
             // grados hacia adelante. Agarrado no camina (desiredWalkVelocity = 0): el roce frente a un tiron no cambia.
-            if (!OldLean) { Vector3 want = Vector3.ClampMagnitude(desiredWalkVelocity, LabBalance.EscapeSpeedCap); want.y = 0f; hv -= want; }
+            // Solo se descuenta la parte de la velocidad que YA va en la direccion de la marcha (hasta la marcha deseada): frenado
+            // contra un obstaculo la friccion no lo empuja (no es un motor extra) y lo lateral se sigue frenando entero.
+            if (!OldLean)
+            {
+                Vector3 want = Vector3.ClampMagnitude(desiredWalkVelocity, LabBalance.EscapeSpeedCap); want.y = 0f;
+                float wm = want.magnitude;
+                if (wm > 1e-3f) { Vector3 dir = want / wm; hv -= dir * Mathf.Clamp(Vector3.Dot(hv, dir), 0f, wm); }
+            }
             float speed = hv.magnitude;
             if (speed > 1e-3f && f > 0f)
             {
