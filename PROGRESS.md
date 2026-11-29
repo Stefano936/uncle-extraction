@@ -2,6 +2,22 @@
 
 ## Sesión 21 · tío de cuerpo completo y luz con volumen · fusionada en `main` (`52bc0f8`)
 
+**Manos según la superficie (pedido de Stefano, 2026-11-29, UE-15):** [PR #21](https://github.com/Stefano936/uncle-extraction/pull/21) abierto (`claude/s21-manos`). Espera la aprobación de Stefano.
+- `HandRig` da una forma de mano distinta según el punto agarrado:
+  - cinturón: gancho;
+  - ropa: puño con la tela;
+  - brazo o pierna: rodea algo grueso;
+  - asa, manija o silla: puño cerrado;
+  - vaso: mano de costado.
+- Es solo presentación. `-ueOldHands` vuelve a la mano única; `-ueGrabTour carpeta` captura cada agarre real ([antes/después](docs/capturas/sesion21/manos_antes_despues.jpg)).
+- Desde los ojos del propio jugador, el puño de la manga tapa casi toda la mano. Que se vea mejor queda como siguiente paso.
+- Verificación:
+  - `HandGripTests` y las pruebas de agarre: 46/46 PASS.
+  - Bot: 20/20.
+  - Suite completa: `Narrow` falló una vez (intermitente).
+  - `net_smoke`: **BLOCKED (entorno)**. Fallaron coop, repeat y party4 con latencia de hasta 1 s en localhost; `main` (`f21eec9`) también falló en ese momento. Repetir con la pantalla encendida.
+  - LAN, internet y revisión humana: NOT_RUN.
+
 **Inclinación al caminar (pedido de Stefano, 2026-11-28, UE-15):** [PR #20](https://github.com/Stefano936/uncle-extraction/pull/20) fusionado en `main` (`f21eec9`) con aprobación de Stefano.
 - Causa: la fricción de los pies (`NpcBody.Hover`) frenaba también su propia marcha y lo volcaba hacia adelante.
 - Ahora la fricción descuenta solo la velocidad que ya va en la dirección de la marcha, sin pasar de la marcha deseada.
@@ -279,7 +295,8 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 **Comparativas:** [tío Alta](docs/capturas/sesion21/tio_alta.jpg) · [tío Baja](docs/capturas/sesion21/tio_baja.jpg) · [recorrido Alta](docs/capturas/sesion21/recorrido_alta.jpg) · [recorrido Baja](docs/capturas/sesion21/recorrido_baja.jpg) · [modelo en 4 ángulos](docs/capturas/sesion21/tio_blender_4_angulos.jpg) · clips [antes](docs/capturas/sesion21/clip_antes_a793e8c.webp) / [después](docs/capturas/sesion21/clip_despues_s21.webp).
 
 **Próxima acción exacta:**
-1. Stefano juega `main` (`f21eec9`) y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
+1. Repetir `net_smoke -Scenario coop,race,repeat,party4` con la pantalla encendida (PR #21) y, si pasa, que Stefano lo revise.
+2. Stefano juega `main` (`f21eec9`) y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 2. Robustecer el rescate del pie en la camioneta (UE-18).
 3. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
 
