@@ -58,12 +58,28 @@ namespace UncleExtraction
                 string file = Path.Combine(dir, id + ".png");
                 ScreenCapture.CaptureScreenshot(file);
                 var rig = hands.Rig(1);
+                if (rig) Zoom(rig.transform.position, Path.Combine(dir, id + "_cerca.png")); // la mano de cerca, desde el mismo ojo
+
                 Debug.Log($"[GrabTour] {id} {res} mano={(rig ? rig.Grip.ToString() : "-")} {file}");
                 yield return null; yield return null;
             }
             hands.ReleaseAll(ReleaseReason.Debug);
             yield return null;
             Application.Quit();
+        }
+
+        static void Zoom(Vector3 at, string file)
+        {
+            var main = Camera.main; if (!main) return;
+            var go = new GameObject("GrabTourZoom"); var c = go.AddComponent<Camera>(); c.CopyFrom(main);
+            go.transform.position = main.transform.position; go.transform.rotation = Quaternion.LookRotation(at - main.transform.position);
+            c.fieldOfView = 16f; c.nearClipPlane = 0.02f;
+            var rt = new RenderTexture(800, 600, 24); c.targetTexture = rt; c.Render();
+            var prev = RenderTexture.active; RenderTexture.active = rt;
+            var tex = new Texture2D(800, 600, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, 800, 600), 0, 0); tex.Apply();
+            RenderTexture.active = prev; c.targetTexture = null;
+            File.WriteAllBytes(file, tex.EncodeToPNG());
+            Destroy(tex); rt.Release(); Destroy(rt); Destroy(go);
         }
     }
 }
