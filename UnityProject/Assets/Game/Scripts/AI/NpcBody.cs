@@ -24,6 +24,8 @@ namespace UncleExtraction
         public float walkAccel = 6f;
         [Header("Articulado (vacio = cuerpo central)")]
         public RagdollPart[] parts = new RagdollPart[0];
+        /// -ueOldLean: friccion de los pies contra toda la velocidad, tambien la de su propio caminar (comparar la inclinacion).
+        public static bool OldLean => QaArgs.Has("-ueOldLean");
         public float footFriction = 0.42f; // mu de los pies sostenidos por el resorte: promedio tio 0,25 / piso 0,6, como el central apoyado
         public float hoverHeight = 0.92f, hoverK = 9000f, hoverC = 900f; // altura del centro de la pelvis de pie (m) y resorte (N/m, N*s/m)
 
@@ -232,6 +234,17 @@ namespace UncleExtraction
             Vector3 hv = Vector3.zero; float m = 0f;
             foreach (var b in bodies) { hv += b.linearVelocity * b.mass; m += b.mass; }
             hv /= Mathf.Max(m, 1e-3f); hv.y = 0f;
+            // Sesion 21 (UE-15): cuando camina por su cuenta los pies acompanan el paso; la friccion se opone solo a la diferencia
+            // con la marcha que quiere. Antes frenaba tambien su propio caminar en el punto de apoyo y ese par lo volcaba ~30
+            // grados hacia adelante. Agarrado no camina (desiredWalkVelocity = 0): el roce frente a un tiron no cambia.
+            // Solo se descuenta la parte de la velocidad que YA va en la direccion de la marcha (hasta la marcha deseada): frenado
+            // contra un obstaculo la friccion no lo empuja (no es un motor extra) y lo lateral se sigue frenando entero.
+            if (!OldLean)
+            {
+                Vector3 want = Vector3.ClampMagnitude(desiredWalkVelocity, LabBalance.EscapeSpeedCap); want.y = 0f;
+                float wm = want.magnitude;
+                if (wm > 1e-3f) { Vector3 dir = want / wm; hv -= dir * Mathf.Clamp(Vector3.Dot(hv, dir), 0f, wm); }
+            }
             float speed = hv.magnitude;
             if (speed > 1e-3f && f > 0f)
             {

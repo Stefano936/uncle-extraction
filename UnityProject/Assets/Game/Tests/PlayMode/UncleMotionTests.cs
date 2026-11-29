@@ -55,22 +55,24 @@ namespace UncleExtraction.Tests
             PlacePlayer(new Vector3(-5f, 0f, 6f), 0f); // lejos: sin agarres ni ataques
             Vector3 start = new Vector3(L.doorX + 0.2f, 0f, L.doorZ + 2.5f);
             body.TeleportTo(start, Quaternion.LookRotation(Vector3.back * body.FaceSign, Vector3.up)); // de espaldas a su banco
-            float maxAmp = 0f, t0 = Time.time, travelled = 0f, maxYawRate = 0f; Vector3 last = body.Body.position; int fast = 0, frames = 0;
+            float maxAmp = 0f, t0 = Time.time, travelled = 0f, maxYawRate = 0f, tiltSum = 0f, maxTilt = 0f; int tiltN = 0; Vector3 last = body.Body.position; int fast = 0, frames = 0;
             while (Time.time - t0 < 12f)
             {
                 yield return new WaitForFixedUpdate();
                 Vector3 p = body.Body.position; Vector3 d = p - last; d.y = 0f; travelled += d.magnitude; last = p;
                 float sp = d.magnitude / Time.fixedDeltaTime;
-                if (sp > 0.4f) { maxAmp = Mathf.Max(maxAmp, motion.GaitAmplitude); }
+                if (sp > 0.4f) { maxAmp = Mathf.Max(maxAmp, motion.GaitAmplitude); if (body.Posture == NpcPosture.Upright && npc.State == NpcState.Escape) { tiltSum += body.TiltDeg; tiltN++; maxTilt = Mathf.Max(maxTilt, body.TiltDeg); } }
                 float yawRate = Mathf.Abs(body.Body.angularVelocity.y) * Mathf.Rad2Deg; frames++;
                 if (body.Posture == NpcPosture.Upright) { maxYawRate = Mathf.Max(maxYawRate, yawRate); if (yawRate > 200f) fast++; }
                 if (npc.State == NpcState.Loiter && Vector3.Distance(p, body.SpawnPosition) < 1.2f && Time.time - t0 > 2f) break;
             }
-            Debug.Log($"[Motion] caminata: {travelled:0.0} m en {Time.time - t0:0.0} s, paso max {maxAmp:0.00}, giro max {maxYawRate:0} grados/s ({fast} cuadros > 200), postura {body.Posture}, estado {npc.State}");
+            float meanTilt = tiltN > 0 ? tiltSum / tiltN : 0f;
+            Debug.Log($"[Motion] caminata: {travelled:0.0} m en {Time.time - t0:0.0} s, paso max {maxAmp:0.00}, inclinacion media {meanTilt:0.0} max {maxTilt:0.0} grados, giro max {maxYawRate:0} grados/s ({fast} cuadros > 200), postura {body.Posture}, estado {npc.State}");
             Assert.Greater(travelled, 2f, "camina");
             Assert.Greater(maxAmp, 0.4f, "al desplazarse da pasos");
             Assert.Less(Vector3.Distance(body.Body.position, body.SpawnPosition), 1.5f, "llega a su banco caminando");
             Assert.Less(fast, frames / 10, "no gira sobre si mismo");
+            Assert.Less(meanTilt, 15f, "camina erguido, no volcado hacia adelante (UE-15)");
         }
 
         [UnityTest]
