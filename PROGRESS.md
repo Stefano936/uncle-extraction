@@ -2,6 +2,19 @@
 
 ## Sesión 21 · tío de cuerpo completo y luz con volumen · fusionada en `main` (`52bc0f8`)
 
+**Inclinación al caminar (pedido de Stefano, 2026-11-28, UE-15):** [PR #20](https://github.com/Stefano936/uncle-extraction/pull/20) abierto (`claude/s21-inclinacion`, `5faabf4`). Espera la aprobación de Stefano.
+- Causa: la fricción de los pies (`NpcBody.Hover`) frenaba también su propia marcha y lo volcaba hacia adelante.
+- Ahora la fricción descuenta solo la velocidad que ya va en la dirección de la marcha, sin pasar de la marcha deseada.
+  - Frenado contra un obstáculo, la fricción no lo empuja.
+  - `-ueOldLean` restaura la fricción anterior para comparar.
+- Inclinación media al caminar: 17,3° → 7,6° ([antes/después](docs/capturas/sesion21/tio_inclinacion_antes_despues.jpg)).
+- **Cambio de juego para decidir:** el escape articulado de la vereda a la puerta baja de 8,2 s a 4,2 s, porque ahora camina a la velocidad de diseño. El tío de cápsula y la resistencia al arrastrarlo no cambian.
+- Verificación:
+  - EditMode 76/77 y PlayMode 184/185 PASS (1 omitida en cada uno).
+  - Bot ×6: 29/30 (con `-ueOldLean`: 28/30).
+  - `net_smoke` coop/race/repeat/party4: PASS (localhost).
+  - LAN, internet y revisión humana: NOT_RUN.
+
 **Levantarse animado (pedido de Stefano, 2026-11-28, UE-15):** PR #19 fusionado en `main` (`49deb4d`) con aprobación de Stefano.
 - `UncleGetUp`: del piso a agachado (0,7 s) y de agachado a de pie (0,6 s), en lugar de aparecer de pie de golpe.
   - Interpola los ángulos de las articulaciones y rearma la cadena desde la cadera; nada se hunde en el piso.
@@ -266,7 +279,7 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 **Comparativas:** [tío Alta](docs/capturas/sesion21/tio_alta.jpg) · [tío Baja](docs/capturas/sesion21/tio_baja.jpg) · [recorrido Alta](docs/capturas/sesion21/recorrido_alta.jpg) · [recorrido Baja](docs/capturas/sesion21/recorrido_baja.jpg) · [modelo en 4 ángulos](docs/capturas/sesion21/tio_blender_4_angulos.jpg) · clips [antes](docs/capturas/sesion21/clip_antes_a793e8c.webp) / [después](docs/capturas/sesion21/clip_despues_s21.webp).
 
 **Próxima acción exacta:**
-1. Stefano juega `main` (`49deb4d`) y decide sobre la inclinación al caminar.
+1. Stefano revisa el [PR #20](https://github.com/Stefano936/uncle-extraction/pull/20) (inclinación). Decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 2. Robustecer el rescate del pie en la camioneta (UE-18).
 3. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
 
