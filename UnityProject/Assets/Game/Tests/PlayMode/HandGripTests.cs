@@ -79,5 +79,27 @@ namespace UncleExtraction.Tests
             Assert.Greater(Mathf.DeltaAngle(barPose, beltPose), 15f, "en el cinturon la muñeca baja (gancho)");
             hands.ReleaseAll(ReleaseReason.Debug); hands.DebugHoldRight = null;
         }
+
+        /// Desde los ojos del propio jugador el puño de la manga tapaba la mano al agarrar: agarrando, la mano apunta desde el
+        /// hombro y la manga se corre hacia atras (la muñeca queda a la vista); al soltar vuelve a la pose de reposo.
+        [UnityTest]
+        public IEnumerator Grabbing_TurnsTheHandFromTheShoulder_AndPullsTheSleeveBack()
+        {
+            var rig = hands.Rig(1); var t = hands.HandVisual(1); var cam = hands.cam;
+            Assert.IsNotNull(rig); Assert.IsNotNull(cam); Assert.IsTrue(HandRig.ShoulderAim);
+            var sleeve = rig.transform.Find("GripPose/SleeveRoot"); Assert.IsNotNull(sleeve);
+            yield return GrabWithRight("cart_handle");
+            float aimed = Vector3.Angle(t.forward, cam.transform.forward);
+            Vector3 palm = cam.WorldToViewportPoint(rig.transform.Find("GripPose/Palm").position), cuff = cam.WorldToViewportPoint(rig.Cuff.transform.position);
+            Debug.Log($"[Grip] agarrando: angulo con la mirada {aimed:0.0}, manga {sleeve.localPosition.z:0.000}, palma-puño en pantalla {Vector2.Distance(palm, cuff):0.000}");
+            Assert.Greater(aimed, 10f, "la mano apunta desde el hombro, no hacia donde mira la camara");
+            Assert.Less(sleeve.localPosition.z, -0.06f, "la manga se corre hacia atras");
+            Assert.Greater(Vector2.Distance(palm, cuff), 0.03f, "el puño no queda encima de la palma en pantalla");
+            hands.DebugHoldRight = false; hands.ReleaseAll(ReleaseReason.Debug);
+            yield return new WaitForSeconds(1.2f);
+            Assert.Less(Vector3.Angle(t.forward, cam.transform.forward), 3f, "suelta: vuelve a la pose de reposo");
+            Assert.Greater(sleeve.localPosition.z, -0.01f, "suelta: la manga vuelve");
+            hands.DebugHoldRight = null;
+        }
     }
 }
