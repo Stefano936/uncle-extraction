@@ -4,6 +4,20 @@
 
 **Manos según la superficie (pedido de Stefano, 2026-11-29, UE-15):** [PR #21](https://github.com/Stefano936/uncle-extraction/pull/21) fusionado en `main` (`398149e`) con aprobación de Stefano.
 
+**Poses por ataque (UE-15, 2026-11-30):** [PR #23](https://github.com/Stefano936/uncle-extraction/pull/23) abierto. Espera la aprobación de Stefano para fusionar. A la pose de cada ataque se le suma el torso, la cabeza y la extremidad libre:
+- manotazo: giro del torso y el otro brazo de contrapeso;
+- empujón: se echa atrás y se tira adelante;
+- patada: se inclina atrás y abre los brazos;
+- sacudida: cabeza atrás.
+
+Se espeja por lado, nunca mueve una extremidad que un jugador tiene sujeta y no cambia el golpe ni los tiempos. `-ueOldAttackPoses` vuelve a las poses anteriores para comparar; `-ueAttackTour carpeta` guarda las capturas ([antes/después](docs/capturas/sesion21/poses_ataque_antes_despues.jpg)).
+
+Verificación:
+- Suites: EditMode 76/77 y PlayMode 199/200 (las omitidas de siempre), con las pruebas nuevas `Silhouette_*`. `net_smoke all` localhost: 20/20 PASS.
+- Bot: en la primera tanda NoCart falló 4/12. La A/B aislada e intercalada dio 1/10 con las poses nuevas y 1/10 con las viejas: ruido, no regresión.
+- El empujón casi no se distingue en la imagen, y la pierna de la patada apenas sube, igual que antes (hallazgo).
+- LAN, internet y una partida jugada por una persona: NOT_RUN.
+
 **Mano propia a la vista (pedido de Stefano, 2026-11-29, UE-15):** [PR #22](https://github.com/Stefano936/uncle-extraction/pull/22) fusionado en `main` (`addd57b`) con aprobación de Stefano. Mientras agarra, la mano apunta desde el hombro y la manga se corre 7,5 cm atrás, así que se ven la muñeca y el dorso (`-ueOldHandView` para comparar). Pruebas de agarre 3/3. Suite: EditMode 76/77, PlayMode 186/188 (`Narrow` por tiempo). Bot A/B en la misma máquina: 45/50 la nueva frente a 46/50 la anterior, con fallos por tiempo en las dos. `net_smoke all` localhost: 19/20; `coop` falló con latencia de 1 s y en la repetición dio 3/3 PASS. LAN, internet y una partida jugada por una persona: NOT_RUN.
 - `HandRig` da una forma de mano distinta según el punto agarrado:
   - cinturón: gancho;
@@ -297,7 +311,7 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 **Comparativas:** [tío Alta](docs/capturas/sesion21/tio_alta.jpg) · [tío Baja](docs/capturas/sesion21/tio_baja.jpg) · [recorrido Alta](docs/capturas/sesion21/recorrido_alta.jpg) · [recorrido Baja](docs/capturas/sesion21/recorrido_baja.jpg) · [modelo en 4 ángulos](docs/capturas/sesion21/tio_blender_4_angulos.jpg) · clips [antes](docs/capturas/sesion21/clip_antes_a793e8c.webp) / [después](docs/capturas/sesion21/clip_despues_s21.webp).
 
 **Próxima acción exacta:**
-1. PR #22 fusionado. Siguiente: probar las manos (formas por superficie y vista desde el hombro) jugando con una persona.
+1. Fusionar el PR #23 (poses por ataque) si Stefano lo aprueba. Después, probar jugando con una persona las manos (formas por superficie y vista desde el hombro) y si los ataques se leen.
 2. Stefano juega `main` (`f21eec9`) y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 2. Robustecer el rescate del pie en la camioneta (UE-18).
 3. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
