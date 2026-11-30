@@ -4,7 +4,7 @@
 
 **Manos según la superficie (pedido de Stefano, 2026-11-29, UE-15):** [PR #21](https://github.com/Stefano936/uncle-extraction/pull/21) fusionado en `main` (`398149e`) con aprobación de Stefano.
 
-**Mano propia a la vista (pedido de Stefano, 2026-11-29, UE-15):** [PR #22](https://github.com/Stefano936/uncle-extraction/pull/22) fusionado en `main` (`addd57b`) con aprobación de Stefano. Mientras agarra, la mano apunta desde el hombro y la manga se corre 7,5 cm atrás, así que se ven la muñeca y el dorso (`-ueOldHandView` para comparar). Pruebas de agarre 3/3. Suite: EditMode 76/77, PlayMode 186/188 (`Narrow` por tiempo). Bot A/B en la misma máquina: 45/50 la nueva frente a 46/50 la anterior, con fallos por tiempo en las dos. `net_smoke all` localhost: 19/20; `coop` falló con latencia de 1 s y en la repetición dio 3/3 PASS. LAN, internet y una partida jugada por una persona: NOT_RUN. Espera la aprobación de Stefano.
+**Mano propia a la vista (pedido de Stefano, 2026-11-29, UE-15):** [PR #22](https://github.com/Stefano936/uncle-extraction/pull/22) fusionado en `main` (`addd57b`) con aprobación de Stefano. Mientras agarra, la mano apunta desde el hombro y la manga se corre 7,5 cm atrás, así que se ven la muñeca y el dorso (`-ueOldHandView` para comparar). Pruebas de agarre 3/3. Suite: EditMode 76/77, PlayMode 186/188 (`Narrow` por tiempo). Bot A/B en la misma máquina: 45/50 la nueva frente a 46/50 la anterior, con fallos por tiempo en las dos. `net_smoke all` localhost: 19/20; `coop` falló con latencia de 1 s y en la repetición dio 3/3 PASS. LAN, internet y una partida jugada por una persona: NOT_RUN.
 - `HandRig` da una forma de mano distinta según el punto agarrado:
   - cinturón: gancho;
   - ropa: puño con la tela;
