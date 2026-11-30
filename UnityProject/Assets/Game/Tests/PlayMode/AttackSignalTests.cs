@@ -238,6 +238,75 @@ namespace UncleExtraction.Tests
             if (body.Articulated) Assert.Less(JointStretch(), 0.06f, "sin uniones estiradas despues del ataque");
             Assert.IsFalse(tg.Visible, "el aviso se apaga al terminar");
         }
+
+        float ChestAngle(Quaternion a, Quaternion b) => Quaternion.Angle(a, b);
+        Quaternion ChestLocal() { var c = body.parts.First(p => p.role == "chest"); return Quaternion.Inverse(body.transform.rotation) * c.transform.rotation; }
+        Vector3 UpperArmsSpread()
+        {   // angulo de cada brazo con la vertical (abiertos para equilibrarse en la patada)
+            var arms = body.parts.Where(p => p.role.StartsWith("upper_arm")).Select(p => Vector3.Angle(p.transform.up, Vector3.down)).ToArray();
+            return new Vector3(arms.Length > 0 ? arms[0] : 0f, arms.Length > 1 ? arms[1] : 0f, 0f);
+        }
+
+        /// Sesion 21 (UE-15): la silueta distingue cada ataque, no solo la extremidad que golpea. Manotazo: el torso gira
+        /// hacia atras y despues se lanza; empujon: se echa atras y se tira adelante; patada: se inclina y abre los brazos.
+        [UnityTest]
+        public IEnumerator Silhouette_TorsoJoinsTheAttack([Values(AttackId.Slap, AttackId.Push, AttackId.Kick)] AttackId id)
+        {
+            if (!body.Articulated) { Assert.Pass("solo el tio articulado tiene poses"); yield break; }
+            var pose = body.GetComponent<UncleAttackPose>(); Assert.IsTrue(UncleAttackPose.Expressive);
+            yield return PlayerAround();
+            yield return new WaitForSeconds(0.6f);
+            var rest = ChestLocal();
+            Assert.IsTrue(npc.ForceAttack(id));
+            float windup = LabBalance.Windup(id, RoundDirector.Instance ? RoundDirector.Instance.difficulty : Difficulty.Normal);
+            yield return new WaitForSeconds(windup * 0.8f);
+            Assert.AreEqual(NpcState.Windup, npc.State);
+            Assert.IsNotEmpty(pose.ActiveAccent, "la capa de silueta esta activa en la preparacion");
+            var wind = ChestLocal();
+            for (float t = 0; t < windup && npc.State == NpcState.Windup; t += Time.deltaTime) yield return null;
+            Quaternion strike = ChestLocal(); Vector3 arms = Vector3.zero;
+            for (float t = 0; t < LabBalance.Attack(id).active && npc.State == NpcState.Attack; t += Time.deltaTime)
+            {   // el maximo dentro de la ventana activa
+                var c = ChestLocal(); if (ChestAngle(c, wind) > ChestAngle(strike, wind)) strike = c;
+                arms = Vector3.Max(arms, UpperArmsSpread()); yield return null;
+            }
+            float rw = ChestAngle(rest, wind), ws = ChestAngle(wind, strike);
+            Debug.Log($"[Silhouette] {Scene} {id} lado={npc.Side}: torso reposo->preparacion {rw:0.0}°, preparacion->golpe {ws:0.0}°, brazos {arms.x:0}°/{arms.y:0}°");
+            Assert.Greater(rw, 6f, "el torso se prepara (gira o se echa atras)");
+            if (id == AttackId.Kick) Assert.Greater(Mathf.Min(arms.x, arms.y), 45f, "en la patada abre los dos brazos para equilibrarse");
+            else Assert.Greater(ws, 12f, "en el golpe el torso se lanza");
+            for (float t = 0; t < 4f && (npc.State == NpcState.Attack || npc.State == NpcState.Recover); t += Time.deltaTime) yield return null;
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreEqual(NpcPosture.Upright, body.Posture, "la pose nueva no lo tira");
+            Assert.Less(JointStretch(), 0.06f, "sin uniones estiradas");
+        }
+
+        /// La capa de silueta no mueve una extremidad que un jugador tiene sujeta (no pelea con el agarre): con el brazo
+        /// izquierdo sujeto, el manotazo sale con el derecho y el brazo izquierdo no hace contrapeso; el torso si.
+        [UnityTest]
+        public IEnumerator Silhouette_LeavesAHeldLimbAlone()
+        {
+            if (!body.Articulated) { Assert.Pass("solo el tio articulado tiene poses"); yield break; }
+            var pose = body.GetComponent<UncleAttackPose>();
+            yield return PlayerAround();
+            HoldLimbs(false, null); HoldLimbs(true, false); // piernas y brazo izquierdo: solo queda el manotazo derecho
+            yield return new WaitForFixedUpdate();
+            bool started = false;
+            for (int i = 0; i < 80 && !started; i++)
+            {
+                if (npc.TryNaturalAttackForTest() && npc.CurrentAttack.id == AttackId.Slap) started = true;
+                else { npc.CancelAttackForTest(); yield return null; }
+            }
+            Assert.IsTrue(started); Assert.AreEqual(AttackSide.Right, npc.Side);
+            yield return new WaitForSeconds(0.3f); yield return new WaitForFixedUpdate();
+            string L = body.FaceSign < 0f ? ".L" : ".R";
+            int chest = System.Array.FindIndex(body.parts, p => p.role == "chest"), heldArm = System.Array.FindIndex(body.parts, p => p.role == "upper_arm" + L);
+            Debug.Log($"[Silhouette] {Scene} capa '{pose.ActiveAccent}': torso {pose.AccentDrives(chest)}, brazo sujeto {pose.AccentDrives(heldArm)}");
+            Assert.AreEqual("slap_windup", pose.ActiveAccent);
+            Assert.IsTrue(pose.AccentDrives(chest), "el torso acompaña");
+            Assert.IsFalse(pose.AccentDrives(heldArm), "el brazo sujeto no se mueve por la capa");
+            npc.CancelAttackForTest(); GrabRegistry.ReleaseEverything(ReleaseReason.Reset);
+        }
     }
 
     public class AttackSignalTests_Bar : AttackSignalTests { protected override string Scene => "Bar_LastRound"; }

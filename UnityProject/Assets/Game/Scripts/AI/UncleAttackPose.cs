@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace UncleExtraction
@@ -42,6 +43,7 @@ namespace UncleExtraction
         void Start()
         {
             if (body && body.Articulated && LowerArms) rest = BuildRest();
+            if (body && body.Articulated && Expressive) BuildAccents();
             if (body && body.Articulated)
             {   // sesion 21: capa de movimiento propio (paso, respiracion, mirada, resistencia, equilibrio), con el mismo reposo
                 motion = GetComponent<UncleMotion>(); if (!motion) motion = gameObject.AddComponent<UncleMotion>();
@@ -77,6 +79,118 @@ namespace UncleExtraction
             return new Pose { name = "rest_arms_down", targets = targets };
         }
 
+        // ---------- Silueta de cada ataque (sesion 21, UE-15) ----------
+        /// Antes cada ataque movia solo la extremidad que golpea y el resto del cuerpo quedaba quieto: de lejos el manotazo,
+        /// el empujon y la patada se parecian. Ahora acompañan el torso, la cabeza y la extremidad libre que no golpea:
+        /// manotazo = gira el torso hacia atras y lo lanza (el otro brazo hace contrapeso); empujon = se echa atras y se tira
+        /// adelante; patada = se inclina atras y abre los brazos para no caerse; sacudida = cabeza atras al inhalar.
+        /// Es una capa sobre la pose de siempre (la extremidad que golpea, el reloj, el area y HitZone no cambian), en el
+        /// anfitrion y fisica como el resto. Una extremidad que un jugador tiene sujeta NO se mueve por esta capa (no pelea
+        /// con el agarre). -ueOldAttackPoses: solo la extremidad que golpea (comparar).
+        public static bool Expressive => !QaArgs.Has("-ueOldAttackPoses");
+        /// Capa extra de una fase: objetivo por parte y que partes define (las demas usan la pose de siempre).
+        public class Accent { public string name = ""; public Quaternion[] targets; public bool[] mask; }
+        Accent aSlapW, aSlapS, aSlapWL, aSlapSL, aPushW, aPushS, aKickW, aKickS, aKickWL, aKickSL, aShakeW;
+        /// Parte -> extremidad anatomica (0 brazo der, 1 brazo izq, 2 pierna der, 3 pierna izq, -1 torso/cabeza).
+        int[] limbOfPart;
+        /// Capa activa ("" = ninguna). Para pruebas.
+        public string ActiveAccent { get; private set; } = "";
+        bool[] driven = new bool[0];
+        /// La capa de silueta movio esa parte en el ultimo paso (pruebas: una extremidad sujeta queda fuera).
+        public bool AccentDrives(int part) => part >= 0 && part < driven.Length && driven[part];
+
+        void BuildAccents()
+        {
+            var parts = body.parts; int n = parts.Length; var t = transform; float fs = body.FaceSign;
+            string R = fs < 0f ? ".R" : ".L", L = fs < 0f ? ".L" : ".R";
+            limbOfPart = new int[n];
+            for (int i = 0; i < n; i++)
+            {
+                string r = parts[i] ? parts[i].role : "";
+                bool right = r.EndsWith(R), left = r.EndsWith(L);
+                limbOfPart[i] = r.StartsWith("upper_arm") || r.StartsWith("forearm") ? (right ? 0 : left ? 1 : -1)
+                              : r.StartsWith("thigh") || r.StartsWith("calf") ? (right ? 2 : left ? 3 : -1) : -1;
+            }
+            Quaternion face = t.rotation * (fs < 0f ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity);
+            // escrito para el lado DERECHO en el marco de la cara (+z adelante, +x derecha del tio); el izquierdo se espeja.
+            // Rol con «+» = extremidad del lado que ataca; con «-» = la del otro lado.
+            Accent Make(string name, bool left, Vector3 chest, Vector3 head, params (string role, Vector3 dir)[] limbs)
+            {
+                Vector3 E(Vector3 e) => left ? new Vector3(e.x, -e.y, -e.z) : e;
+                Vector3 D(Vector3 d) => left ? new Vector3(-d.x, d.y, d.z) : d;
+                string Side(string role) => role.EndsWith("+") ? role.TrimEnd('+') + (left ? L : R) : role.EndsWith("-") ? role.TrimEnd('-') + (left ? R : L) : role;
+                return BuildAccent(name, face, E(chest), E(head), limbs.Select(l => (Side(l.role), D(l.dir))).ToArray());
+            }
+            var counterUp = new Vector3(-0.45f, -0.5f, 0.75f); var counterFore = new Vector3(-0.2f, 0.3f, 1f);
+            var pullUp = new Vector3(-0.5f, -0.8f, -0.35f); var pullFore = new Vector3(-0.3f, -0.8f, 0.2f);
+            aSlapW  = Make("slap_windup", false, new Vector3(-6f, 18f, 0f), new Vector3(0f, -14f, 0f), ("upper_arm-", counterUp), ("forearm-", counterFore));
+            aSlapS  = Make("slap_strike", false, new Vector3(9f, -20f, 0f), new Vector3(0f, 12f, 0f), ("upper_arm-", pullUp), ("forearm-", pullFore));
+            aSlapWL = Make("slap_windup_l", true, new Vector3(-6f, 18f, 0f), new Vector3(0f, -14f, 0f), ("upper_arm-", counterUp), ("forearm-", counterFore));
+            aSlapSL = Make("slap_strike_l", true, new Vector3(9f, -20f, 0f), new Vector3(0f, 12f, 0f), ("upper_arm-", pullUp), ("forearm-", pullFore));
+            aPushW  = Make("push_windup", false, new Vector3(-18f, 0f, 0f), new Vector3(12f, 0f, 0f));
+            aPushS  = Make("push_strike", false, new Vector3(24f, 0f, 0f), new Vector3(-10f, 0f, 0f));
+            var armOutW = new Vector3(0.85f, -0.4f, 0.15f); var armOutS = new Vector3(0.95f, 0.05f, -0.2f);
+            Vector3 M(Vector3 d) => new Vector3(-d.x, d.y, d.z);
+            aKickW  = Make("kick_windup", false, new Vector3(-12f, 0f, 0f), new Vector3(10f, 0f, 0f), ("upper_arm+", armOutW), ("upper_arm-", M(armOutW)));
+            aKickS  = Make("kick_strike", false, new Vector3(-18f, 0f, 0f), new Vector3(14f, 0f, 0f), ("upper_arm+", armOutS), ("upper_arm-", M(armOutS)));
+            aKickWL = Make("kick_windup_l", true, new Vector3(-12f, 0f, 0f), new Vector3(10f, 0f, 0f), ("upper_arm+", armOutW), ("upper_arm-", M(armOutW)));
+            aKickSL = Make("kick_strike_l", true, new Vector3(-18f, 0f, 0f), new Vector3(14f, 0f, 0f), ("upper_arm+", armOutS), ("upper_arm-", M(armOutS)));
+            aShakeW = Make("shake_windup", false, Vector3.zero, new Vector3(-16f, 0f, 0f));
+            int ci = System.Array.FindIndex(parts, p => p && p.role == "chest"); if (ci >= 0) aShakeW.mask[ci] = false; // el pecho ya lo pone su pose
+        }
+
+        /// Rotaciones de mundo deseadas desde el reposo: torso y cabeza giran (Euler en el marco de la cara; los hijos
+        /// acompañan) y las extremidades listadas apuntan a su direccion (el antebrazo acompaña al brazo). Objetivos de
+        /// articulacion como en BuildRest; mascara = torso, cabeza y extremidades listadas con sus hijos.
+        Accent BuildAccent(string name, Quaternion face, Vector3 chestEuler, Vector3 headEuler, (string role, Vector3 dir)[] limbs)
+        {
+            var parts = body.parts; int n = parts.Length; var t = transform;
+            var restRot = new Quaternion[n]; for (int i = 0; i < n; i++) restRot[i] = parts[i] ? parts[i].transform.rotation : Quaternion.identity;
+            var parent = new int[n];
+            for (int i = 0; i < n; i++) { var cb = parts[i] && parts[i].joint ? parts[i].joint.connectedBody : null; parent[i] = cb ? System.Array.FindIndex(parts, p => p && p.GetComponent<Rigidbody>() == cb) : -1; }
+            int Idx(string role) => System.Array.FindIndex(parts, p => p && p.role == role);
+            var world = (Quaternion[])restRot.Clone(); var mask = new bool[n];
+            void Turn(int i, Quaternion w) { world[i] = w * world[i]; for (int c = 0; c < n; c++) if (parent[c] == i) Turn(c, w); }
+            Quaternion InFace(Vector3 e) => face * Quaternion.Euler(e) * Quaternion.Inverse(face);
+            int chest = Idx("chest"), head = Idx("head");
+            if (chest >= 0) { Turn(chest, InFace(chestEuler)); mask[chest] = true; }
+            if (head >= 0) { Turn(head, InFace(headEuler)); mask[head] = true; }
+            foreach (var (role, dir) in limbs)
+            {
+                int i = Idx(role); if (i < 0) continue;
+                Turn(i, Quaternion.FromToRotation(world[i] * Vector3.up, face * dir.normalized)); mask[i] = true;
+                for (int c = 0; c < n; c++) if (parent[c] == i) mask[c] = true;
+            }
+            var targets = new Quaternion[n];
+            for (int i = 0; i < n; i++)
+            {
+                int pi = parent[i];
+                Quaternion parRest = pi >= 0 ? restRot[pi] : t.rotation, parPose = pi >= 0 ? world[pi] : t.rotation;
+                Quaternion startLocal = Quaternion.Inverse(parRest) * restRot[i], targetLocal = Quaternion.Inverse(parPose) * world[i];
+                targets[i] = Quaternion.Inverse(targetLocal) * startLocal;
+            }
+            return new Accent { name = name, targets = targets, mask = mask };
+        }
+
+        Accent AccentFor(out NpcBrain.Limbs held)
+        {
+            held = default;
+            if (aSlapW == null || !brain || !body || body.Posture != NpcPosture.Upright) return null;
+            var id = brain.CurrentAttack.id; bool left = brain.Side == AttackSide.Left;
+            if (brain.State == NpcState.Windup)
+            {
+                held = brain.HeldLimbs();
+                return id == AttackId.Slap ? (left ? aSlapWL : aSlapW) : id == AttackId.Push ? aPushW : id == AttackId.Kick ? (left ? aKickWL : aKickW) : aShakeW;
+            }
+            if (brain.State == NpcState.Attack)
+            {
+                held = brain.HeldLimbs();
+                return id == AttackId.Slap ? (left ? aSlapSL : aSlapS) : id == AttackId.Push ? aPushS : id == AttackId.Kick ? (left ? aKickSL : aKickS) : null;
+            }
+            return null;
+        }
+        static bool Held(NpcBrain.Limbs h, int limb) => limb == 0 ? h.rightArm : limb == 1 ? h.leftArm : limb == 2 ? h.rightLeg : limb == 3 && h.leftLeg;
+
         Pose Target(out float rate)
         {
             rate = 4f; // vuelta a reposo
@@ -107,10 +221,16 @@ namespace UncleExtraction
             ActivePose = pose != null && pose != rest ? pose.name : ""; // el reposo con brazos bajos no cuenta como pose activa
             bool attacking = brain && (brain.State == NpcState.Windup || brain.State == NpcState.Attack);
             if (motion) motion.Step(Time.fixedDeltaTime, !attacking);
+            NpcBrain.Limbs held = default; var accent = shaking ? null : AccentFor(out held);
+            ActiveAccent = accent != null ? accent.name : "";
+            if (driven.Length != parts.Length) driven = new bool[parts.Length];
             for (int i = 0; i < parts.Length; i++)
             {
                 var p = parts[i]; if (!p || !p.joint) continue;
                 Quaternion goal = pose != null && pose.targets.Length == parts.Length ? pose.targets[i] : Quaternion.identity;
+                // capa de silueta (no toca una extremidad sujeta por un jugador)
+                driven[i] = accent != null && accent.mask[i] && (limbOfPart[i] < 0 || !Held(held, limbOfPart[i]));
+                if (driven[i]) goal = accent.targets[i];
                 if (shaking)
                 {   // sacudida: el torso y los brazos alternan entre la pose y su opuesta (~6 Hz)
                     float s = Mathf.Sin(Time.time * 38f);
