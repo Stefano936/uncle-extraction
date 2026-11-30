@@ -3,6 +3,8 @@
 ## Sesión 21 · tío de cuerpo completo y luz con volumen · fusionada en `main` (`52bc0f8`)
 
 **Manos según la superficie (pedido de Stefano, 2026-11-29, UE-15):** [PR #21](https://github.com/Stefano936/uncle-extraction/pull/21) fusionado en `main` (`398149e`) con aprobación de Stefano.
+
+**Mano propia a la vista (pedido de Stefano, 2026-11-29, UE-15):** [PR #22](https://github.com/Stefano936/uncle-extraction/pull/22) abierto (`claude/s21-mano-visible`, `baba0d6`). Mientras agarra, la mano apunta desde el hombro y la manga se corre 7,5 cm atrás, así que se ven la muñeca y el dorso (`-ueOldHandView` para comparar). Pruebas de agarre 3/3. Suite: EditMode 76/77, PlayMode 186/188 (`Narrow` por tiempo). Bot A/B en la misma máquina: 45/50 la nueva frente a 46/50 la anterior, con fallos por tiempo en las dos. `net_smoke all` localhost: 19/20; `coop` falló con latencia de 1 s y en la repetición dio 3/3 PASS. LAN, internet y una partida jugada por una persona: NOT_RUN. Espera la aprobación de Stefano.
 - `HandRig` da una forma de mano distinta según el punto agarrado:
   - cinturón: gancho;
   - ropa: puño con la tela;
@@ -295,7 +297,7 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 **Comparativas:** [tío Alta](docs/capturas/sesion21/tio_alta.jpg) · [tío Baja](docs/capturas/sesion21/tio_baja.jpg) · [recorrido Alta](docs/capturas/sesion21/recorrido_alta.jpg) · [recorrido Baja](docs/capturas/sesion21/recorrido_baja.jpg) · [modelo en 4 ángulos](docs/capturas/sesion21/tio_blender_4_angulos.jpg) · clips [antes](docs/capturas/sesion21/clip_antes_a793e8c.webp) / [después](docs/capturas/sesion21/clip_despues_s21.webp).
 
 **Próxima acción exacta:**
-1. PR #21 fusionado. Siguiente: probarlo jugando con una persona y, si hace falta, dejar la mano propia más a la vista (el puño de la manga la tapa).
+1. PR #22 (mano propia a la vista) espera la revisión de Stefano. Después: probar las manos jugando con una persona.
 2. Stefano juega `main` (`f21eec9`) y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 2. Robustecer el rescate del pie en la camioneta (UE-18).
 3. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
