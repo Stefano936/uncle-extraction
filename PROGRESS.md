@@ -4,7 +4,7 @@
 
 **Manos según la superficie (pedido de Stefano, 2026-11-29, UE-15):** [PR #21](https://github.com/Stefano936/uncle-extraction/pull/21) fusionado en `main` (`398149e`) con aprobación de Stefano.
 
-**Poses por ataque (UE-15, 2026-11-30):** [PR #23](https://github.com/Stefano936/uncle-extraction/pull/23) abierto. Espera la aprobación de Stefano para fusionar. A la pose de cada ataque se le suma el torso, la cabeza y la extremidad libre:
+**Poses por ataque (UE-15, 2026-11-30):** [PR #23](https://github.com/Stefano936/uncle-extraction/pull/23) fusionado en `main` (`c2d5f4e`) con aprobación de Stefano. A la pose de cada ataque se le suma el torso, la cabeza y la extremidad libre:
 - manotazo: giro del torso y el otro brazo de contrapeso;
 - empujón: se echa atrás y se tira adelante;
 - patada: se inclina atrás y abre los brazos;
@@ -311,7 +311,7 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 **Comparativas:** [tío Alta](docs/capturas/sesion21/tio_alta.jpg) · [tío Baja](docs/capturas/sesion21/tio_baja.jpg) · [recorrido Alta](docs/capturas/sesion21/recorrido_alta.jpg) · [recorrido Baja](docs/capturas/sesion21/recorrido_baja.jpg) · [modelo en 4 ángulos](docs/capturas/sesion21/tio_blender_4_angulos.jpg) · clips [antes](docs/capturas/sesion21/clip_antes_a793e8c.webp) / [después](docs/capturas/sesion21/clip_despues_s21.webp).
 
 **Próxima acción exacta:**
-1. Fusionar el PR #23 (poses por ataque) si Stefano lo aprueba. Después, probar jugando con una persona las manos (formas por superficie y vista desde el hombro) y si los ataques se leen.
+1. PR #23 fusionado. Siguiente: probar jugando con una persona las manos (formas por superficie y vista desde el hombro) y si los ataques se leen.
 2. Stefano juega `main` (`f21eec9`) y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 2. Robustecer el rescate del pie en la camioneta (UE-18).
 3. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
