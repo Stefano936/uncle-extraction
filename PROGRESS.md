@@ -310,12 +310,12 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 
 **Comparativas:** [tío Alta](docs/capturas/sesion21/tio_alta.jpg) · [tío Baja](docs/capturas/sesion21/tio_baja.jpg) · [recorrido Alta](docs/capturas/sesion21/recorrido_alta.jpg) · [recorrido Baja](docs/capturas/sesion21/recorrido_baja.jpg) · [modelo en 4 ángulos](docs/capturas/sesion21/tio_blender_4_angulos.jpg) · clips [antes](docs/capturas/sesion21/clip_antes_a793e8c.webp) / [después](docs/capturas/sesion21/clip_despues_s21.webp).
 
-**Patada (UE-15, PR #24, rama `claude/s21-patada`, `37f14ea`, sin fusionar):** la cadera del tío solo flexionaba 40° hacia adelante y la patada quedaba en el tope con el pie en el piso. Ahora flexiona hasta 95° (`NpcBody.HipFlexLimit`, `-ueOldHipLimit` para comparar) y la pierna recoge la rodilla y se estira al golpear: pie a 0,22–0,25 m (antes 0,02–0,08), muslo a 61–66° (antes ~34°). Prueba nueva `Silhouette_KickLiftsTheFoot`. EditMode 76/77 PASS, PlayMode 202/203 PASS (1 omitida en cada una). Bot 6×5: nueva 1 fallo/30, vieja 4/30 (ruido). Red localhost 20/20 PASS. [Captura](docs/capturas/sesion21/patada_cadera_antes_despues.jpg).
+**Patada (UE-15, PR #24 fusionado en `main` = `d6562e2`):** la cadera del tío solo flexionaba 40° hacia adelante y la patada quedaba en el tope con el pie en el piso. Ahora flexiona hasta 95° (`NpcBody.HipFlexLimit`, `-ueOldHipLimit` para comparar) y la pierna recoge la rodilla y se estira al golpear: pie a 0,22–0,25 m (antes 0,02–0,08), muslo a 61–66° (antes ~34°). Prueba nueva `Silhouette_KickLiftsTheFoot`. EditMode 76/77 PASS, PlayMode 202/203 PASS (1 omitida en cada una). Bot 6×5: nueva 1 fallo/30, vieja 4/30 (ruido). Red localhost 20/20 PASS. [Captura](docs/capturas/sesion21/patada_cadera_antes_despues.jpg).
 
 **UE-10 / UE-11 (en `main` desde `929f7a8`):** pruebas con mando virtual PASS en la suite completa del 2026-11-29. Mando físico, unión real por Relay y revisión visual ES/EN/150 %: NOT_RUN.
 
 **Próxima acción exacta:**
-1. Stefano revisa y decide fusionar PR #24 (patada).
+1. PR #24 fusionado (`d6562e2`).
 2. Probar jugando con una persona las manos (formas por superficie y vista desde el hombro) y si los ataques se leen, incluida la patada.
 3. Stefano juega `main` y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 4. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
