@@ -312,10 +312,12 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 
 **Patada (UE-15, PR #24 fusionado en `main` = `d6562e2`):** la cadera del tío solo flexionaba 40° hacia adelante y la patada quedaba en el tope con el pie en el piso. Ahora flexiona hasta 95° (`NpcBody.HipFlexLimit`, `-ueOldHipLimit` para comparar) y la pierna recoge la rodilla y se estira al golpear: pie a 0,22–0,25 m (antes 0,02–0,08), muslo a 61–66° (antes ~34°). Prueba nueva `Silhouette_KickLiftsTheFoot`. EditMode 76/77 PASS, PlayMode 202/203 PASS (1 omitida en cada una). Bot 6×5: nueva 1 fallo/30, vieja 4/30 (ruido). Red localhost 20/20 PASS. [Captura](docs/capturas/sesion21/patada_cadera_antes_despues.jpg).
 
+**Cancelación y arco (UE-15 paso 3, PR #25, rama `claude/s21-cancelar-ataque`, `5a6a6b0`, sin fusionar):** pruebas nuevas en `AttackSignalTests`: sujetar la extremidad elegida corta el golpe (manotazo, empujón, patada); sujetar la del otro lado no lo corta; el jugador que sale del arco tras fijarse la dirección no recibe golpe. El torso se echa más atrás en la patada (−18°/−22°; medía 5,7–10° contra un piso de 6°, ahora 9,8–12,6°). AttackSignalTests ×3 270/270; PlayMode 225/227 (1 omitida, `Drag_Hard` intermitente: A/B 12/12 y 12/12); bot 1/30; red 19/20 y `repeat` repetido 3/3.
+
 **UE-10 / UE-11 (en `main` desde `929f7a8`):** pruebas con mando virtual PASS en la suite completa del 2026-11-29. Mando físico, unión real por Relay y revisión visual ES/EN/150 %: NOT_RUN.
 
 **Próxima acción exacta:**
-1. PR #24 fusionado (`d6562e2`).
+1. Stefano revisa y decide fusionar PR #25 (pruebas de cancelación y arco, patada más inclinada). PR #24 ya fusionado (`d6562e2`).
 2. Probar jugando con una persona las manos (formas por superficie y vista desde el hombro) y si los ataques se leen, incluida la patada.
 3. Stefano juega `main` y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 4. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
