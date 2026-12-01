@@ -90,17 +90,52 @@ namespace UncleExtraction
                 yield return new WaitForEndOfFrame();
                 Render(camPos, look, Path.Combine(dir, tag + "_1prep.png"));
                 Debug.Log($"[AttackTour] {tag} preparacion pose={(pose ? pose.ActivePose : "-")} capa={(pose ? pose.ActiveAccent : "-")}");
+                Debug.Log($"[AttackTour] {tag} piernas prep: {LegReport(body)}");
                 if (pose) { var sb = new System.Text.StringBuilder(); for (int i = 0; i < body.parts.Length; i++) if (pose.AccentDrives(i)) sb.Append(body.parts[i].role).Append(' '); var h = npc.HeldLimbs(); Debug.Log($"[AttackTour] {tag} capa mueve: {sb}; sujetos brazoD={h.rightArm} brazoI={h.leftArm} piernaD={h.rightLeg} piernaI={h.leftLeg}; brazos {string.Join("/", System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(body.parts, q => q.role.StartsWith("upper_arm")), q => Vector3.Angle(q.transform.up, Vector3.down).ToString("0")))}°"); }
                 while (npc.State == NpcState.Windup) yield return null;
                 float ta = Time.time; while (Time.time - ta < Mathf.Min(0.12f, LabBalance.Attack(id).active * 0.7f)) yield return null;
                 yield return new WaitForEndOfFrame();
                 Render(camPos, look, Path.Combine(dir, tag + "_2golpe.png"));
+                if (id == AttackId.Kick)
+                {   // de costado (90°, lado que patea): la patada va hacia adelante y de frente se acorta
+                    Vector3 sideDir = Quaternion.Euler(0f, right ? 90f : -90f, 0f) * nowFace;
+                    Render(cc + sideDir * 3.0f + Vector3.up * 1.0f, cc + Vector3.up * 0.8f, Path.Combine(dir, tag + "_3costado.png"));
+                }
                 Debug.Log($"[AttackTour] {tag} golpe pose={(pose ? pose.ActivePose : "-")} capa={(pose ? pose.ActiveAccent : "-")}");
+                Debug.Log($"[AttackTour] {tag} piernas: {LegReport(body)}");
+                if (id == AttackId.Kick)
+                {   // muestreo del golpe completo (la captura es un instante)
+                    float tk = Time.time;
+                    while (Time.time - tk < 0.6f) { Debug.Log($"[AttackTour] {tag} t+{Time.time - tk:0.00} {npc.State} {LegReport(body)}"); float tw2 = Time.time; while (Time.time - tw2 < 0.06f) yield return null; }
+                }
                 float tr = Time.time; while (Time.time - tr < 4f && (npc.State == NpcState.Attack || npc.State == NpcState.Recover)) yield return null;
                 float tw = Time.time; while (Time.time - tw < 2.5f) yield return null; // el jugador se levanta si lo tiraron
             }
             Debug.Log("[AttackTour] fin");
             Application.Quit();
+        }
+
+        /// Por pierna: giro real desde el reposo (relativo a la raiz) frente al giro que se le pide a la articulacion, y
+        /// altura del pie sobre el piso.
+        static string LegReport(NpcBody body)
+        {
+            var sb = new System.Text.StringBuilder(); var root = body.transform;
+            foreach (var p in body.parts)
+            {
+                if (!p || !(p.role.StartsWith("thigh") || p.role.StartsWith("calf"))) continue;
+                float real = Quaternion.Angle(p.transform.rotation, root.rotation * p.restLocalRot);
+                float asked = p.joint ? Quaternion.Angle(Quaternion.identity, p.joint.targetRotation) : -1f;
+                sb.Append($"{p.role} real={real:0}° pedido={asked:0}°");
+                // direccion del segmento (eje local y, hacia abajo de pie) en el marco de la cara: x derecha, y arriba, z adelante
+                Vector3 seg = p.transform.up; if (Vector3.Dot(root.rotation * (p.restLocalRot * Vector3.up), Vector3.down) < 0f) seg = -seg;
+                Vector3 fwd = body.Forward; fwd.y = 0f; fwd.Normalize(); Vector3 right = Vector3.Cross(Vector3.up, fwd);
+                sb.Append($" dir=({Vector3.Dot(seg, right):0.00},{seg.y:0.00},{Vector3.Dot(seg, fwd):0.00})");
+                if (p.role.StartsWith("calf")) { var c = p.GetComponent<Collider>(); if (c) sb.Append($" pie_y={c.bounds.min.y:0.00}"); }
+                sb.Append("; ");
+            }
+            Vector3 f0 = body.Forward; f0.y = 0f; f0.Normalize();
+            sb.Append($"pelvis_inclinada={Vector3.SignedAngle(Vector3.up, root.up, Vector3.Cross(Vector3.up, f0)):0}° (+ = adelante)");
+            return sb.ToString();
         }
 
         static void Render(Vector3 pos, Vector3 look, string file)

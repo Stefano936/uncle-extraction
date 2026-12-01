@@ -281,6 +281,37 @@ namespace UncleExtraction.Tests
             Assert.Less(JointStretch(), 0.06f, "sin uniones estiradas");
         }
 
+        /// La patada se ve: la pierna que patea sube y el pie se despega del piso. Antes la cadera solo flexionaba 40 grados
+        /// y el pie quedaba a 2-8 cm (muslo ~34 grados de la vertical); ahora flexiona hasta 95 y la capa recoge la rodilla.
+        [UnityTest]
+        public IEnumerator Silhouette_KickLiftsTheFoot()
+        {
+            if (!body.Articulated) { Assert.Pass("solo el tio articulado tiene poses"); yield break; }
+            foreach (var p in body.parts) if (p.role.StartsWith("thigh")) Assert.GreaterOrEqual(p.joint.highAngularXLimit.limit, NpcBody.HipFlexLimit - 0.01f, "la cadera flexiona");
+            yield return PlayerAround();
+            yield return new WaitForSeconds(0.6f);
+            Assert.IsTrue(npc.ForceAttack(AttackId.Kick));
+            string side = (npc.Side == AttackSide.Left) == (body.FaceSign < 0f) ? ".L" : ".R"; // anatomico: derecha = .R si FaceSign < 0
+            var thigh = System.Array.Find(body.parts, p => p.role == "thigh" + side); var calf = System.Array.Find(body.parts, p => p.role == "calf" + side);
+            float segSign = (body.transform.rotation * (thigh.restLocalRot * Vector3.up)).y < 0f ? 1f : -1f; // eje y del segmento, hacia la rodilla
+            var foot = calf.GetComponent<Collider>();
+            float foot0 = foot.bounds.min.y, footMax = foot0, thighMax = 0f;
+            for (float t = 0; t < 3f && (npc.State == NpcState.Windup || npc.State == NpcState.Attack || t < 0.2f); t += Time.deltaTime)
+            {
+                footMax = Mathf.Max(footMax, foot.bounds.min.y);
+                Vector3 seg = thigh.transform.up * segSign;
+                thighMax = Mathf.Max(thighMax, Vector3.Angle(seg, Vector3.down));
+                yield return null;
+            }
+            Debug.Log($"[Silhouette] {Scene} patada lado={npc.Side} ({thigh.role}): pie {foot0:0.00} -> {footMax:0.00} m, muslo {thighMax:0}° de la vertical");
+            Assert.Greater(footMax - foot0, 0.15f, "el pie se despega del piso");
+            Assert.Greater(thighMax, 50f, "el muslo sube");
+            for (float t = 0; t < 4f && (npc.State == NpcState.Attack || npc.State == NpcState.Recover); t += Time.deltaTime) yield return null;
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreEqual(NpcPosture.Upright, body.Posture, "patear no lo tira");
+            Assert.Less(JointStretch(), 0.06f, "sin uniones estiradas");
+        }
+
         /// La capa de silueta no mueve una extremidad que un jugador tiene sujeta (no pelea con el agarre): con el brazo
         /// izquierdo sujeto, el manotazo sale con el derecho y el brazo izquierdo no hace contrapeso; el torso si.
         [UnityTest]

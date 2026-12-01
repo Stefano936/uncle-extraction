@@ -23,9 +23,9 @@ namespace UncleExtraction.EditorTools
             new Seg { name = "forearm.L",   parent = "upper_arm.L", a = new Vector3(0.61f, 1.13f, 0),  b = new Vector3(0.78f, 0.88f, 0),    r = 0.06f, mass = 3f,   spring = 200f,  limX = new Vector3(-120, 120, 0), limY = 10, limZ = 10 },
             new Seg { name = "upper_arm.R", parent = "chest",       a = new Vector3(-0.37f, 1.39f, 0), b = new Vector3(-0.61f, 1.13f, 0),   r = 0.07f, mass = 4f,   spring = 400f,  limX = new Vector3(-80, 100, 0), limY = 60, limZ = 80 },
             new Seg { name = "forearm.R",   parent = "upper_arm.R", a = new Vector3(-0.61f, 1.13f, 0), b = new Vector3(-0.78f, 0.88f, 0),   r = 0.06f, mass = 3f,   spring = 200f,  limX = new Vector3(-120, 120, 0), limY = 10, limZ = 10 },
-            new Seg { name = "thigh.L",     parent = "pelvis",      a = new Vector3(0.17f, 0.85f, 0),  b = new Vector3(0.18f, 0.47f, 0),    r = 0.10f, mass = 11f,  spring = 4000f, limX = new Vector3(-90, 40, 0), limY = 20, limZ = 30 },
+            new Seg { name = "thigh.L",     parent = "pelvis",      a = new Vector3(0.17f, 0.85f, 0),  b = new Vector3(0.18f, 0.47f, 0),    r = 0.10f, mass = 11f,  spring = 4000f, limX = new Vector3(-90, NpcBody.HipFlexLimit, 0), limY = 20, limZ = 30 },
             new Seg { name = "calf.L",      parent = "thigh.L",     a = new Vector3(0.18f, 0.47f, 0),  b = new Vector3(0.18f, 0.06f, 0),    r = 0.08f, mass = 8.5f, spring = 4000f, limX = new Vector3(-120, 120, 0), limY = 10, limZ = 10 },
-            new Seg { name = "thigh.R",     parent = "pelvis",      a = new Vector3(-0.17f, 0.85f, 0), b = new Vector3(-0.18f, 0.47f, 0),   r = 0.10f, mass = 11f,  spring = 4000f, limX = new Vector3(-90, 40, 0), limY = 20, limZ = 30 },
+            new Seg { name = "thigh.R",     parent = "pelvis",      a = new Vector3(-0.17f, 0.85f, 0), b = new Vector3(-0.18f, 0.47f, 0),   r = 0.10f, mass = 11f,  spring = 4000f, limX = new Vector3(-90, NpcBody.HipFlexLimit, 0), limY = 20, limZ = 30 },
             new Seg { name = "calf.R",      parent = "thigh.R",     a = new Vector3(-0.18f, 0.47f, 0), b = new Vector3(-0.18f, 0.06f, 0),   r = 0.08f, mass = 8.5f, spring = 4000f, limX = new Vector3(-120, 120, 0), limY = 10, limZ = 10 },
         };
         const float PelvisMass = 20f; // 20 + 30 + 7 + 2*4 + 2*3 + 2*11 + 2*8,5 = 110 kg
