@@ -26,6 +26,9 @@ namespace UncleExtraction
         public RagdollPart[] parts = new RagdollPart[0];
         /// -ueOldLean: friccion de los pies contra toda la velocidad, tambien la de su propio caminar (comparar la inclinacion).
         public static bool OldLean => QaArgs.Has("-ueOldLean");
+        /// Flexion maxima de la cadera (grados, hacia adelante). -ueOldHipLimit: el tope de 40 de antes (comparar la patada).
+        public const float HipFlexLimit = 95f;
+        public static bool OldHipLimit => QaArgs.Has("-ueOldHipLimit");
         public float footFriction = 0.42f; // mu de los pies sostenidos por el resorte: promedio tio 0,25 / piso 0,6, como el central apoyado
         public float hoverHeight = 0.92f, hoverK = 9000f, hoverC = 900f; // altura del centro de la pelvis de pie (m) y resorte (N/m, N*s/m)
 
@@ -82,6 +85,11 @@ namespace UncleExtraction
                 p.restLocalPos = transform.InverseTransformPoint(p.transform.position);
                 p.restLocalRot = Quaternion.Inverse(transform.rotation) * p.transform.rotation;
                 if (p.role == "chest") chest = p;
+                // Sesion 21 (UE-15): la cadera solo se flexionaba 40 grados hacia adelante (y se extendia 90 hacia atras): la
+                // patada pedia 54-57 y quedaba en el tope, con el pie apoyado. Ahora flexiona hasta 95 como una cadera; la
+                // extension no cambia. Las escenas guardadas traen el tope viejo: se corrige al arrancar (sin regenerarlas).
+                if (p.joint && p.role.StartsWith("thigh"))
+                    p.joint.highAngularXLimit = new SoftJointLimit { limit = OldHipLimit ? 40f : Mathf.Max(HipFlexLimit, p.joint.highAngularXLimit.limit) };
             }
             if (Articulated)
             {
