@@ -338,6 +338,66 @@ namespace UncleExtraction.Tests
             Assert.IsFalse(pose.AccentDrives(heldArm), "el brazo sujeto no se mueve por la capa");
             npc.CancelAttackForTest(); GrabRegistry.ReleaseEverything(ReleaseReason.Reset);
         }
+
+        float WindupOf(AttackId id) => LabBalance.Windup(id, RoundDirector.Instance ? RoundDirector.Instance.difficulty : Difficulty.Normal);
+
+        /// UE-15 paso 3: si un jugador sujeta la extremidad que el tio va a usar mientras se prepara, el golpe se corta
+        /// (pasa a recuperarse, cuenta como interrumpido) y el jugador que estaba dentro del arco no recibe nada.
+        [UnityTest]
+        public IEnumerator Windup_HoldingTheChosenLimb_CutsTheAttack([Values(AttackId.Slap, AttackId.Push, AttackId.Kick)] AttackId id)
+        {
+            yield return PlayerAround();
+            Assert.IsTrue(npc.ForceAttack(id)); Assert.AreEqual(NpcState.Windup, npc.State);
+            var side = npc.Side; int cut0 = npc.Interrupted, hits0 = npc.HitsLanded;
+            yield return new WaitForSeconds(WindupOf(id) * 0.5f);
+            Assert.AreEqual(NpcState.Windup, npc.State, "sigue preparandose");
+            bool arms = id != AttackId.Kick;
+            int n = HoldLimbs(arms, side == AttackSide.None ? (bool?)true : side == AttackSide.Right); // empujon: con un brazo alcanza
+            Assert.Greater(n, 0, "hay puntos de esa extremidad");
+            yield return new WaitForSeconds(0.1f);
+            Debug.Log($"[Test] {Scene} {id} lado={side}: estado {npc.State}, interrumpidos +{npc.Interrupted - cut0}");
+            Assert.AreEqual(NpcState.Recover, npc.State, "el golpe se corta al sujetar la extremidad elegida");
+            Assert.AreEqual(cut0 + 1, npc.Interrupted, "cuenta como interrumpido");
+            yield return new WaitForSeconds(WindupOf(id) * 0.5f + LabBalance.Attack(id).active + 0.2f);
+            Assert.AreEqual(hits0, npc.HitsLanded, "el jugador dentro del arco no recibe el golpe cortado");
+            GrabRegistry.ReleaseEverything(ReleaseReason.Reset);
+        }
+
+        /// Sujetar la extremidad del OTRO lado no corta el golpe (el tio no cambia de miembro a mitad de camino, y tampoco
+        /// se frena por algo que no usa): el golpe sale y alcanza al jugador dentro del arco.
+        [UnityTest]
+        public IEnumerator Windup_HoldingTheOtherLimb_DoesNotCut([Values(AttackId.Slap, AttackId.Kick)] AttackId id)
+        {
+            yield return PlayerAround();
+            Assert.IsTrue(npc.ForceAttack(id));
+            var side = npc.Side; Assert.AreNotEqual(AttackSide.None, side);
+            int cut0 = npc.Interrupted, hits0 = npc.HitsLanded;
+            yield return new WaitForSeconds(WindupOf(id) * 0.5f);
+            Assert.Greater(HoldLimbs(id != AttackId.Kick, side != AttackSide.Right), 0);
+            yield return new WaitForSeconds(WindupOf(id) * 0.5f + LabBalance.Attack(id).active + 0.2f);
+            Debug.Log($"[Test] {Scene} {id} lado={side}, otro lado sujeto: interrumpidos +{npc.Interrupted - cut0}, impactos +{npc.HitsLanded - hits0}");
+            Assert.AreEqual(cut0, npc.Interrupted, "sujetar el otro lado no corta");
+            Assert.Greater(npc.HitsLanded, hits0, "el golpe sale y alcanza al jugador dentro del arco");
+            GrabRegistry.ReleaseEverything(ReleaseReason.Reset);
+        }
+
+        /// Fuera del arco no hay golpe: la direccion se fija 0,2 s antes del impacto; si el jugador sale (queda detras)
+        /// despues de eso, el golpe va al vacio.
+        [UnityTest]
+        public IEnumerator Strike_PlayerWhoLeftTheArc_IsNotHit([Values(AttackId.Slap, AttackId.Push, AttackId.Kick)] AttackId id)
+        {
+            yield return PlayerAround();
+            Assert.IsTrue(npc.ForceAttack(id));
+            int hits0 = npc.HitsLanded;
+            yield return new WaitForSeconds(WindupOf(id) - LabBalance.DirectionLockBeforeActive * 0.5f); // ya con la direccion fijada
+            Vector3 locked = npc.AttackDirection;
+            yield return PlayerAround(180f, 1.6f); // ya dentro del bloqueo de direccion: queda detras, fuera del arco
+            yield return new WaitForSeconds(LabBalance.Attack(id).active + 0.3f);
+            Vector3 toP = player.transform.position - body.Body.position; toP.y = 0f;
+            Debug.Log($"[Test] {Scene} {id}: jugador a {Vector3.Angle(locked, toP):0} grados de la direccion fijada; impactos +{npc.HitsLanded - hits0}");
+            Assert.Greater(Vector3.Angle(locked, toP), 90f, "el jugador quedo fuera del arco");
+            Assert.AreEqual(hits0, npc.HitsLanded, "fuera del arco no hay golpe");
+        }
     }
 
     public class AttackSignalTests_Bar : AttackSignalTests { protected override string Scene => "Bar_LastRound"; }

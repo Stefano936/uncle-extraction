@@ -136,10 +136,10 @@ namespace UncleExtraction
             // (relativo a la pelvis: al echar el pecho atras el equilibrio la inclina ~13 grados hacia adelante y se come esa parte)
             var thighW = new Vector3(0.05f, -0.05f, 1f); var calfW = new Vector3(0f, -1f, -0.15f);
             var thighS = new Vector3(0.05f, -0.2f, 1f); var calfS = new Vector3(0f, -0.2f, 1f);
-            aKickW  = Make("kick_windup", false, new Vector3(-12f, 0f, 0f), new Vector3(10f, 0f, 0f), ("upper_arm+", armOutW), ("upper_arm-", M(armOutW)), ("thigh+", thighW), ("calf+", calfW));
-            aKickS  = Make("kick_strike", false, new Vector3(-18f, 0f, 0f), new Vector3(14f, 0f, 0f), ("upper_arm+", armOutS), ("upper_arm-", M(armOutS)), ("thigh+", thighS), ("calf+", calfS));
-            aKickWL = Make("kick_windup_l", true, new Vector3(-12f, 0f, 0f), new Vector3(10f, 0f, 0f), ("upper_arm+", armOutW), ("upper_arm-", M(armOutW)), ("thigh+", thighW), ("calf+", calfW));
-            aKickSL = Make("kick_strike_l", true, new Vector3(-18f, 0f, 0f), new Vector3(14f, 0f, 0f), ("upper_arm+", armOutS), ("upper_arm-", M(armOutS)), ("thigh+", thighS), ("calf+", calfS));
+            aKickW  = Make("kick_windup", false, new Vector3(-18f, 0f, 0f), new Vector3(10f, 0f, 0f), ("upper_arm+", armOutW), ("upper_arm-", M(armOutW)), ("thigh+", thighW), ("calf+", calfW));
+            aKickS  = Make("kick_strike", false, new Vector3(-22f, 0f, 0f), new Vector3(14f, 0f, 0f), ("upper_arm+", armOutS), ("upper_arm-", M(armOutS)), ("thigh+", thighS), ("calf+", calfS));
+            aKickWL = Make("kick_windup_l", true, new Vector3(-18f, 0f, 0f), new Vector3(10f, 0f, 0f), ("upper_arm+", armOutW), ("upper_arm-", M(armOutW)), ("thigh+", thighW), ("calf+", calfW));
+            aKickSL = Make("kick_strike_l", true, new Vector3(-22f, 0f, 0f), new Vector3(14f, 0f, 0f), ("upper_arm+", armOutS), ("upper_arm-", M(armOutS)), ("thigh+", thighS), ("calf+", calfS));
             aShakeW = Make("shake_windup", false, Vector3.zero, new Vector3(-16f, 0f, 0f));
             int ci = System.Array.FindIndex(parts, p => p && p.role == "chest"); if (ci >= 0) aShakeW.mask[ci] = false; // el pecho ya lo pone su pose
         }
