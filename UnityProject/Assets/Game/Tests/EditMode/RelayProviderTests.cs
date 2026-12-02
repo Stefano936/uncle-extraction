@@ -32,12 +32,12 @@ namespace UncleExtraction.Tests
         public void WithoutLinkedProject_HostAndJoinFailWithClearReason_NoFakeCredentials()
         {
             if (RelayConnector.ProjectLinked) Assert.Ignore("el proyecto ya esta vinculado: este caso no aplica");
-            var h = RelayConnector.Host(null, 3);
+            var h = RelayConnector.Host(3);
             Assert.IsTrue(h.IsCompleted, "sin proyecto no debe intentar la red");
             Assert.IsFalse(h.Result.ok); Assert.AreEqual("error.online_unlinked", h.Result.error);
-            var j = RelayConnector.Join(null, "ABC123");
+            var j = RelayConnector.Join("ABC123");
             Assert.IsTrue(j.IsCompleted); Assert.AreEqual("error.online_unlinked", j.Result.error);
-            Assert.AreEqual("error.invalid", RelayConnector.Join(null, "??").Result.error, "codigo mal formado: motivo de codigo, no de servicio");
+            Assert.AreEqual("error.invalid", RelayConnector.Join("??").Result.error, "codigo mal formado: motivo de codigo, no de servicio");
         }
 
         [Test]
