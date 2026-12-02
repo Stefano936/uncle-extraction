@@ -31,6 +31,8 @@ namespace UncleExtraction.Tests
             npc.brainEnabled = false;
         }
 
+        [TearDown] public void RestoreSettings() { GameSettings.ReduceMotion = false; }
+
         public static readonly AttackId[] Ids = { AttackId.Slap, AttackId.Push, AttackId.Kick, AttackId.Shake };
 
         public enum Hold { RightArm, LeftArm, RightAnkle, LeftAnkle, BothArms, BothAnkles }
@@ -195,8 +197,11 @@ namespace UncleExtraction.Tests
         }
 
         [UnityTest]
-        public IEnumerator Attack_WindupAndStrike_AreReadable([ValueSource(nameof(Ids))] AttackId id)
+        public IEnumerator Attack_WindupAndStrike_AreReadable([ValueSource(nameof(Ids))] AttackId id, [Values(false, true)] bool reduceMotion)
         {
+            // UE-15: con Reducir movimiento (opciones) las senales tienen que seguir leyendose: misma pose, mismo arco y aviso;
+            // solo deja de latir el rotulo
+            GameSettings.ReduceMotion = reduceMotion;
             // un jugador enfrente, a distancia de golpe (el ataque necesita una direccion); para la sacudida, agarrandolo
             Vector3 front = body.Body.position + body.Forward * 1.1f; front.y = 0f;
             player.Body.position = front; player.transform.position = front; player.Body.linearVelocity = Vector3.zero;
@@ -213,6 +218,8 @@ namespace UncleExtraction.Tests
             Assert.AreEqual(NpcState.Windup, npc.State);
             Assert.IsTrue(tg.Visible, "aviso visible durante la preparacion");
             Assert.That(tg.Fill01, Is.InRange(0.5f, 0.95f), "el relleno avanza con la preparacion");
+            if (reduceMotion) Assert.AreEqual(1f, tg.LabelPulse, "con Reducir movimiento el rotulo no late");
+            if (GameHud.Instance && GameHud.Instance.Visible) Assert.IsNotEmpty(GameHud.Instance.AttackText, "el HUD avisa el ataque");
             var wind = LocalCenters();
             int wi = -1; float wMove = body.Articulated ? MaxMove(rest, wind, out wi) : 0f;
             string wPart = wi >= 0 ? body.parts[wi].role : "-";
@@ -223,8 +230,9 @@ namespace UncleExtraction.Tests
             var strike = LocalCenters();
             float sMove = body.Articulated ? MaxMove(wind, strike, out _) : 0f;
             Assert.IsTrue(tg.Visible, "aviso visible en el golpe");
+            if (reduceMotion) Assert.AreEqual(1f, tg.LabelPulse, "tampoco en el golpe");
             string active = pose ? pose.ActivePose : "-";
-            Debug.Log($"[AttackSignal] {Scene} {id}: preparacion mueve {wMove:0.00} m ({wPart}), golpe mueve {sMove:0.00} m mas; pose activa '{active}'; empujon: {(pose ? pose.pushSource : "-")}; patada: {(pose ? pose.kickSource : "-")}");
+            Debug.Log($"[AttackSignal] {Scene} {id}{(reduceMotion ? " (reducir movimiento)" : "")}: preparacion mueve {wMove:0.00} m ({wPart}), golpe mueve {sMove:0.00} m mas; pose activa '{active}'; empujon: {(pose ? pose.pushSource : "-")}; patada: {(pose ? pose.kickSource : "-")}");
             if (body.Articulated)
             {
                 Assert.IsNotNull(pose, "el articulado deberia tener poses de ataque");
