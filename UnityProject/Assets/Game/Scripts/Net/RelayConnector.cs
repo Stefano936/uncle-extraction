@@ -75,37 +75,51 @@ namespace UncleExtraction
             if (!AuthenticationService.Instance.IsSignedIn) await WithTimeout(AuthenticationService.Instance.SignInAnonymouslyAsync());
         }
 
-        public struct Result { public bool ok; public string code; public string error; public string region; }
-
-        /// Anfitrion: crea la asignacion y deja el transporte listo para StartHost.
-        public static async Task<Result> Host(UnityTransport utp, int maxGuests)
+        /// Resultado de una operacion de Relay. NO toca el transporte: la sesion llama a Apply solo si ese intento sigue vigente
+        /// (UE-19: antes la respuesta escribia el transporte, que sobrevive al cambio de escena, aunque el jugador ya hubiera
+        /// cancelado; una respuesta tardia podia pisar el intento siguiente o dejar el transporte en modo Relay).
+        public struct Result
         {
+            public bool ok; public string code; public string error; public string region;
+            public Action<UnityTransport> apply;
+            public void Apply(UnityTransport utp) => apply?.Invoke(utp);
+        }
+
+        /// Solo pruebas: reemplaza la llamada a los servicios por una respuesta controlada (por ejemplo, una que llega tarde).
+        public static Func<int, Task<Result>> HostOverride;
+        public static Func<string, Task<Result>> JoinOverride;
+
+        /// Anfitrion: crea la asignacion; Apply deja el transporte listo para StartHost.
+        public static async Task<Result> Host(int maxGuests)
+        {
+            if (HostOverride != null) return await HostOverride(maxGuests);
             if (!ProjectLinked) return new Result { error = "error.online_unlinked" };
             try
             {
                 await EnsureSignedIn();
                 Allocation a = await WithTimeout(RelayService.Instance.CreateAllocationAsync(maxGuests));
                 string code = await WithTimeout(RelayService.Instance.GetJoinCodeAsync(a.AllocationId));
-                utp.SetRelayServerData(a.ToRelayServerData(Protocol));
-                Debug.Log($"[Relay] asignacion creada region={a.Region} codigo={code} invitados={maxGuests}");
-                return new Result { ok = true, code = code, region = a.Region };
+                var data = a.ToRelayServerData(Protocol);
+                Debug.Log($"[Relay] asignacion creada region={a.Region} invitados={maxGuests}");
+                return new Result { ok = true, code = code, region = a.Region, apply = u => u.SetRelayServerData(data) };
             }
             catch (Exception e) { Debug.LogWarning($"[Relay] fallo al crear la sala: {e.GetType().Name}: {e.Message}"); return new Result { error = MapError(e) }; }
         }
 
-        /// Invitado: se une con el codigo y deja el transporte listo para StartClient.
-        public static async Task<Result> Join(UnityTransport utp, string rawCode)
+        /// Invitado: se une con el codigo; Apply deja el transporte listo para StartClient.
+        public static async Task<Result> Join(string rawCode)
         {
             string code = NormalizeCode(rawCode);
             if (code == "") return new Result { error = "error.invalid" };
+            if (JoinOverride != null) return await JoinOverride(code);
             if (!ProjectLinked) return new Result { error = "error.online_unlinked" };
             try
             {
                 await EnsureSignedIn();
                 JoinAllocation j = await WithTimeout(RelayService.Instance.JoinAllocationAsync(code));
-                utp.SetRelayServerData(j.ToRelayServerData(Protocol));
-                Debug.Log($"[Relay] unido con codigo={code} region={j.Region}");
-                return new Result { ok = true, code = code, region = j.Region };
+                var data = j.ToRelayServerData(Protocol);
+                Debug.Log($"[Relay] unido region={j.Region}");
+                return new Result { ok = true, code = code, region = j.Region, apply = u => u.SetRelayServerData(data) };
             }
             catch (Exception e) { Debug.LogWarning($"[Relay] fallo al unirse: {e.GetType().Name}: {e.Message}"); return new Result { error = MapError(e) }; }
         }
