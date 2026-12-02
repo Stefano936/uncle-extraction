@@ -314,12 +314,12 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 
 **Cancelación y arco (UE-15 paso 3, PR #25 fusionado en `main` = `a8a4501`):** pruebas nuevas en `AttackSignalTests`: sujetar la extremidad elegida corta el golpe (manotazo, empujón, patada); sujetar la del otro lado no lo corta; el jugador que sale del arco tras fijarse la dirección no recibe golpe. El torso se echa más atrás en la patada (−18°/−22°; medía 5,7–10° contra un piso de 6°, ahora 9,8–12,6°). AttackSignalTests ×3 270/270; PlayMode 225/227 (1 omitida, `Drag_Hard` intermitente: A/B 12/12 y 12/12); bot 1/30; red 19/20 y `repeat` repetido 3/3.
 
-**Reducir movimiento (UE-15, PR #26, rama `claude/s21-reducir-movimiento`, `8a7728f`, sin fusionar):** la opción solo apaga el latido del rótulo y la entrada animada del aviso; poses y arco no dependen de ella. `Attack_WindupAndStrike_AreReadable` corre con la opción apagada y encendida (4 ataques × 3 escenas): mismo movimiento, arco, aviso del HUD y rótulo quieto. AttackSignalTests 102/102; EditMode 76/77, PlayMode 238/239 PASS (1 omitida en cada una).
+**Reducir movimiento (UE-15, PR #26 fusionado en `main` = `c8f2274`):** la opción solo apaga el latido del rótulo y la entrada animada del aviso; poses y arco no dependen de ella. `Attack_WindupAndStrike_AreReadable` corre con la opción apagada y encendida (4 ataques × 3 escenas): mismo movimiento, arco, aviso del HUD y rótulo quieto. AttackSignalTests 102/102; EditMode 76/77, PlayMode 238/239 PASS (1 omitida en cada una).
 
 **UE-10 / UE-11 (en `main` desde `929f7a8`):** pruebas con mando virtual PASS en la suite completa del 2026-11-29. Mando físico, unión real por Relay y revisión visual ES/EN/150 %: NOT_RUN.
 
 **Próxima acción exacta:**
-1. Stefano revisa y decide fusionar PR #26 (ataques con Reducir movimiento). PR #24 (`d6562e2`) y #25 (`a8a4501`) ya fusionados.
+1. PR #24 (`d6562e2`), #25 (`a8a4501`) y #26 (`c8f2274`) fusionados. UE-15 solo espera el playtest humano.
 2. Probar jugando con una persona las manos (formas por superficie y vista desde el hombro) y si los ataques se leen, incluida la patada.
 3. Stefano juega `main` y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 4. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
