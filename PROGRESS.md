@@ -316,10 +316,12 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 
 **Reducir movimiento (UE-15, PR #26 fusionado en `main` = `c8f2274`):** la opción solo apaga el latido del rótulo y la entrada animada del aviso; poses y arco no dependen de ella. `Attack_WindupAndStrike_AreReadable` corre con la opción apagada y encendida (4 ataques × 3 escenas): mismo movimiento, arco, aviso del HUD y rótulo quieto. AttackSignalTests 102/102; EditMode 76/77, PlayMode 238/239 PASS (1 omitida en cada una).
 
+**Relay tardío (UE-19, PR #27, rama `claude/s21-relay-tardio`, `455e031`, sin fusionar):** la respuesta de Relay escribía el transporte (que sobrevive a la escena) aunque el jugador hubiera cancelado; ahora trae los datos y la sesión los aplica solo si el intento sigue vigente (`NetSession.Attempt`). `RelayLateResponseTests` (proveedor falso, sin red) cubre cancelar y reintentar, respuesta en el menú y dos intentos en la misma escena; con el código viejo fallan. EditMode 76/77, PlayMode 242/243 PASS; red localhost 20/20; **Relay real en una PC: PASS**. Dos PC / dos redes: NOT_RUN.
+
 **UE-10 / UE-11 (en `main` desde `929f7a8`):** pruebas con mando virtual PASS en la suite completa del 2026-11-29. Mando físico, unión real por Relay y revisión visual ES/EN/150 %: NOT_RUN.
 
 **Próxima acción exacta:**
-1. PR #24 (`d6562e2`), #25 (`a8a4501`) y #26 (`c8f2274`) fusionados. UE-15 solo espera el playtest humano.
+1. Stefano revisa y decide fusionar PR #27 (Relay tardío, UE-19). PR #24–#26 ya fusionados; UE-15 solo espera el playtest humano.
 2. Probar jugando con una persona las manos (formas por superficie y vista desde el hombro) y si los ataques se leen, incluida la patada.
 3. Stefano juega `main` y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 4. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
