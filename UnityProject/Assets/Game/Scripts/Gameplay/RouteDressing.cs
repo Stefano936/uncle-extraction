@@ -82,7 +82,8 @@ namespace UncleExtraction
                         lamp.transform.rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
                         lamp.spotAngle = 118f;
                         lamp.innerSpotAngle = 64f;
-                        lamp.intensity = 4.2f;
+                        lamp.color = new Color(1f, 0.86f, 0.68f);
+                        lamp.intensity = 3.2f;
                     }
                     if (t.name == "Bar_Identity") foreach (var c in t.GetComponentsInChildren<Transform>(true))
                             if (c.name == "BackBar_Panel" || c.name == "Shelf" || c.name == "Bottle" || c.name == "Neck") hid |= HideOwn(c);
