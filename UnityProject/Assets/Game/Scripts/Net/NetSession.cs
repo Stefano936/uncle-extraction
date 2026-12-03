@@ -39,7 +39,6 @@ namespace UncleExtraction
         static bool argsParsed;
         /// Red degradada para pruebas (-ueNetSim latencia_ms jitter_ms perdida_%). Solo tiene efecto en editor y builds de desarrollo.
         public static int SimDelayMs, SimJitterMs, SimLossPct;
-        const ushort SoloPortBase = 7790;
         public const int DisconnectTimeoutMs = 10000;
 
         void Awake() { Instance = this; ParseArgsOnce(); }
@@ -250,12 +249,9 @@ namespace UncleExtraction
             switch (mode)
             {
                 case NetMode.Solo:
-                    for (ushort k = 0; k < 10 && !ok; k++)
-                    {   // puerto local libre: permite varias instancias en la misma PC
-                        utp.SetConnectionData("127.0.0.1", (ushort)(SoloPortBase + k), "127.0.0.1");
-                        ok = nm.StartHost();
-                        if (!ok) { nm.Shutdown(); while (nm.ShutdownInProgress) yield return null; }
-                    }
+                    // El sistema asigna un puerto libre en loopback a cada partida individual.
+                    utp.SetConnectionData("127.0.0.1", 0, "127.0.0.1");
+                    ok = nm.StartHost();
                     break;
                 case NetMode.Host:
                     if (Online)

@@ -831,6 +831,60 @@
       "max_lines": 2
     },
     {
+      "key": "hud.catch_left_arm",
+      "en": "Grab his left arm or step back.",
+      "es_UY": "Agarrale el brazo izquierdo o retrocedé.",
+      "scope": "hud",
+      "max_width_reference_px": 650,
+      "font_reference_px": 27,
+      "max_lines": 2
+    },
+    {
+      "key": "hud.catch_right_arm",
+      "en": "Grab his right arm or step back.",
+      "es_UY": "Agarrale el brazo derecho o retrocedé.",
+      "scope": "hud",
+      "max_width_reference_px": 650,
+      "font_reference_px": 27,
+      "max_lines": 2
+    },
+    {
+      "key": "hud.catch_left_leg",
+      "en": "Catch his left leg or step aside.",
+      "es_UY": "Agarrale la pierna izquierda o esquivá.",
+      "scope": "hud",
+      "max_width_reference_px": 650,
+      "font_reference_px": 27,
+      "max_lines": 2
+    },
+    {
+      "key": "hud.catch_right_leg",
+      "en": "Catch his right leg or step aside.",
+      "es_UY": "Agarrale la pierna derecha o esquivá.",
+      "scope": "hud",
+      "max_width_reference_px": 650,
+      "font_reference_px": 27,
+      "max_lines": 2
+    },
+    {
+      "key": "hud.catch_push",
+      "en": "Grab either arm or step aside.",
+      "es_UY": "Agarrale un brazo o hacete a un lado.",
+      "scope": "hud",
+      "max_width_reference_px": 650,
+      "font_reference_px": 27,
+      "max_lines": 2
+    },
+    {
+      "key": "hud.release_shake",
+      "en": "Let go before he shakes ({key}).",
+      "es_UY": "Soltalo antes de la sacudida ({key}).",
+      "scope": "hud",
+      "max_width_reference_px": 650,
+      "font_reference_px": 27,
+      "max_lines": 2
+    },
+    {
       "key": "hud.evade",
       "en": "Step aside or let go.",
       "es_UY": "Hacete a un lado o soltalo.",

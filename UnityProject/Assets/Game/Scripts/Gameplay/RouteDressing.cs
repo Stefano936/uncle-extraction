@@ -58,6 +58,8 @@ namespace UncleExtraction
                 foreach (var t in root.GetComponentsInChildren<Transform>(true))
                     if (t.name == "Bar_Counter" && t.GetComponent<BoxCollider>()) counter = t;
             if (!counter) return 0;
+            var pendant = Resources.Load<GameObject>(Folder + "table_enamel_shade");
+            var reflector = pendant ? pendant.GetComponentInChildren<MeshFilter>() : null;
             int n = 0; var env = counter.parent;
             bool hid = false;
             foreach (var t in env.GetComponentsInChildren<Transform>(true))
@@ -68,8 +70,24 @@ namespace UncleExtraction
             }
             foreach (var root in scene.GetRootGameObjects())
                 foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name == "Table_Shade" && reflector && t.TryGetComponent<MeshFilter>(out var filter))
+                    {
+                        filter.sharedMesh = reflector.sharedMesh;
+                        t.localScale = Vector3.one;
+                    }
+                    if (t.name == "Table_Light" && t.TryGetComponent<Light>(out var lamp))
+                    {
+                        lamp.type = LightType.Spot;
+                        lamp.transform.rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+                        lamp.spotAngle = 118f;
+                        lamp.innerSpotAngle = 64f;
+                        lamp.color = new Color(1f, 0.86f, 0.68f);
+                        lamp.intensity = 3.2f;
+                    }
                     if (t.name == "Bar_Identity") foreach (var c in t.GetComponentsInChildren<Transform>(true))
                             if (c.name == "BackBar_Panel" || c.name == "Shelf" || c.name == "Bottle" || c.name == "Neck") hid |= HideOwn(c);
+                }
             if (MountAt(env, "bar_counter", Floor(counter.position), hid)) n++;
             foreach (var t in env.GetComponentsInChildren<Transform>(true))
             {

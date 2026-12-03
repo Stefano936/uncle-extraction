@@ -91,6 +91,19 @@ namespace UncleExtraction.Tests
         }
 
         [UnityTest]
+        public IEnumerator Dodge_AcceptsDirectionJustAfterTheButton()
+        {
+            InputBindings.Set(InputBindings.Id(Act.Dodge), "<Keyboard>/space");
+            InputBindings.Set("MoveRight", "<Keyboard>/d");
+            yield return Keys();
+            InputSystem.QueueStateEvent(kb, new KeyboardState(Key.Space));
+            yield return null;
+            Assert.AreEqual(0f, player.DodgeCooldownLeft);
+            yield return Keys(Key.Space, Key.D);
+            Assert.Greater(player.DodgeCooldownLeft, 0f);
+        }
+
+        [UnityTest]
         public IEnumerator AnchorRelease_ShowsBoundKeyInBothHudProfiles_AndToleratesImpreciseAim()
         {
             Assert.IsTrue(npc.AnchorForTest());

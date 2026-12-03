@@ -1,5 +1,11 @@
 # Cómo probar UNCLE EXTRACTION (prototipo)
 
+## Qué probar en la versión 0.18.0
+
+- Acercate al tío y esperá a que levante un brazo o una pierna. El aviso indica qué miembro agarrar para interrumpir el golpe. También podés esquivar con Espacio y una dirección aunque pulses las dos teclas con un instante de diferencia.
+- Caminá desde las mesas hasta la vereda y subí por la rampa. Escuchá cómo cambia el sonido de los pasos y cómo se adapta la vista al salir del bar.
+- Acomodá al tío dentro de la camioneta y mirá los cuatro pilotos sobre las puertas traseras. Se encienden a medida que sostiene la pose. Cuando los cuatro estén verdes, despejá la abertura y mantené la tecla de interacción para cerrar.
+
 ## Abrir
 
 1. Doble clic en `UncleExtraction.exe` (en la demo, junto a este archivo). La versión y el protocolo de red están en `VERSION.txt` y abajo a la derecha del menú: **para jugar juntos, todos tienen que tener la misma versión** (si no, el juego lo dice y se puede volver a intentar desde la sala).
