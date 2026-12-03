@@ -178,7 +178,7 @@ namespace UncleExtraction
             if (nm != null && (nm.IsListening || nm.IsClient)) nm.Shutdown();
             Time.timeScale = 1f;
             int menu = SceneUtility.GetBuildIndexByScenePath(MenuScenePath);
-            Mode = NetMode.Solo; Online = false; JoinCode = ""; RelayRegion = "";
+            Mode = NetMode.Solo; Online = false; JoinCode = ""; RelayRegion = ""; Attempt++;
             if (menu >= 0) SceneManager.LoadScene(menu);
             else SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
@@ -217,10 +217,15 @@ namespace UncleExtraction
 
         /// Relay responde de forma asincronica: si mientras tanto el jugador cancelo (Mode volvio a Solo o se pidio otra sesion),
         /// la respuesta tardia se descarta y no inicia ninguna conexion. (Ademas el coroutine muere con la escena al cancelar.)
-        bool CancelledWhileWaiting(NetMode mode)
+        /// UE-19: cada intento tiene su numero; volver al menu o empezar otro intento invalida los anteriores, aunque sean del
+        /// mismo modo (cancelar y volver a crear sala). La respuesta vieja no toca el transporte ni inicia nada.
+        public static int Attempt { get; private set; }
+        public static int RelayDiscarded { get; private set; }
+        bool CancelledWhileWaiting(NetMode mode, int attempt)
         {
-            if (this && Mode == mode && Online) return false;
-            Debug.Log($"[Net] respuesta de Relay descartada: la sesion {mode} se cancelo mientras se esperaba");
+            if (this && Attempt == attempt && Mode == mode && Online) return false;
+            RelayDiscarded++;
+            Debug.Log($"[Net] respuesta de Relay descartada: el intento {attempt} ({mode}) se cancelo mientras se esperaba (vigente: {Attempt})");
             return true;
         }
 
@@ -240,6 +245,7 @@ namespace UncleExtraction
             }
             var utp = nm.GetComponent<UnityTransport>();
             Mode = mode; NetAuth.Frozen = false;
+            int attempt = ++Attempt;
             bool ok = false;
             switch (mode)
             {
@@ -255,11 +261,12 @@ namespace UncleExtraction
                     if (Online)
                     {   // internet: el codigo de sala sale de la asignacion Relay
                         Say("lobby.creating", 20f);
-                        var t = RelayConnector.Host(utp, MaxPlayers - 1);
+                        var t = RelayConnector.Host(MaxPlayers - 1);
                         while (!t.IsCompleted) yield return null;
-                        if (CancelledWhileWaiting(mode)) yield break;
+                        if (CancelledWhileWaiting(mode, attempt)) yield break;
                         if (!t.Result.ok) { OnlineFailed(t.Result.error); yield break; }
                         JoinCode = t.Result.code; RelayRegion = t.Result.region ?? "";
+                        t.Result.Apply(utp);
                         ok = nm.StartHost();
                         if (ok) Say("relay.hosting|code=" + JoinCode);
                         break;
@@ -272,11 +279,12 @@ namespace UncleExtraction
                     nm.NetworkConfig.ConnectionData = System.Text.Encoding.UTF8.GetBytes(VersionTag);
                     if (Online)
                     {
-                        var t = RelayConnector.Join(utp, JoinCode);
+                        var t = RelayConnector.Join(JoinCode);
                         while (!t.IsCompleted) yield return null;
-                        if (CancelledWhileWaiting(mode)) yield break;
+                        if (CancelledWhileWaiting(mode, attempt)) yield break;
                         if (!t.Result.ok) { OnlineFailed(t.Result.error); yield break; }
                         JoinCode = t.Result.code; RelayRegion = t.Result.region ?? "";
+                        t.Result.Apply(utp);
                         ok = nm.StartClient();
                         break;
                     }

@@ -7,10 +7,47 @@ namespace UncleExtraction
     /// que ya existe en el prefab: palma, cuatro dedos y pulgar con piel, y el puño de la manga que lleva el color del
     /// estado (libre, agarrando, tensión). Los dedos se cierran al agarrar, quedan a medias mientras el agarre está pendiente
     /// y se abren al soltar; el suavizado no depende de los FPS. Solo presentación: no tiene colisión ni afecta la física.
+    /// Forma de la mano al agarrar segun la superficie (sesion 21, UE-15). Solo presentacion: no cambia alcance, capacidad
+    /// ni fisica del punto de agarre.
+    public enum HandGrip { Open, Bar, Limb, Hook, Fabric, Cup }
+
     public class HandRig : MonoBehaviour
     {
+        /// Forma cerrada de cada agarre: angulo de los dedos (y cuanto mas el siguiente), pulgar (cierre y giro hacia la palma)
+        /// y muñeca (inclinacion y giro). Open es la mano de antes (la misma para todo).
+        struct Shape { public float finger, step, thumb, thumbYaw, pitch, roll; public Shape(float f, float s, float t, float ty, float p, float r) { finger = f; step = s; thumb = t; thumbYaw = ty; pitch = p; roll = r; } }
+        static readonly Shape[] Shapes =
+        {
+            new Shape( 95f, 3f, 35f, 38f,   0f,  0f), // Open: generica
+            new Shape(108f, 2f, 70f, 12f,   0f,  0f), // Bar: asa, manija, respaldo: puño cerrado alrededor, pulgar por debajo
+            new Shape( 76f, 5f, 50f, 20f,   8f,  0f), // Limb: antebrazo, tobillo: rodea algo grueso, dedos menos cerrados
+            new Shape(125f, 0f,  4f, 55f,  28f,  0f), // Hook: cinturon: dedos en gancho por dentro, pulgar estirado afuera, muñeca hacia abajo
+            new Shape(132f, 6f, 78f,  4f,  -8f, 18f), // Fabric: ropa del hombro: puño apretado con la tela, pulgar encima
+            new Shape( 56f, 7f, 28f, 75f,   0f, 70f), // Cup: vaso: mano de costado, dedos curvos y pulgar enfrentado
+        };
+        /// -ueOldHands: misma mano para todo (comparar).
+        public static bool PerSurface => !QaArgs.Has("-ueOldHands");
+        /// Agarrando, la mano apunta desde el hombro hacia el punto (se ve desde los ojos). -ueOldHandView: alineada con la camara (comparar).
+        public static bool ShoulderAim => !QaArgs.Has("-ueOldHandView");
+        /// Agarre segun el punto (por su id; los puntos nuevos sin perfil quedan con la mano generica, y una prueba lo avisa).
+        public static HandGrip GripFor(string socketId)
+        {
+            if (!PerSurface || string.IsNullOrEmpty(socketId)) return HandGrip.Open;
+            string id = socketId.ToLowerInvariant();
+            if (id.StartsWith("belt")) return HandGrip.Hook;
+            if (id.StartsWith("shoulder") || id.StartsWith("collar") || id.StartsWith("shirt")) return HandGrip.Fabric;
+            if (id.StartsWith("forearm") || id.StartsWith("ankle") || id.StartsWith("wrist")) return HandGrip.Limb;
+            if (id.StartsWith("glass")) return HandGrip.Cup;
+            if (id.EndsWith("handle") || id.StartsWith("chair") || id.StartsWith("rail")) return HandGrip.Bar;
+            return HandGrip.Open;
+        }
+        public HandGrip Grip { get; private set; } = HandGrip.Open;
+        Shape shape = Shapes[0]; float inner = 1f;
         public static readonly Color Skin = new Color(0.86f, 0.66f, 0.52f);
-        Transform[] fingers; Transform thumb; Renderer cuff; Transform root, pose;
+        Transform[] fingers; Transform thumb; Renderer cuff; Transform root, pose, sleeveRoot, forearm;
+        /// 0..1: cuanto se corre la manga hacia atras y se alarga el antebrazo para que la mano propia se vea al agarrar (PlayerHands).
+        public float Reveal { get; set; }
+        public const float RevealBack = 0.075f;
         float curl, wristStrain, pulseAt = -9f;
         /// Respuesta inmediata al clic (sesion 15): apreton y empujon cortos, locales, antes de la confirmacion del anfitrion.
         public void Pulse() { pulseAt = Time.time; }
@@ -39,19 +76,22 @@ namespace UncleExtraction
             foreach (var m in new[] { fabric, skin, sleeve }) { if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f); if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", m == skin ? 0.32f : m == fabric && jean ? 0.12f : 0.08f); }
             float inner = side == 0 ? 1f : -1f; // el pulgar va hacia el centro de la pantalla
 
+            rig.inner = inner;
             rig.root = go.transform;
             var pose = new GameObject("GripPose").transform;
             pose.SetParent(go.transform, false);
             rig.pose = pose;
             // manga: capsula larga que sale por abajo del cuadro (sin tapas planas a la vista) y puño fino con el color de estado
             // el antebrazo sale hacia la esquina inferior de su lado (como un brazo real), corto: no cruza el cuadro al mirar abajo
-            var arm = new GameObject("ArmPivot").transform; arm.SetParent(pose, false); arm.localPosition = new Vector3(0, -0.004f, -0.085f);
+            // sesion 21: manga y puño cuelgan de un nodo que se corre hacia atras al agarrar (Reveal)
+            var sr = new GameObject("SleeveRoot").transform; sr.SetParent(pose, false); rig.sleeveRoot = sr;
+            var arm = new GameObject("ArmPivot").transform; arm.SetParent(sr, false); arm.localPosition = new Vector3(0, -0.004f, -0.085f);
             arm.localRotation = Quaternion.Euler(-28f, 18f * inner, 0f);
             Part(PrimitiveType.Capsule, "Sleeve", arm, new Vector3(0, 0, -0.15f), Quaternion.Euler(90, 0, 0), new Vector3(0.095f, 0.14f, 0.088f), fabric);
             // manga arremangada: rollo de tela mas grueso donde termina, con el mismo jean
             Part(PrimitiveType.Capsule, "Sleeve_Roll", arm, new Vector3(0, 0, -0.03f), Quaternion.Euler(90, 0, 0), new Vector3(0.112f, 0.028f, 0.104f), fabric);
-            rig.cuff = Part(PrimitiveType.Capsule, "Cuff", pose, new Vector3(0, -0.002f, -0.088f), Quaternion.Euler(90, 0, 0), new Vector3(0.104f, 0.03f, 0.096f), sleeve);
-            Part(PrimitiveType.Capsule, "Forearm", pose, new Vector3(0, 0f, -0.06f), Quaternion.Euler(90, 0, 0), new Vector3(0.066f, 0.03f, 0.056f), skin);
+            rig.cuff = Part(PrimitiveType.Capsule, "Cuff", sr, new Vector3(0, -0.002f, -0.088f), Quaternion.Euler(90, 0, 0), new Vector3(0.104f, 0.03f, 0.096f), sleeve);
+            rig.forearm = Part(PrimitiveType.Capsule, "Forearm", pose, new Vector3(0, 0f, -0.06f), Quaternion.Euler(90, 0, 0), new Vector3(0.066f, 0.03f, 0.056f), skin).transform;
             Part(PrimitiveType.Sphere, "Palm", pose, new Vector3(0, 0, -0.005f), Quaternion.identity, new Vector3(0.088f, 0.034f, 0.1f), skin);
             Part(PrimitiveType.Sphere, "Wrist", pose, new Vector3(0, 0.002f, -0.045f), Quaternion.identity, new Vector3(0.07f, 0.04f, 0.05f), skin);
             rig.fingers = new Transform[4];
@@ -81,8 +121,11 @@ namespace UncleExtraction
         }
 
         /// 0 = abierta, 1 = cerrada. Se llama cada cuadro desde PlayerHands.
-        public void Set(float targetCurl, Color cuffColor, float strain, int hand)
+        public void Set(float targetCurl, Color cuffColor, float strain, int hand, HandGrip grip = HandGrip.Open)
         {
+            Grip = grip; var g = Shapes[(int)grip]; float k = Smooth.Factor(0.3f);
+            shape = new Shape(Mathf.Lerp(shape.finger, g.finger, k), Mathf.Lerp(shape.step, g.step, k), Mathf.Lerp(shape.thumb, g.thumb, k),
+                              Mathf.Lerp(shape.thumbYaw, g.thumbYaw, k), Mathf.Lerp(shape.pitch, g.pitch, k), Mathf.Lerp(shape.roll, g.roll, k));
             float pulse = Mathf.Clamp01(1f - (Time.time - pulseAt) / PulseTime);
             curl = Mathf.Lerp(curl, Mathf.Max(targetCurl, 0.48f * pulse), Smooth.Factor(pulse > 0f ? 0.6f : 0.35f));
             wristStrain = Mathf.Lerp(wristStrain, strain, Smooth.Factor(0.2f));
@@ -91,16 +134,20 @@ namespace UncleExtraction
                 bool reduced = GameSettings.ReduceMotion;
                 root.localPosition = reduced ? Vector3.zero : new Vector3(0f, 0f, 0.025f * Mathf.Sin(pulse * Mathf.PI) / Mathf.Max(1e-4f, root.parent.localScale.z));
                 float bend = wristStrain * (reduced ? 7f : 20f);
-                if (pose) pose.localRotation = Quaternion.Euler(-bend, 0f, (hand == 0 ? -0.5f : 0.5f) * bend);
+                if (pose) pose.localRotation = Quaternion.Euler(-bend + shape.pitch * curl, 0f, (hand == 0 ? -0.5f : 0.5f) * bend + shape.roll * curl * inner);
             }
             if (cuff) cuff.material.color = cuffColor;
+            float rv = Mathf.Clamp01(Reveal);
+            if (sleeveRoot) sleeveRoot.localPosition = new Vector3(0f, 0f, -RevealBack * rv);
+            // el antebrazo de piel se alarga hacia atras lo mismo que se corrio la manga (sin hueco entre muñeca y puño)
+            if (forearm) { forearm.localPosition = new Vector3(0f, 0f, -0.06f - 0.5f * RevealBack * rv); forearm.localScale = new Vector3(0.066f, 0.03f + 0.5f * RevealBack * rv, 0.056f); }
             ApplyCurl();
         }
 
         void ApplyCurl()
         {
-            if (fingers != null) for (int i = 0; i < fingers.Length; i++) if (fingers[i]) fingers[i].localRotation = Quaternion.Euler(Mathf.Lerp(8f, 95f, curl) + i * 3f * curl, 0, 0);
-            if (thumb) { var e = thumb.localEulerAngles; thumb.localRotation = Quaternion.Euler(Mathf.Lerp(0f, 35f, curl), e.y, 0); }
+            if (fingers != null) for (int i = 0; i < fingers.Length; i++) if (fingers[i]) fingers[i].localRotation = Quaternion.Euler(Mathf.Lerp(8f, shape.finger, curl) + i * shape.step * curl, 0, 0);
+            if (thumb) thumb.localRotation = Quaternion.Euler(Mathf.Lerp(0f, shape.thumb, curl), Mathf.Lerp(38f, shape.thumbYaw, curl) * inner, 0);
         }
     }
 }

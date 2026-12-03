@@ -24,6 +24,11 @@ namespace UncleExtraction
         public float walkAccel = 6f;
         [Header("Articulado (vacio = cuerpo central)")]
         public RagdollPart[] parts = new RagdollPart[0];
+        /// -ueOldLean: friccion de los pies contra toda la velocidad, tambien la de su propio caminar (comparar la inclinacion).
+        public static bool OldLean => QaArgs.Has("-ueOldLean");
+        /// Flexion maxima de la cadera (grados, hacia adelante). -ueOldHipLimit: el tope de 40 de antes (comparar la patada).
+        public const float HipFlexLimit = 95f;
+        public static bool OldHipLimit => QaArgs.Has("-ueOldHipLimit");
         public float footFriction = 0.42f; // mu de los pies sostenidos por el resorte: promedio tio 0,25 / piso 0,6, como el central apoyado
         public float hoverHeight = 0.92f, hoverK = 9000f, hoverC = 900f; // altura del centro de la pelvis de pie (m) y resorte (N/m, N*s/m)
 
@@ -80,6 +85,11 @@ namespace UncleExtraction
                 p.restLocalPos = transform.InverseTransformPoint(p.transform.position);
                 p.restLocalRot = Quaternion.Inverse(transform.rotation) * p.transform.rotation;
                 if (p.role == "chest") chest = p;
+                // Sesion 21 (UE-15): la cadera solo se flexionaba 40 grados hacia adelante (y se extendia 90 hacia atras): la
+                // patada pedia 54-57 y quedaba en el tope, con el pie apoyado. Ahora flexiona hasta 95 como una cadera; la
+                // extension no cambia. Las escenas guardadas traen el tope viejo: se corrige al arrancar (sin regenerarlas).
+                if (p.joint && p.role.StartsWith("thigh"))
+                    p.joint.highAngularXLimit = new SoftJointLimit { limit = OldHipLimit ? 40f : Mathf.Max(HipFlexLimit, p.joint.highAngularXLimit.limit) };
             }
             if (Articulated)
             {
@@ -96,7 +106,11 @@ namespace UncleExtraction
             for (int i = 0; i < colliders.Count; i++) for (int j = i + 1; j < colliders.Count; j++) Physics.IgnoreCollision(colliders[i], colliders[j], true);
             spawnPos = transform.position; spawnRot = transform.rotation;
             SetStrength(true);
+            if (Articulated) { getUp = GetComponent<UncleGetUp>(); if (!getUp) getUp = gameObject.AddComponent<UncleGetUp>(); getUp.Init(this, rb, parts); }
         }
+        UncleGetUp getUp;
+        /// Se esta levantando (secuencia animada en curso; la postura sigue siendo Fallen hasta terminar).
+        public bool GettingUp => getUp && getUp.Active;
 
         public override void OnNetworkSpawn()
         {   // clientes: presentan la pose del anfitrion, no simulan (evita simulaciones contradictorias)
@@ -228,6 +242,17 @@ namespace UncleExtraction
             Vector3 hv = Vector3.zero; float m = 0f;
             foreach (var b in bodies) { hv += b.linearVelocity * b.mass; m += b.mass; }
             hv /= Mathf.Max(m, 1e-3f); hv.y = 0f;
+            // Sesion 21 (UE-15): cuando camina por su cuenta los pies acompanan el paso; la friccion se opone solo a la diferencia
+            // con la marcha que quiere. Antes frenaba tambien su propio caminar en el punto de apoyo y ese par lo volcaba ~30
+            // grados hacia adelante. Agarrado no camina (desiredWalkVelocity = 0): el roce frente a un tiron no cambia.
+            // Solo se descuenta la parte de la velocidad que YA va en la direccion de la marcha (hasta la marcha deseada): frenado
+            // contra un obstaculo la friccion no lo empuja (no es un motor extra) y lo lateral se sigue frenando entero.
+            if (!OldLean)
+            {
+                Vector3 want = Vector3.ClampMagnitude(desiredWalkVelocity, LabBalance.EscapeSpeedCap); want.y = 0f;
+                float wm = want.magnitude;
+                if (wm > 1e-3f) { Vector3 dir = want / wm; hv -= dir * Mathf.Clamp(Vector3.Dot(hv, dir), 0f, wm); }
+            }
             float speed = hv.magnitude;
             if (speed > 1e-3f && f > 0f)
             {
@@ -263,7 +288,7 @@ namespace UncleExtraction
             else if (Posture == NpcPosture.Carried) { Posture = NpcPosture.Fallen; fallenSince = Time.time; }
         }
 
-        public bool CanTryStandUp => Posture == NpcPosture.Fallen && Time.time - fallenSince >= standUpDelay;
+        public bool CanTryStandUp => Posture == NpcPosture.Fallen && Time.time - fallenSince >= standUpDelay && !GettingUp;
 
         /// Se levanta si hay espacio. Simplificacion de prototipo: recoloca el cuerpo de pie (sin animacion).
         static readonly RaycastHit[] standHits = new RaycastHit[12];
@@ -297,7 +322,9 @@ namespace UncleExtraction
                 if (found) break;
             }
             if (!found) { fallenSince = Time.time - standUpDelay + 0.5f; return false; }
-            TeleportTo(p, Quaternion.LookRotation(Forward * FaceSign, Vector3.up)); // conserva el giro de la raiz
+            var standRot = Quaternion.LookRotation(Forward * FaceSign, Vector3.up); // conserva el giro de la raiz
+            if (getUp && UncleGetUp.Enabled) { getUp.Begin(p, standRot); return true; } // sesion 21: se levanta animado (~1,3 s)
+            TeleportTo(p, standRot);
             Posture = NpcPosture.Upright; SetStrength(true);
             Debug.Log("[Npc] stood up");
             return true;
@@ -308,8 +335,19 @@ namespace UncleExtraction
         public bool SetSpawnOverride(Vector3? p) { bool ch = spawnOverride != p; spawnOverride = p; return ch; }
         public Vector3 SpawnPosition => spawnOverride ?? spawnPos;
         public Quaternion SpawnRotation => spawnRot;
+        /// Fin de la secuencia animada: pose exacta de pie, de vuelta a la fisica.
+        public void OnGetUpFinished(Vector3 pos, Quaternion rot)
+        {
+            SetKinematic(false); TeleportTo(pos, rot);
+            Posture = NpcPosture.Upright; SetStrength(true);
+            Debug.Log("[Npc] stood up");
+        }
+        /// Lo agarraron mientras se levantaba: sigue en el piso y vuelve a esperar antes de intentarlo.
+        public void OnGetUpAborted() { fallenSince = Time.time; }
+
         public void ResetState()
         {
+            if (getUp) getUp.Abort("reinicio");
             Posture = NpcPosture.Upright; desiredWalkVelocity = desiredFacing = resistForce = Vector3.zero;
             SetKinematic(false);
             TeleportTo(SpawnPosition, spawnRot);

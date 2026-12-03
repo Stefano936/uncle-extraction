@@ -26,7 +26,7 @@ namespace UncleExtraction
         PlayerMotor motor; Rigidbody rb; PlayerControls controls;
         readonly List<GrabLink> broken = new List<GrabLink>();
         float effortTime;
-        Renderer leftR, rightR; readonly HandRig[] rigs = new HandRig[2];
+        Renderer leftR, rightR; readonly HandRig[] rigs = new HandRig[2]; readonly float[] aimWeight = new float[2];
         readonly float[] pendingFrom = { float.NegativeInfinity, float.NegativeInfinity };
         readonly bool[] lastGrabIntent = new bool[2];
         float lastRejectedAt = float.NegativeInfinity;
@@ -436,13 +436,27 @@ namespace UncleExtraction
             if (pending && !GameSettings.ReduceMotion) p = Vector3.MoveTowards(p, Candidate.Position, 0.10f);
             if (straining && GameSettings.Hud == HudProfile.Detailed && !GameSettings.ReduceMotion) p += (cam ? cam.transform.right : Vector3.right) * (Mathf.Sin(Time.time * 47f + hand * 1.7f) * 0.006f) + Vector3.up * (Mathf.Sin(Time.time * 39f + hand) * 0.004f);
             t.position = Vector3.Lerp(t.position, p, Smooth.Factor(down ? 0.15f : 0.5f));
+            // sesion 21 (UE-15): agarrando, la mano apunta desde el hombro hacia el punto (como un brazo real) en vez de mirar
+            // donde mira la camara; asi el puño de la manga queda abajo y al costado y la mano propia se ve. Solo presentacion.
+            if (cam && t.parent == cam.transform)
+            {
+                float w = HandRig.ShoulderAim && !down && (s || pending) ? 1f : 0f;
+                aimWeight[hand] = Mathf.Lerp(aimWeight[hand], w, Smooth.Factor(0.25f));
+                Vector3 shoulder = cam.transform.TransformPoint(new Vector3(hand == 0 ? -0.22f : 0.22f, -0.42f, -0.05f));
+                Vector3 dir = t.position - shoulder;
+                Quaternion aim = dir.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(dir, cam.transform.up) : cam.transform.rotation;
+                t.rotation = Quaternion.Slerp(cam.transform.rotation, aim, aimWeight[hand]);
+            }
             Color c = s == null ? free : Color.Lerp(holding, strained, Mathf.Max(Tension01(hand), straining ? 0.6f : 0f));
             var rig = rigs[hand];
             if (rig)
             {
                 if (s || down || lastRejectedAt >= pendingFrom[hand]) rig.CancelPulse();
                 float strain = s && !down ? Mathf.InverseLerp(0.6f, 1f, Tension01(hand)) : 0f;
-                rig.Set(down ? 0.05f : s ? 1f : pending ? 0.48f : 0.15f, s == null ? sleeveFree : c, strain, hand);
+                // sesion 21 (UE-15): la mano toma la forma de la superficie (cinturon, ropa, brazo, asa, vaso); pendiente ya se prepara
+                var grip = down ? HandGrip.Open : HandRig.GripFor(s ? s.socketId : pending && Candidate ? Candidate.socketId : null);
+                rig.Reveal = aimWeight[hand]; // agarrando, la manga se corre hacia atras y la muñeca queda a la vista
+                rig.Set(down ? 0.05f : s ? 1f : pending ? 0.48f : 0.15f, s == null ? sleeveFree : c, strain, hand, grip);
             }
             else if (r) r.material.color = c;
         }

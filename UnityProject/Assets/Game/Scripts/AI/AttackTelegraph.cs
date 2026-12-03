@@ -21,6 +21,8 @@ namespace UncleExtraction
         /// Direccion a la que apunta el arco del piso (pruebas: tiene que coincidir con la del impacto).
         public Vector3 AimDirection => root ? root.forward : Vector3.zero;
         public float Fill01 { get; private set; }
+        /// Escala de latido del rotulo (1 = quieto; con Reducir movimiento no late). Para pruebas.
+        public float LabelPulse { get; private set; } = 1f;
 
         void Awake()
         {
@@ -119,6 +121,7 @@ namespace UncleExtraction
             label.transform.position = body.ChestPosition + Vector3.up * 0.95f;
             if (cam) label.transform.rotation = Quaternion.LookRotation(label.transform.position - cam.transform.position, Vector3.up);
             float pulse = GameSettings.ReduceMotion ? 1f : attack ? 1.25f : 1f + 0.08f * Mathf.Sin(Time.time * 14f);
+            LabelPulse = pulse;
             // de cerca (menos de 2,4 m) el aviso del HUD ya lo dice: el rotulo se achica y se oculta en vez de tapar la pantalla
             float d = cam ? Vector3.Distance(cam.transform.position, label.transform.position) : 10f;
             // tamano angular constante (no crece al acercarse) y oculto a menos de 2,8 m, donde el aviso del HUD ya lo dice

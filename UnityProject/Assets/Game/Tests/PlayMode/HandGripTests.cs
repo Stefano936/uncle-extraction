@@ -1,0 +1,105 @@
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace UncleExtraction.Tests
+{
+    /// Sesion 21 (UE-15): la mano toma la forma de la superficie que agarra. Comprueba que cada punto de agarre del bar tiene
+    /// un perfil (no queda con la mano generica), que al agarrar el cinturon y el asa los dedos quedan distintos, y que la
+    /// forma es solo presentacion: el agarre se crea igual. No juzga si se ve bien: eso queda para las capturas.
+    [Timeout(120000)]
+    public class HandGripTests
+    {
+        PlayerMotor player; PlayerHands hands; NpcBrain npc;
+
+        [UnitySetUp]
+        public IEnumerator Load()
+        {
+            LabInput.ClearSimulated(); LabInput.TestFocus = true; // la mano local solo dibuja el agarre con la ventana enfocada
+            SceneManager.LoadScene("Bar_LastRound");
+            yield return null; yield return new WaitForFixedUpdate();
+            for (float t = 0; t < 5f && PlayerControls.Local == null; t += Time.unscaledDeltaTime) yield return null;
+            Assert.IsNotNull(PlayerControls.Local);
+            player = Object.FindAnyObjectByType<PlayerMotor>(); hands = player.GetComponent<PlayerHands>();
+            npc = Object.FindAnyObjectByType<NpcBrain>(); npc.brainEnabled = false;
+            yield return new WaitForFixedUpdate();
+        }
+
+        [UnityTearDown]
+        public IEnumerator Done() { LabInput.TestFocus = false; if (hands) { hands.DebugHoldRight = null; hands.ReleaseAll(ReleaseReason.Debug); } yield return null; }
+
+        [Test]
+        public void EverySocketInTheBar_HasAHandShape()
+        {
+            Assert.IsTrue(HandRig.PerSurface);
+            var ids = GrabSocket.All.Select(s => s.socketId).Distinct().ToList();
+            Assert.Greater(ids.Count, 5);
+            var missing = ids.Where(id => HandRig.GripFor(id) == HandGrip.Open).ToList();
+            Debug.Log("[Grip] " + string.Join(", ", ids.Select(id => id + "=" + HandRig.GripFor(id))));
+            Assert.IsEmpty(missing, "puntos sin forma de mano: " + string.Join(", ", missing));
+            Assert.AreEqual(HandGrip.Hook, HandRig.GripFor("belt"));
+            Assert.AreEqual(HandGrip.Bar, HandRig.GripFor("cart_handle"));
+            Assert.AreEqual(HandGrip.Fabric, HandRig.GripFor("shoulder_l"));
+            Assert.AreEqual(HandGrip.Limb, HandRig.GripFor("ankle_r"));
+            Assert.AreEqual(HandGrip.Cup, HandRig.GripFor("glass"));
+        }
+
+        IEnumerator GrabWithRight(string id)
+        {
+            hands.DebugHoldRight = false; hands.ReleaseAll(ReleaseReason.Debug);
+            var s = GrabSocket.ById(id); Assert.IsNotNull(s, id);
+            Vector3 owner = s.body ? s.body.worldCenterOfMass : s.Position - Vector3.forward;
+            Vector3 away = s.Position - owner; away.y = 0f; if (away.sqrMagnitude < 1e-4f) away = Vector3.back;
+            Vector3 stand = s.Position + away.normalized * 0.55f; stand.y = 0f;
+            player.Body.position = stand; player.transform.position = stand; player.Body.linearVelocity = Vector3.zero;
+            player.SetYawPitch(Quaternion.LookRotation(-away).eulerAngles.y, 45f);
+            yield return new WaitForFixedUpdate();
+            Assert.AreEqual(GrabResult.Ok, hands.ForceGrab(1, s), $"agarra {id}"); hands.DebugHoldRight = true; // despues: si no, la mano agarra sola lo que tiene enfrente
+            yield return new WaitForSeconds(0.8f);
+            Assert.AreEqual(id, hands.HeldSocketId(1));
+        }
+
+        [UnityTest]
+        public IEnumerator BeltAndHandle_CloseTheHandDifferently()
+        {
+            var rig = hands.Rig(1); Assert.IsNotNull(rig);
+            yield return GrabWithRight("belt");
+            Assert.AreEqual(HandGrip.Hook, rig.Grip);
+            var thumbBelt = rig.transform.Find("GripPose/Thumb").localEulerAngles.x;
+            var beltPose = rig.transform.Find("GripPose").localEulerAngles.x;
+            yield return GrabWithRight("cart_handle");
+            Assert.AreEqual(HandGrip.Bar, rig.Grip);
+            var thumbBar = rig.transform.Find("GripPose/Thumb").localEulerAngles.x;
+            var barPose = rig.transform.Find("GripPose").localEulerAngles.x;
+            Debug.Log($"[Grip] pulgar cinturon {thumbBelt:0} asa {thumbBar:0}; muñeca cinturon {beltPose:0} asa {barPose:0}");
+            Assert.Greater(thumbBar - thumbBelt, 40f, "en el asa el pulgar se cierra; en el cinturon queda estirado afuera");
+            Assert.Greater(Mathf.DeltaAngle(barPose, beltPose), 15f, "en el cinturon la muñeca baja (gancho)");
+            hands.ReleaseAll(ReleaseReason.Debug); hands.DebugHoldRight = null;
+        }
+
+        /// Desde los ojos del propio jugador el puño de la manga tapaba la mano al agarrar: agarrando, la mano apunta desde el
+        /// hombro y la manga se corre hacia atras (la muñeca queda a la vista); al soltar vuelve a la pose de reposo.
+        [UnityTest]
+        public IEnumerator Grabbing_TurnsTheHandFromTheShoulder_AndPullsTheSleeveBack()
+        {
+            var rig = hands.Rig(1); var t = hands.HandVisual(1); var cam = hands.cam;
+            Assert.IsNotNull(rig); Assert.IsNotNull(cam); Assert.IsTrue(HandRig.ShoulderAim);
+            var sleeve = rig.transform.Find("GripPose/SleeveRoot"); Assert.IsNotNull(sleeve);
+            yield return GrabWithRight("cart_handle");
+            float aimed = Vector3.Angle(t.forward, cam.transform.forward);
+            Vector3 palm = cam.WorldToViewportPoint(rig.transform.Find("GripPose/Palm").position), cuff = cam.WorldToViewportPoint(rig.Cuff.transform.position);
+            Debug.Log($"[Grip] agarrando: angulo con la mirada {aimed:0.0}, manga {sleeve.localPosition.z:0.000}, palma-puño en pantalla {Vector2.Distance(palm, cuff):0.000}");
+            Assert.Greater(aimed, 10f, "la mano apunta desde el hombro, no hacia donde mira la camara");
+            Assert.Less(sleeve.localPosition.z, -0.06f, "la manga se corre hacia atras");
+            Assert.Greater(Vector2.Distance(palm, cuff), 0.03f, "el puño no queda encima de la palma en pantalla");
+            hands.DebugHoldRight = false; hands.ReleaseAll(ReleaseReason.Debug);
+            yield return new WaitForSeconds(1.2f);
+            Assert.Less(Vector3.Angle(t.forward, cam.transform.forward), 3f, "suelta: vuelve a la pose de reposo");
+            Assert.Greater(sleeve.localPosition.z, -0.01f, "suelta: la manga vuelve");
+            hands.DebugHoldRight = null;
+        }
+    }
+}
