@@ -116,6 +116,20 @@ namespace UncleExtraction
             Loc.Changed += Relabel; Relabel();
         }
 
+        static string DefenseHint(AttackId attack, AttackSide side)
+        {
+            switch (attack)
+            {
+                case AttackId.Slap:
+                    return Loc.T(side == AttackSide.Left ? "hud.catch_left_arm" : "hud.catch_right_arm");
+                case AttackId.Kick:
+                    return Loc.T(side == AttackSide.Left ? "hud.catch_left_leg" : "hud.catch_right_leg");
+                case AttackId.Push: return Loc.T("hud.catch_push");
+                case AttackId.Shake: return Loc.T("hud.release_shake", ("key", InputBindings.Display(Act.ReleaseAll)));
+                default: return Loc.T("hud.evade");
+            }
+        }
+
         static void Row(Text t, float left, float top, float height, float right)
         {
             var rt = t.rectTransform; rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(1, 1); rt.pivot = new Vector2(0.5f, 1f);
@@ -197,7 +211,7 @@ namespace UncleExtraction
             {
                 var id = npc.CurrentAttack.id;
                 attackTitle.text = Loc.T(AttackTelegraph.LabelKey(id));
-                attackHint.text = Loc.T("hud.evade");
+                attackHint.text = npc.State == NpcState.Windup ? DefenseHint(id, npc.Side) : Loc.T("hud.evade");
                 attackSub.text = AttackSubtitles ? Loc.T(id == AttackId.Slap ? "hud.preparing_slap" : id == AttackId.Push ? "hud.preparing_push" : id == AttackId.Kick ? "hud.preparing_kick" : "hud.preparing_shake") : "";
                 var icon = UiSkin.Load() ? UiSkin.Load().Icon(id == AttackId.Push ? "push" : id == AttackId.Kick ? "kick" : id == AttackId.Shake ? "shake" : "warning") : null;
                 attackIcon.sprite = icon; attackIcon.enabled = icon;

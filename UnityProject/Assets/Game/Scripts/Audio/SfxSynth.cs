@@ -11,7 +11,7 @@ namespace UncleExtraction
     {
         public const int Rate = 44100;
         static readonly Dictionary<string, AudioClip> cache = new Dictionary<string, AudioClip>();
-        public static readonly string[] Ids = { "grab", "release", "release_neutral", "impact", "whoosh", "cue_slap", "cue_push", "cue_kick", "cue_shake", "van_close", "door_creak", "success", "timeout", "ui", "ping", "grab_try", "slip", "strain", "cart_roll", "cart_bump", "latch", "ambience", "win_sting", "clink", "glass_crash", "bell" };
+        public static readonly string[] Ids = { "grab", "release", "release_neutral", "impact", "whoosh", "cue_slap", "cue_push", "cue_kick", "cue_shake", "van_close", "door_creak", "success", "timeout", "ui", "ping", "grab_try", "slip", "strain", "cart_roll", "cart_bump", "latch", "ambience", "win_sting", "clink", "glass_crash", "bell", "step_wood", "step_street", "step_metal" };
 
         public static AudioClip Get(string id)
         {
@@ -33,6 +33,22 @@ namespace UncleExtraction
             float[] b; float lp = 0f;
             switch (id)
             {
+                case "step_wood":
+                case "step_street":
+                case "step_metal":
+                    bool metal = id == "step_metal";
+                    bool street = id == "step_street";
+                    b = Buf(metal ? 0.24f : 0.18f);
+                    for (int i = 0; i < b.Length; i++)
+                    {
+                        float t = i / (float)Rate;
+                        lp += (street ? 0.38f : 0.12f) * (N() - lp);
+                        float body = Mathf.Sin(2f * Mathf.PI * (metal ? 148f : 86f) * t) * Mathf.Exp(-34f * t);
+                        float grit = lp * (street ? 1.2f : 0.65f) * Mathf.Exp(-22f * t);
+                        float ring = metal ? 0.24f * Mathf.Sin(2f * Mathf.PI * 427f * t) * Mathf.Exp(-19f * t) : 0f;
+                        b[i] = Mathf.Min(t / 0.005f, 1f) * (0.52f * body + grit + ring);
+                    }
+                    break;
                 case "grab":   // tela que se tensa: ruido filtrado corto
                     b = Buf(0.12f); for (int i = 0; i < b.Length; i++) { float t = i / (float)Rate; lp += 0.25f * (N() - lp); b[i] = lp * Env(t, 0.01f, 0.12f) * 0.8f; } break;
                 case "release": // soltar: chasquido mas agudo

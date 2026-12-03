@@ -8,7 +8,7 @@ namespace UncleExtraction
     ///   2 = sesion 17: parte de extraccion estructurado (RPC con texto JSON), torre de vasos con numero de ronda en el RPC.
     public static class GameVersion
     {
-        public const string Number = "0.17.0";
+        public const string Number = "0.18.0";
         public const ushort Protocol = 2;
         public static string Tag => Number + "/" + Protocol;
     }

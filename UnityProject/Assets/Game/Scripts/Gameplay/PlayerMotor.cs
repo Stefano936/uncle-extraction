@@ -82,6 +82,11 @@ namespace UncleExtraction
 
         Rigidbody rb; CapsuleCollider col; PlayerHands hands; PlayerControls controls;
         float yaw, pitch, invulnUntil, stateUntil, composureRegenAt, energyRegenAt, dodgeReadyAt, dodgeUntil;
+        float dodgeBufferedUntil = -1f;
+        Vector2 dodgeInput;
+        float strideDistance;
+        Vector3 previousFootPosition;
+        bool trackingFeet;
         float roll; Vector3 spawnPos; Quaternion spawnRot;
 
         /// Jugadores presentes (se generan y se van con la red): la IA no puede cachearlos en Start.
@@ -142,13 +147,56 @@ namespace UncleExtraction
                 {
                     bool wantCrouch = Ctrl(Act.Crouch);
                     if (wantCrouch != crouching) SetCrouch(wantCrouch);
-                    if (controls != null ? controls.Pressed(Act.Dodge) : LabInput.Pressed(Act.Dodge)) TryDodge();
+                    if (controls != null ? controls.Pressed(Act.Dodge) : LabInput.Pressed(Act.Dodge))
+                    {
+                        dodgeInput = MoveInput();
+                        dodgeBufferedUntil = Time.time + 0.12f;
+                    }
+                    if (Time.time <= dodgeBufferedUntil && Time.time >= dodgeReadyAt)
+                    {
+                        if (dodgeInput.sqrMagnitude < 0.01f) dodgeInput = MoveInput();
+                        if (dodgeInput.sqrMagnitude >= 0.01f)
+                        {
+                            dodgeBufferedUntil = -1f;
+                            TryDodge(dodgeInput);
+                        }
+                    }
                 }
                 UpdateStateTimers();
                 UpdateRegen(dt);
                 Publish();
             }
+            if (local) UpdateFootsteps();
             UpdateCamera(dt);
+        }
+
+        void UpdateFootsteps()
+        {
+            Vector3 position = transform.position;
+            Vector3 travel = position - previousFootPosition;
+            previousFootPosition = position;
+            travel.y = 0f;
+            bool walking = GameAudio.Instance && Time.deltaTime > 0f && !GameFlowUI.BlockingInput &&
+                State == PlayerState.Active && MoveInput().sqrMagnitude > 0.01f;
+            if (!walking || !trackingFeet || travel.sqrMagnitude > 1f)
+            {
+                trackingFeet = walking;
+                strideDistance = 0f;
+                return;
+            }
+            strideDistance += travel.magnitude;
+            if (strideDistance < (Crouching ? 0.62f : 0.9f)) return;
+            strideDistance = 0f;
+            if (!GroundContact(out var contact)) return;
+            var layout = LevelLayout.Current;
+            string sound = "step_wood";
+            if (layout && position.z < layout.doorZ)
+            {
+                string surface = contact.collider.name;
+                bool metal = surface == "Van_Ramp" || surface == "Van_Floor" || surface == "Ramp_Edge";
+                sound = metal ? "step_metal" : "step_street";
+            }
+            GameAudio.Instance.Play2D(sound, Crouching ? 0.22f : 0.42f);
         }
 
         bool Ctrl(Act a) => controls != null ? controls.Held(a) : LabInput.Held(a);
@@ -178,18 +226,18 @@ namespace UncleExtraction
             float speed = crouching ? LabBalance.CrouchSpeed : (hands != null && hands.AnyHeld ? LabBalance.LoadedSpeed : LabBalance.WalkSpeed);
             Vector3 wish = (Quaternion.Euler(0, yaw, 0) * new Vector3(input.x, 0, input.y)) * speed;
             Vector3 v = rb.linearVelocity; Vector3 hv = new Vector3(v.x, 0, v.z);
-            bool grounded = IsGrounded();
+            bool grounded = GroundContact(out _);
             float accel = acceleration * (grounded ? 1f : airControl);
             if (state == PlayerState.Fallen) accel *= 0.5f; // friccion de suelo mientras esta caido
             Vector3 dv = Vector3.ClampMagnitude(wish - hv, accel * Time.fixedDeltaTime);
             rb.AddForce(dv, ForceMode.VelocityChange);
         }
 
-        bool IsGrounded()
+        bool GroundContact(out RaycastHit contact)
         {
             float r = col.radius * 0.9f;
             Vector3 origin = transform.position + Vector3.up * (r + 0.05f);
-            return Physics.SphereCast(origin, r, Vector3.down, out _, 0.12f, ~0, QueryTriggerInteraction.Ignore);
+            return Physics.SphereCast(origin, r, Vector3.down, out contact, 0.12f, ~0, QueryTriggerInteraction.Ignore);
         }
 
         void SetCrouch(bool on)
@@ -212,14 +260,13 @@ namespace UncleExtraction
             return false;
         }
 
-        void TryDodge()
+        void TryDodge(Vector2 input)
         {
             if (Time.time < dodgeReadyAt) return;
-            Vector2 input = MoveInput();
-            if (input.sqrMagnitude < 0.01f) return; // el paso evasivo necesita direccion
             Vector3 dir = Quaternion.Euler(0, yaw, 0) * new Vector3(input.x, 0, input.y).normalized;
             float dist = LabBalance.DodgeDistance;
             if (rb.SweepTest(dir, out RaycastHit hit, dist, QueryTriggerInteraction.Ignore)) dist = Mathf.Max(0f, hit.distance - 0.05f);
+            if (dist < 0.12f) return;
             const float dur = 0.18f;
             rb.linearVelocity = dir * (dist / dur) + Vector3.up * rb.linearVelocity.y;
             dodgeUntil = Time.time + dur; dodgeReadyAt = Time.time + LabBalance.DodgeCooldown;
@@ -344,6 +391,7 @@ namespace UncleExtraction
             if (crouching) SetCrouch(false);
             rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero;
             rb.position = spawnPos; rb.rotation = spawnRot; transform.SetPositionAndRotation(spawnPos, spawnRot);
+            trackingFeet = false; dodgeBufferedUntil = -1f;
             yaw = spawnRot.eulerAngles.y; pitch = 0f; roll = 0f; DebugMove = null;
             if (IsSpawned && !IsOwner) ResetLookRpc(yaw);
         }

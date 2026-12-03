@@ -20,6 +20,10 @@ namespace UncleExtraction.Tests
             Assert.AreEqual(6, RouteDressing.Applied, "carrito, puerta, carroceria, dos hojas y cuadra");
             Assert.AreEqual(11, RouteDressing.BarApplied, "barra, 3 banquetas, 4 mesas, tarima, silla y vaso");
 
+            var shade = GameObject.Find("Table_Shade").GetComponent<Renderer>();
+            Assert.AreEqual(0.44f, shade.bounds.size.x, 0.02f, "reflector de mesa a escala real");
+            Assert.AreEqual(LightType.Spot, GameObject.Find("Table_Light").GetComponent<Light>().type);
+            Assert.IsNotNull(GameObject.Find("Load_Lens"), "pilotos instalados en la zona de carga");
             var cart = Object.FindAnyObjectByType<TransportCart>();
             var door = Object.FindAnyObjectByType<ExitDoor>();
             var doors = Object.FindAnyObjectByType<VanDoors>();
