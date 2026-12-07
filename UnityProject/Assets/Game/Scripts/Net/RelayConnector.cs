@@ -121,7 +121,7 @@ namespace UncleExtraction
                 Debug.Log($"[Relay] unido region={j.Region}");
                 return new Result { ok = true, code = code, region = j.Region, apply = u => u.SetRelayServerData(data) };
             }
-            catch (Exception e) { Debug.LogWarning($"[Relay] fallo al unirse: {e.GetType().Name}: {e.Message}"); return new Result { error = MapError(e) }; }
+            catch (Exception e) { Debug.LogWarning($"[Relay] fallo al unirse: {e.GetType().Name}: {NetSession.HideCode(e.Message, code)}"); return new Result { error = MapError(e) }; }
         }
     }
 }

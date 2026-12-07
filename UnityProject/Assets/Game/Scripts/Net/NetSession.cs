@@ -78,6 +78,7 @@ namespace UncleExtraction
                 else if (a[i] == "-uePort" && i + 1 < a.Length && ushort.TryParse(a[i + 1], out var p)) Port = p;
                 else if (a[i] == "-ueListen" && i + 1 < a.Length) ListenAddress = a[i + 1];
 #if !UE_PLAYER_BUILD
+                else if (a[i] == "-ueLogCode") LogFullCode = true;
                 else if (a[i] == "-ueProfile" && i + 1 < a.Length) RelayConnector.Profile = a[i + 1];
                 else if (a[i] == "-ueNetSim" && i + 3 < a.Length)
                 { int.TryParse(a[i + 1], out SimDelayMs); int.TryParse(a[i + 2], out SimJitterMs); int.TryParse(a[i + 3], out SimLossPct); }
@@ -85,7 +86,14 @@ namespace UncleExtraction
             }
         }
 
-        public static void Say(string msg, float seconds = 5f) { StatusMessage = msg; StatusUntil = Time.unscaledTime + seconds; Debug.Log("[Net] " + msg); }
+        public static void Say(string msg, float seconds = 5f) { StatusMessage = msg; StatusUntil = Time.unscaledTime + seconds; Debug.Log("[Net] " + HideCode(msg, JoinCode)); }
+
+        /// UE-55: el registro se adjunta al reportar un problema, y con el codigo cualquiera entra a una sala abierta. En el
+        /// registro quedan solo sus dos primeras letras (alcanzan para emparejar los registros de una misma sala); en pantalla
+        /// se ve entero. net_smoke lo necesita completo para unir al invitado: -ueLogCode.
+        public static bool LogFullCode;
+        public static string HideCode(string text, string code) =>
+            LogFullCode || string.IsNullOrEmpty(text) || string.IsNullOrEmpty(code) || code.Length < 3 ? text : text.Replace(code, code.Substring(0, 2) + "****");
 
         NetworkManager EnsureManager()
         {
@@ -293,7 +301,7 @@ namespace UncleExtraction
                     if (ok) Say($"Conectando a {Address}:{Port}...");
                     break;
             }
-            Debug.Log($"[Net] begin {mode} ok={ok} protocol={ProtocolVersion} transporte={(Online ? "relay codigo=" + JoinCode + " region=" + RelayRegion : "directo")}");
+            Debug.Log($"[Net] begin {mode} ok={ok} protocol={ProtocolVersion} transporte={(Online ? "relay codigo=" + HideCode(JoinCode, JoinCode) + " region=" + RelayRegion : "directo")}");
             if (ok && (SimDelayMs > 0 || SimLossPct > 0) && mode != NetMode.Solo) ApplyNetSim(nm);
             if (!ok && Online) { OnlineFailed("error.service"); yield break; }
             if (!ok)

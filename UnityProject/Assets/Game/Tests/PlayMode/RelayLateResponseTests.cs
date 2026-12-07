@@ -35,12 +35,13 @@ namespace UncleExtraction.Tests
         {
             asked.Clear();
             RelayConnector.HostOverride = guests => { var f = new Fake { code = "FAKE" + (char)('A' + asked.Count) + "1" }; asked.Add(f); return f.tcs.Task; };
+            RelayConnector.JoinOverride = code => { var f = new Fake { code = code }; asked.Add(f); return f.tcs.Task; };
         }
 
         [UnityTearDown]
         public IEnumerator Restore()
         {
-            RelayConnector.HostOverride = null;
+            RelayConnector.HostOverride = null; RelayConnector.JoinOverride = null;
             foreach (var f in asked) f.tcs.TrySetResult(new RelayConnector.Result { error = "error.service" });
             NetSession.Mode = NetMode.Solo; NetSession.Online = false; NetSession.JoinCode = "";
             var nm = NetworkManager.Singleton;
@@ -53,6 +54,17 @@ namespace UncleExtraction.Tests
             NetSession.Mode = NetMode.Host; NetSession.Online = true;
             SceneManager.LoadScene(Scene);
             for (int i = 0; i < 5; i++) yield return null;
+        }
+        static IEnumerator LoadOnlineGuest(string code)
+        {
+            NetSession.Mode = NetMode.Client; NetSession.Online = true; NetSession.JoinCode = code;
+            SceneManager.LoadScene(Scene);
+            for (int i = 0; i < 5; i++) yield return null;
+        }
+        static IEnumerator CancelToMenu()
+        {
+            NetSession.LeaveToMenu();
+            for (float t = 0; t < 5f && SceneManager.GetActiveScene().name != "Frontend"; t += Time.unscaledDeltaTime) yield return null;
         }
         static IEnumerator Frames(int n) { for (int i = 0; i < n; i++) yield return null; }
         static bool Listening => NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;
@@ -120,6 +132,49 @@ namespace UncleExtraction.Tests
             Assert.AreEqual(0, asked[0].applied); Assert.AreEqual(1, asked[1].applied);
             Assert.IsTrue(Listening && NetworkManager.Singleton.IsHost);
             Assert.AreEqual(asked[1].code, NetSession.JoinCode);
+        }
+
+        /// Cancelar y unirse a OTRA sala (habiendo intentado unirse o crear una): la respuesta del primer intento, llegue antes o
+        /// despues, no cambia la sala a la que se entra ni convierte al invitado en anfitrion.
+        [UnityTest]
+        public IEnumerator CancelAndJoinAnotherRoom_TheLateFirstAnswerIsIgnored([Values(false, true)] bool firstWasHosting, [Values(false, true)] bool firstArrivesAfterSecond)
+        {
+            if (firstWasHosting) yield return LoadOnlineHost(); else yield return LoadOnlineGuest("OLDAA1");
+            Assert.AreEqual(1, asked.Count, "primer intento pedido al proveedor");
+            yield return CancelToMenu();
+            yield return LoadOnlineGuest("NEWBB2");
+            Assert.AreEqual(2, asked.Count, "segundo intento pedido");
+            Assert.AreEqual("NEWBB2", asked[1].code, "se pide la sala nueva");
+            if (!firstArrivesAfterSecond) { asked[0].Answer(false); yield return Frames(5); Assert.IsFalse(Listening, "la respuesta vieja no inicia nada"); }
+            asked[1].Answer(true);
+            for (float t = 0; t < 5f && !Listening; t += Time.unscaledDeltaTime) yield return null;
+            if (firstArrivesAfterSecond) { asked[0].Answer(false); yield return Frames(5); }
+            Assert.AreEqual(0, asked[0].applied, "la respuesta del intento cancelado no toca el transporte");
+            Assert.AreEqual(1, asked[1].applied, "el intento vigente se aplica una vez");
+            Assert.IsTrue(Listening && NetworkManager.Singleton.IsClient && !NetworkManager.Singleton.IsServer, "entra como invitado");
+            Assert.AreEqual("NEWBB2", NetSession.JoinCode);
+        }
+
+        /// UE-55: el registro se comparte al reportar un problema. El codigo de sala no queda entero ahi, pero en pantalla si.
+        [UnityTest]
+        public IEnumerator RoomCode_IsShownToThePlayer_ButNotWrittenInTheLog()
+        {
+            var leaked = new List<string>(); int begins = 0; string code = "FAKEA1";
+            void Listen(string msg, string stack, LogType type) { if (msg.Contains(code)) leaked.Add(msg); if (msg.Contains("transporte=relay codigo=FA****")) begins++; }
+            Application.logMessageReceived += Listen;
+            try
+            {
+                yield return LoadOnlineHost();
+                Assert.AreEqual(code, asked[0].code);
+                asked[0].Answer(true);
+                for (float t = 0; t < 5f && !Listening; t += Time.unscaledDeltaTime) yield return null;
+                yield return Frames(5);
+            }
+            finally { Application.logMessageReceived -= Listen; }
+            Assert.AreEqual(code, NetSession.JoinCode, "la sala muestra y copia el codigo entero");
+            StringAssert.Contains(code, NetSession.StatusMessage, "el aviso en pantalla tambien");
+            Assert.AreEqual(1, begins, "el registro guarda las dos primeras letras");
+            Assert.IsEmpty(leaked, "el registro no tiene el codigo entero");
         }
     }
 }
