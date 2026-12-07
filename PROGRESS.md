@@ -310,7 +310,7 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 
 **Comparativas:** [tío Alta](docs/capturas/sesion21/tio_alta.jpg) · [tío Baja](docs/capturas/sesion21/tio_baja.jpg) · [recorrido Alta](docs/capturas/sesion21/recorrido_alta.jpg) · [recorrido Baja](docs/capturas/sesion21/recorrido_baja.jpg) · [modelo en 4 ángulos](docs/capturas/sesion21/tio_blender_4_angulos.jpg) · clips [antes](docs/capturas/sesion21/clip_antes_a793e8c.webp) / [después](docs/capturas/sesion21/clip_despues_s21.webp).
 
-**Patada (UE-15, PR #24 fusionado en `main` = `d6562e2`):** la cadera del tío solo flexionaba 40° hacia adelante y la patada quedaba en el tope con el pie en el piso. Ahora flexiona hasta 95° (`NpcBody.HipFlexLimit`, `-ueOldHipLimit` para comparar) y la pierna recoge la rodilla y se estira al golpear: pie a 0,22–0,25 m (antes 0,02–0,08), muslo a 61–66° (antes ~34°). Prueba nueva `Silhouette_KickLiftsTheFoot`. EditMode 76/77 PASS, PlayMode 202/203 PASS (1 omitida en cada una). Bot 6×5: nueva 1 fallo/30, vieja 4/30 (ruido). Red localhost 20/20 PASS. [Captura](docs/capturas/sesion21/patada_cadera_antes_despues.jpg).
+**Patada (UE-15, PR #24 fusionado en `main` = `d6562e2`):** la cadera del tío solo flexionaba 40° hacia adelante y la patada quedaba en el tope con el pie en el piso. Ahora flexiona hasta 95° (`NpcBody.HipFlexLimit`, `-ueOldHipLimit` para comparar) y la pierna recoge la rodilla y se estira al golpear: pie a 0,22–0,25 m (antes 0,02–0,08), muslo a 61–66° (antes ~34°). Prueba nueva `Silhouette_KickLiftsTheFoot`. EditMode 76/77 PASS, PlayMode 202/203 PASS (1 omitida en cada una). Bot 6×5: nueva 1 fallo/30, vieja 5/30 (ruido; antes decía 4/30 por un error de conteo). Red localhost 20/20 PASS. [Captura](docs/capturas/sesion21/patada_cadera_antes_despues.jpg).
 
 **Cancelación y arco (UE-15 paso 3, PR #25 fusionado en `main` = `a8a4501`):** pruebas nuevas en `AttackSignalTests`: sujetar la extremidad elegida corta el golpe (manotazo, empujón, patada); sujetar la del otro lado no lo corta; el jugador que sale del arco tras fijarse la dirección no recibe golpe. El torso se echa más atrás en la patada (−18°/−22°; medía 5,7–10° contra un piso de 6°, ahora 9,8–12,6°). AttackSignalTests ×3 270/270; PlayMode 225/227 (1 omitida, `Drag_Hard` intermitente: A/B 12/12 y 12/12); bot 1/30; red 19/20 y `repeat` repetido 3/3.
 
@@ -318,10 +318,38 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 
 **Relay tardío (UE-19, PR #27 fusionado en `main` = `35a03d2`):** la respuesta de Relay escribía el transporte (que sobrevive a la escena) aunque el jugador hubiera cancelado; ahora trae los datos y la sesión los aplica solo si el intento sigue vigente (`NetSession.Attempt`). `RelayLateResponseTests` (proveedor falso, sin red) cubre cancelar y reintentar, respuesta en el menú y dos intentos en la misma escena; con el código viejo fallan. EditMode 76/77, PlayMode 242/243 PASS; red localhost 20/20; **Relay real en una PC: PASS**. Dos PC / dos redes: NOT_RUN.
 
+**Tarjetas pendientes (sesión 22, 2026-12-07; rama local `claude/s22-tarjetas` = `3914810`, sin subir ni PR):** detalle en `docs/SENALES_Y_PREFERENCIAS_S22.md`.
+
+| Tarjeta | Qué cambia | Comparar con |
+| --- | --- | --- |
+| UE-12 | Sonido y gesto propios para agarre rechazado y fuera de alcance; una sola respuesta por clic | `-ueOldGrabFeedback` |
+| UE-13 | Cabeceo, dos balizas ámbar y sonido al cerrar, una vez por victoria; el parte espera. Si el tiempo se agota con las puertas en movimiento, el tío ya no queda «asegurado» | `-ueOldFinale` |
+| UE-31 | Frenada de 0,18 s al cargar; reagarrar rápido no regala velocidad | `-ueOldLoadBrake` |
+| UE-32 | La mira conserva su punto ante un casi empate | `-ueOldAim` |
+| UE-33 | Cámara al caer 40° en vez de 65° (Reducir movimiento: 12°) | `-ueOldFallCam` |
+| UE-59 | Teclas guardadas dañadas se recuperan; un control nuevo no comparte tecla con uno elegido | — |
+| UE-19 | Pruebas de cancelar y unirse a otra sala | — |
+| UE-52 | Control estático del repo (`tools/windows/check_project.ps1` y workflow de GitHub, base de Mateo) | — |
+| UE-55 paso 3 | El registro guarda solo dos letras del código de sala; cómo reportar fallas de conexión en `docs/COMO_PROBAR.md` | `-ueLogCode` |
+
+| Comprobación | Commit | Resultado |
+| --- | --- | --- |
+| EditMode | `3914810` | 84/85 PASS, 1 omitida |
+| PlayMode completa | `87faebf` | 269/271 PASS, 1 omitida, **1 FAIL**: `SoloAttempt_Cart_Normal` (bot trabado contra la pared de la camioneta) |
+| PlayMode de lo tocado después | `3914810` | 68/68 PASS |
+| Bot 8×5 | `87faebf` | 2 fallos/40 con los cambios; 5/40 con `-ueOldLoadBrake -ueOldAim`, uno con el mismo bucle |
+| Red localhost, 20 escenarios | `87faebf` | 20/20 PASS; `party4` tardó 384,6 s (bots estorbándose en la puerta de la camioneta) |
+| `party4` ×8 | `3914810` | 8/8 PASS, 15,9–32,3 s |
+| Relay real en una PC | `3914810` | PASS; código tapado en el registro del invitado |
+| UE-32 con 120 ms simulados, 8 rondas por variante | `3914810` | Punto confirmado distinto del pedido: 29/76 nueva, 27/67 vieja (sin diferencia). **1 ronda nueva sin terminar en 150 s**: tío caído contra el marco de la puerta del bar |
+| `check_project.ps1` con fallos simulados | `e1ff624` | Detecta `.meta` faltante, huérfano o repetido, paquete desfasado, editor distinto y espacios. Workflow en GitHub: NOT_RUN |
+| Dos PC, dos redes, preferencias con build instalada, cómo se siente | — | NOT_RUN |
+
 **UE-10 / UE-11 (en `main` desde `929f7a8`):** pruebas con mando virtual PASS en la suite completa del 2026-11-29. Mando físico, unión real por Relay y revisión visual ES/EN/150 %: NOT_RUN.
 
 **Próxima acción exacta:**
-1. PR #24–#27 fusionados (`main` = `35a03d2`). UE-15 espera el playtest humano; UE-19 espera una pasada con Relay real cancelando a mano y dos PC.
+0. GitHub informa el repositorio como **público** y las instrucciones hablan de un repositorio privado. Stefano decide si lo pasa a privado o si se sube así; recién entonces subir `claude/s22-tarjetas` y esta rama (`claude/s22-progress` → `claude/s21-playtest`), abrir el PR y actualizar Trello (UE-12, 13, 19, 31, 32, 33, 52, 55, 59). Con el PR #28 de Mateo hay un conflicto de una línea en `SfxSynth.cs` (`Ids`): conservar los nombres de los dos lados.
+1. Tío caído que se traba en la puerta del bar, en (0,9, −2,4) con la hoja casi cerrada: reproducir y corregir. UE-15 espera el playtest humano; UE-19, una pasada con dos PC.
 2. Probar jugando con una persona las manos (formas por superficie y vista desde el hombro) y si los ataques se leen, incluida la patada.
 3. Stefano juega `main` y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 4. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
