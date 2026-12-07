@@ -345,11 +345,24 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 | `check_project.ps1` con fallos simulados | `e1ff624` | Detecta `.meta` faltante, huérfano o repetido, paquete desfasado, editor distinto y espacios. Workflow en GitHub: NOT_RUN |
 | Dos PC, dos redes, preferencias con build instalada, cómo se siente | — | NOT_RUN |
 
+**Tío trabado en la puerta del bar (sesión 22, 2026-12-07; rama local `claude/s22-puerta-bar` = `19edfa1`, un commit sobre `claude/s22-tarjetas`, sin subir):** se levanta con cuerpos cinemáticos, sin colisiones; pegado al muro, un brazo quedaba dentro o del otro lado y, si lo agarraban en ese momento, quedaba enganchado (dos jugadores tirando 5 s lo movían 2 cm). Ahora busca un lugar y un giro donde entra el cuerpo entero, sin muro de por medio; si lo interrumpen con una parte dentro de un sólido, vuelve a la última pose limpia. Comparar con `-ueOldGetUpSpace`.
+
+| Comprobación (`19edfa1`) | Resultado |
+| --- | --- |
+| `DoorJamTests`, 60 casos a 30 / 60 / 120 fps | 0 / 0 / 0 problemas; código viejo 16 / 13 / 15 |
+| Sonda de 144 casos | 0 enganchados; código viejo 9, 3 de ellos imposibles de sacar |
+| EditMode | 84/85 PASS, 1 omitida |
+| PlayMode completa | 278/280 PASS, 1 omitida, **1 FAIL**: `SoloAttempt_Cart_Normal` (el bot ganó arrastrando y la prueba exige la correa) |
+| Bot 6×5 | 2 fallos/30 con el cambio, 1/30 con el código viejo; los tres son el bot dando vueltas con el carrito junto a la fachada o la puerta, no el tío enganchado |
+| Dos bots con 120 ms simulados, 10 rondas por variante | 10/10 y 10/10 terminan; la traba no apareció en ninguna, así que no comparan el arreglo |
+| Red localhost, 20 escenarios | 20/20 con PASS en dos pasadas. **En la primera, 12 PASS, 6 FAIL y 2 NOT_RUN**: la PC estuvo en suspensión moderna de 13:07 a 14:01 y los bots corrieron a ~3 fps. `guesttoggle` y `guesttoggle_sim` fallaron ya despierta: el clic simulado no llegó al juego (causa no confirmada). Repetidos: `guesttoggle` 3/3, `guesttoggle_sim` 3/3 y los otros seis 1/1 |
+| LAN, internet, jugado por una persona | NOT_RUN |
+
 **UE-10 / UE-11 (en `main` desde `929f7a8`):** pruebas con mando virtual PASS en la suite completa del 2026-11-29. Mando físico, unión real por Relay y revisión visual ES/EN/150 %: NOT_RUN.
 
 **Próxima acción exacta:**
-0. GitHub informa el repositorio como **público** y las instrucciones hablan de un repositorio privado. Stefano decide si lo pasa a privado o si se sube así; recién entonces subir `claude/s22-tarjetas` y esta rama (`claude/s22-progress` → `claude/s21-playtest`), abrir el PR y actualizar Trello (UE-12, 13, 19, 31, 32, 33, 52, 55, 59). Con el PR #28 de Mateo hay un conflicto de una línea en `SfxSynth.cs` (`Ids`): conservar los nombres de los dos lados.
-1. Tío caído que se traba en la puerta del bar, en (0,9, −2,4) con la hoja casi cerrada: reproducir y corregir. UE-15 espera el playtest humano; UE-19, una pasada con dos PC.
+0. GitHub informa el repositorio como **público** y las instrucciones hablan de un repositorio privado. Stefano decide si lo pasa a privado o si se sube así; recién entonces subir `claude/s22-puerta-bar` (incluye `claude/s22-tarjetas`) y esta rama (`claude/s22-progress` → `claude/s21-playtest`), abrir el PR y actualizar Trello (UE-12, 13, 19, 31, 32, 33, 52, 55, 59). Con el PR #28 de Mateo hay un conflicto de una línea en `SfxSynth.cs` (`Ids`): conservar los nombres de los dos lados.
+1. Bot del modo carrito que da vueltas junto a la fachada o a la pared de la camioneta: ver si a una persona también se le traba el carrito ahí. UE-15 espera el playtest humano; UE-19, una pasada con dos PC.
 2. Probar jugando con una persona las manos (formas por superficie y vista desde el hombro) y si los ataques se leen, incluida la patada.
 3. Stefano juega `main` y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 4. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
