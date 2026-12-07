@@ -35,7 +35,7 @@ namespace UncleExtraction
         public float Closed01 => Mirror ? nClosed.Value : closed01;
         public Phase CurrentPhase => Mirror ? nPhase.Value : phase;
 
-        void Awake() { Instance = this; }
+        void Awake() { Instance = this; if (VanFinale.Enabled && !GetComponent<VanFinale>()) gameObject.AddComponent<VanFinale>(); }
         public override void OnDestroy() { if (Instance == this) Instance = null; base.OnDestroy(); }
 
         /// Jugador lo bastante cerca y AFUERA de la camioneta (no se cierra con alguien adentro de la abertura).
@@ -87,11 +87,19 @@ namespace UncleExtraction
             return "";
         }
 
+        /// El motivo es algo que hay que sacar o acomodar (no «esperá» ni «se está cerrando»).
+        public static bool IsObstacle(string reason) => !string.IsNullOrEmpty(reason) && reason.StartsWith("van.")
+            && !reason.StartsWith("van.hold_close") && !reason.StartsWith("van.closing") && !reason.StartsWith("van.settling");
+
+        /// La ronda ya termino (tiempo agotado): no se empieza ni se completa un cierre.
+        static bool RoundOver => RoundDirector.Instance && RoundDirector.Instance.State != RoundState.Running;
+
         /// Anfitrion: un jugador mantiene E este frame. El progreso avanza UNA vez por frame aunque varios jugadores
         /// mantengan E (no se acelera por acumulacion). Devuelve el progreso 0..1.
         public float HoldClose(PlayerHands who, float dt)
         {
             if (!NetAuth.IsServer || phase == Phase.Closing || phase == Phase.Closed) return progress;
+            if (RoundOver) { progress = 0f; phase = Phase.Open; return 0f; }
             if (BlockReason() != "") { progress = 0f; phase = Phase.Open; return 0f; }
             lastHold = Time.time;
             if (lastHoldFrame == Time.frameCount) return progress;
@@ -123,6 +131,13 @@ namespace UncleExtraction
                     if (Time.time - lastHold > 0.15f) { progress = 0f; phase = Phase.Open; } // soltar E corta el cierre
                     break;
                 case Phase.Closing:
+                    if (RoundOver)
+                    {   // sesion 22 (UE-13): se acabo el tiempo con las hojas en movimiento. Antes terminaban de cerrar y el tio
+                        // quedaba «asegurado» en una ronda perdida (portazo, linea de victoria y parte contradictorio).
+                        Debug.Log("[Van] cierre sin efecto: la ronda ya termino");
+                        phase = Phase.Open; progress = 0f;
+                        break;
+                    }
                     string fail = ConditionsFail();
                     if (fail != "")
                     {   // se movio el tio, alguien entro en la abertura o aparecio un obstaculo: reabrir

@@ -415,6 +415,27 @@ namespace UncleExtraction.Tests
                 Assert.That(before, Is.EqualTo(LabBalance.WalkSpeed).Within(0.05f));
                 Assert.That(samples.Last(), Is.EqualTo(LabBalance.LoadedSpeed).Within(0.05f));
                 Assert.GreaterOrEqual(firstNearLimit, 0);
+                if (PlayerMotor.SoftLoadBrake) Assert.That(firstNearLimit + 1, Is.InRange(9, 13), "rampa de ~180 ms");
+
+                // soltar y volver a agarrar enseguida no regala velocidad: 6 pasos agarrado, 2 suelto, durante 2 s
+                var mean = new float[2]; bool soft = PlayerMotor.SoftLoadBrake;
+                for (int k = 0; k < 2; k++)
+                {
+                    PlayerMotor.SoftLoadBrake = k == 1; float sum = 0f;
+                    for (int i = 0; i < 120; i++)
+                    {
+                        bool hold = i % 8 < 6; hands.DebugHoldLeft = hold;
+                        socket.transform.position = hands.HandTarget(0);
+                        if (hold && hands.HeldSocketId(0) == "") hands.ForceGrab(0, socket);
+                        if (!hold) hands.ReleaseAll(ReleaseReason.Released);
+                        yield return new WaitForFixedUpdate();
+                        sum += player.Body.linearVelocity.z;
+                    }
+                    mean[k] = sum / 120f;
+                }
+                PlayerMotor.SoftLoadBrake = soft;
+                Debug.Log(System.FormattableString.Invariant($"[S18Probe] REGRAB media antes={mean[0]:F3} ahora={mean[1]:F3} m/s"));
+                Assert.LessOrEqual(mean[1], mean[0] + 0.1f, "reagarrar seguido no es mas rapido que antes");
             }
             finally
             {
@@ -455,16 +476,124 @@ namespace UncleExtraction.Tests
                 int switches = jitter.Skip(1).Where((s, i) => s != jitter[i]).Count();
                 Assert.That(sweep.First(), Is.EqualTo("L"));
                 Assert.That(sweep.Last(), Is.EqualTo("R"));
+                if (PlayerHands.StickyAim) Assert.AreEqual(0, switches, "cerca del empate la mira no salta");
                 yield return Buttons(true, false);
                 Assert.That(hands.HeldSocketId(0), Is.EqualTo(right.socketId));
                 Debug.Log($"[S18Probe] AIM sweep={string.Concat(sweep)} jitter={string.Concat(jitter)} switches={switches} confirmed={hands.HeldSocketId(0)}");
                 yield return Buttons(false, false);
+
+                // el punto anterior se abandona apenas deja de servir (ocupado, lejos, tapado)
+                if (PlayerHands.StickyAim)
+                    foreach (string why in new[] { "ocupado", "lejos", "tapado" })
+                    {
+                        Vector3 home = left.transform.position; GameObject wall = null;
+                        player.SetYawPitch(-3f, 0f); yield return Frames(3);
+                        player.SetYawPitch(0.35f, 0f); yield return Frames(3);
+                        Assert.AreEqual("L", Pick(), $"{why}: casi empatados, se queda en el que tenia");
+                        if (why == "ocupado") left.capacity = 0;
+                        else if (why == "lejos") left.transform.position = origin + (home - origin) * 1.4f;
+                        else
+                        {
+                            wall = GameObject.CreatePrimitive(PrimitiveType.Cube); wall.transform.localScale = new Vector3(0.06f, 0.2f, 0.02f);
+                            wall.transform.position = origin + (home - origin) * 0.6f;
+                        }
+                        yield return new WaitForFixedUpdate(); yield return Frames(3);
+                        Assert.AreEqual("R", Pick(), $"{why}: pasa al otro punto");
+                        left.capacity = 1; left.transform.position = home; if (wall) Object.DestroyImmediate(wall);
+                        yield return new WaitForFixedUpdate();
+                    }
             }
             finally
             {
                 Object.Destroy(left.gameObject);
                 Object.Destroy(right.gameObject);
             }
+        }
+
+        static int Plays(string id) => GameAudio.Instance.Played.TryGetValue(id, out int n) ? n : 0;
+
+        /// UE-12: un clic sobre un punto ocupado da UNA respuesta (sonido propio y la mano que se abre), aunque se mantenga
+        /// apretado. Antes sonaba en cada cuadro. Otro clic, otra respuesta; si el punto se libera, la misma mano agarra.
+        [UnityTest]
+        public IEnumerator BusyPoint_OneRejectionPerPress([Values(false, true)] bool toggle, [Values(false, true)] bool reduced)
+        {
+            bool oldMotion = GameSettings.ReduceMotion; GameSettings.ReduceMotion = reduced; GameSettings.GrabToggle = toggle; GrabIntent.Reset();
+            PlaceProbePlayer(new Vector3(0f, 5f, 0f));
+            yield return Frames(3);
+            var busy = ProbeSocket("s22_busy", hands.cam.transform.position + Vector3.forward * 1.1f); busy.capacity = 0;
+            try
+            {
+                yield return Frames(2);
+                Assert.AreEqual(busy, hands.Candidate);
+                int tries = Plays("grab_try"), neutral = Plays("release_neutral"), far = Plays("grab_far");
+                for (int press = 1; press <= 2; press++)
+                {
+                    yield return Buttons(true, false);
+                    Assert.IsTrue(hands.Rig(0).Refusing, "la mano responde enseguida");
+                    float back = 0f, open = 1f;
+                    for (float t = 0; t < 0.9f; t += Time.deltaTime) { yield return null; back = Mathf.Min(back, hands.Rig(0).transform.localPosition.z); open = Mathf.Min(open, hands.Rig(0).Curl); }
+                    Assert.AreEqual(press, hands.RejectSounds, "una respuesta por clic");
+                    Assert.AreEqual(press, Plays("grab_reject")); Assert.AreEqual(press, hands.Rig(0).Refusals);
+                    Assert.AreEqual(tries + press, Plays("grab_try"));
+                    Assert.Less(open, 0.05f, "la mano se abre mas que en reposo (0,15)");
+                    if (reduced) Assert.AreEqual(0f, back, 1e-5f, "Reducir movimiento: sin retroceso"); else Assert.Less(back, -0.01f, "retrocede");
+                    yield return Buttons(false, false);
+                    if (toggle) { yield return new WaitForSeconds(1f); Assert.IsFalse(GrabIntent.Armed(0)); } // se desarma sola
+                }
+                Assert.AreEqual(0, hands.Rig(1).Refusals, "la otra mano no hace nada");
+                Assert.AreEqual(neutral, Plays("release_neutral"), "un rechazo ya no suena como una soltada"); Assert.AreEqual(far, Plays("grab_far"));
+                yield return Buttons(true, false);
+                busy.capacity = 1;
+                yield return Frames(4);
+                Assert.AreEqual(busy.socketId, hands.HeldSocketId(0), "si se libera con el boton apretado, agarra");
+                Assert.AreEqual(1, Plays("grab"));
+            }
+            finally { GameSettings.ReduceMotion = oldMotion; Object.Destroy(busy.gameObject); }
+            yield return Buttons(false, false);
+        }
+
+        /// UE-12: las dos manos en el mismo instante sobre dos puntos cercanos: dos agarres, ningun rechazo de por medio y el
+        /// segundo sonido a la mitad.
+        [UnityTest]
+        public IEnumerator BothHandsAtOnce_TwoGrabs_NoFalseRejection()
+        {
+            PlaceProbePlayer(new Vector3(0f, 5f, 0f));
+            yield return Frames(3);
+            Vector3 eye = hands.cam.transform.position;
+            var a = ProbeSocket("s22_a", eye + new Vector3(-0.1f, 0f, 1f)); var b = ProbeSocket("s22_b", eye + new Vector3(0.15f, 0f, 1f));
+            try
+            {
+                yield return Frames(2);
+                yield return Buttons(true, true);
+                yield return Frames(3);
+                Assert.That(new[] { hands.HeldSocketId(0), hands.HeldSocketId(1) }, Is.EquivalentTo(new[] { "s22_a", "s22_b" }));
+                Assert.AreEqual(2, Plays("grab")); Assert.AreEqual(0, hands.RejectSounds); Assert.AreEqual(0, Plays("grab_reject"));
+                Assert.AreEqual(0.35f, GameAudio.Instance.LastGripGain, 1e-4f, "el segundo agarre simultaneo va a la mitad");
+            }
+            finally { Object.Destroy(a.gameObject); Object.Destroy(b.gameObject); }
+            yield return Buttons(false, false);
+        }
+
+        /// UE-12: estirarse hacia un punto a la vista pero lejos tiene su sonido, uno por clic; mover la mira no suena.
+        [UnityTest]
+        public IEnumerator OutOfReach_SoundsOncePerPress_NeverWhileAiming()
+        {
+            PlaceProbePlayer(new Vector3(0f, 5f, 0f));
+            yield return Frames(3);
+            var far = ProbeSocket("s22_far", hands.cam.transform.position + Vector3.forward * (LabBalance.GrabReach + 0.7f));
+            try
+            {
+                for (int i = 0; i < 40; i++) { player.SetYawPitch(i % 2 == 0 ? 0f : 60f, 0f); yield return null; }
+                player.SetYawPitch(0f, 0f); yield return Frames(3);
+                Assert.IsNull(hands.Candidate); Assert.AreEqual(far, hands.AimedOutOfReach);
+                foreach (var id in new[] { "grab_far", "grab_try", "grab_reject" }) Assert.AreEqual(0, Plays(id), $"mover la mira no suena ({id})");
+                yield return Buttons(true, false);
+                yield return new WaitForSeconds(0.5f);
+                Assert.AreEqual(1, Plays("grab_far")); Assert.AreEqual(0, Plays("grab_try")); Assert.AreEqual(0, hands.RejectSounds);
+                Assert.IsEmpty(hands.HeldSocketId(0));
+            }
+            finally { Object.Destroy(far.gameObject); }
+            yield return Buttons(false, false);
         }
 
         [UnityTest]
@@ -495,7 +624,7 @@ namespace UncleExtraction.Tests
                 Debug.Log(System.FormattableString.Invariant($"[S18Probe] CAMERA crouch={crouch} reduced={reduced} before={startHeight:F2} fallen={pivot.localPosition.y:F2} roll100={rollAt100:F1} peak={maxRoll:F1}"));
                 Assert.AreEqual(PlayerState.Fallen, player.State);
                 Assert.That(pivot.localPosition.y, Is.EqualTo(0.45f).Within(0.01f));
-                Assert.That(maxRoll, Is.GreaterThan(0f));
+                Assert.That(maxRoll, Is.EqualTo(reduced ? 12f : PlayerMotor.FallRoll).Within(0.5f));
             }
             finally
             {

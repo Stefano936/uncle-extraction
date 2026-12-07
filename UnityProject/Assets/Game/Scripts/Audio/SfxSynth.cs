@@ -11,7 +11,7 @@ namespace UncleExtraction
     {
         public const int Rate = 44100;
         static readonly Dictionary<string, AudioClip> cache = new Dictionary<string, AudioClip>();
-        public static readonly string[] Ids = { "grab", "release", "release_neutral", "impact", "whoosh", "cue_slap", "cue_push", "cue_kick", "cue_shake", "van_close", "door_creak", "success", "timeout", "ui", "ping", "grab_try", "slip", "strain", "cart_roll", "cart_bump", "latch", "ambience", "win_sting", "clink", "glass_crash", "bell" };
+        public static readonly string[] Ids = { "grab", "release", "release_neutral", "impact", "whoosh", "cue_slap", "cue_push", "cue_kick", "cue_shake", "van_close", "door_creak", "success", "timeout", "ui", "ping", "grab_try", "slip", "strain", "cart_roll", "cart_bump", "latch", "ambience", "win_sting", "clink", "glass_crash", "bell", "grab_reject", "grab_far", "van_blocked" };
 
         public static AudioClip Get(string id)
         {
@@ -64,6 +64,10 @@ namespace UncleExtraction
                 case "clink": b = Buf(0.3f); for (int i = 0; i < b.Length; i++) { float t = i / (float)Rate; b[i] = (Mathf.Sin(2 * Mathf.PI * 3100f * t) * 0.4f + Mathf.Sin(2 * Mathf.PI * 4650f * t) * 0.2f) * Mathf.Exp(-22f * t); } break;
                 case "glass_crash": b = Buf(0.9f); for (int i = 0; i < b.Length; i++) { float t = i / (float)Rate; float grit = N() * Mathf.Exp(-6f * t) * 0.5f; float ping = Mathf.Sin(2 * Mathf.PI * (2800f + 900f * Mathf.Sin(t * 40f)) * t) * 0.2f * Mathf.Exp(-9f * t); b[i] = grit + ping; } break;
                 case "bell": b = Buf(1.6f); for (int i = 0; i < b.Length; i++) { float t = i / (float)Rate; float e = Mathf.Exp(-2.6f * t); b[i] = (Mathf.Sin(2 * Mathf.PI * 1760f * t) * 0.32f + Mathf.Sin(2 * Mathf.PI * 2640f * t) * 0.18f * Mathf.Exp(-4f * t) + Mathf.Sin(2 * Mathf.PI * 4230f * t) * 0.1f * Mathf.Exp(-7f * t)) * e + N() * 0.2f * Mathf.Exp(-160f * t); } break; // campana de mostrador (sesion 17)
+                // ---- sesion 22: respuestas propias del agarre (UE-12) y del cierre cortado (UE-13) ----
+                case "grab_reject": b = Buf(0.17f); for (int i = 0; i < b.Length; i++) { float t = i / (float)Rate; float k = t < 0.075f ? t : t - 0.075f; float hz = t < 0.075f ? 235f : 175f; lp += 0.3f * (N() - lp); b[i] = (Mathf.Sin(2 * Mathf.PI * hz * k) * 0.6f + lp * 0.35f * Mathf.Exp(-120f * k)) * Mathf.Min(1f, k / 0.002f) * Mathf.Exp(-48f * k); } break; // toc-toc seco que baja: «no»
+                case "grab_far": b = Buf(0.17f); for (int i = 0; i < b.Length; i++) { float t = i / (float)Rate; float w = Mathf.Sin(Mathf.PI * t / 0.17f); float n = N(); lp += Mathf.Lerp(0.12f, 0.45f, w) * (n - lp); b[i] = (n - lp) * w * w * 0.3f; } break; // manotazo al aire: soplido agudo sin tela
+                case "van_blocked": b = Buf(0.4f); for (int i = 0; i < b.Length; i++) { float t = i / (float)Rate; float k = t < 0.13f ? t : t - 0.13f; float g = t < 0.13f ? 1f : 0.6f; b[i] = g * (Mathf.Sin(2 * Mathf.PI * 118f * k) * 0.5f * Mathf.Exp(-16f * k) + (Mathf.Sin(2 * Mathf.PI * 347f * k) * 0.24f + Mathf.Sin(2 * Mathf.PI * 561f * k) * 0.16f) * Mathf.Exp(-24f * k) + N() * 0.25f * Mathf.Exp(-110f * k)) * Mathf.Min(1f, k / 0.002f); } break; // chapa que rebota dos veces
                 case "success": b = Tones(new[] { 523f, 659f, 784f, 1046f }, 0.14f, 0.02f); break;
                 case "timeout": b = Tones(new[] { 392f, 311f, 233f }, 0.22f, 0.04f); break;
                 default: b = Tones(new[] { 1000f }, 0.03f, 0f); break;                               // ui

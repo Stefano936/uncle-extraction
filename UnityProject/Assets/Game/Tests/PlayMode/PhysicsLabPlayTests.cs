@@ -125,7 +125,9 @@ namespace UncleExtraction.Tests
             Assert.AreEqual(RoundState.Running, round.State, "la pose sola no gana: hay que cerrar");
 
             // Alguien parado en la franja de las puertas: no se puede cerrar
-            yield return HoldClose(new Vector3(0f, 0f, -8.6f), 1.6f);
+            LabInput.TestFocus = true; // los sonidos propios exigen la ventana enfocada
+            try { yield return HoldClose(new Vector3(0f, 0f, -8.6f), 1.6f); }
+            finally { LabInput.TestFocus = false; }
             Assert.AreEqual(RoundState.Running, round.State, "con un jugador en la puerta no se cierra");
 
             // Desde afuera, mantener E 1 s inicia el cierre; la ronda NO se asegura hasta que las hojas cierran
@@ -145,7 +147,135 @@ namespace UncleExtraction.Tests
             Assert.AreEqual(1, audio.Played["van_close"]);
             Assert.AreEqual(1, audio.Played["latch"]);
             Assert.AreEqual(1, audio.Played["win_sting"]);
+            Assert.AreEqual(1, Plays("van_blocked"), "el intento con alguien en la puerta suena una sola vez aunque se mantenga E");
         }
+
+        static int Plays(string id) => GameAudio.Instance.Played.TryGetValue(id, out int n) ? n : 0;
+
+        /// Tio acomodado y E sostenida desde afuera hasta que las hojas empiezan a cerrar.
+        IEnumerator StartClosing()
+        {
+            LayUncleInVan(0f);
+            yield return new WaitForSeconds(LabBalance.ExtractionHold + 0.3f);
+            yield return HoldClose(new Vector3(0.3f, 0f, -7.3f), VanDoors.CloseHold + 0.15f);
+            Assert.AreEqual(VanDoors.Phase.Closing, VanDoors.Instance.CurrentPhase);
+        }
+
+        /// UE-13: un remate por victoria, el parte despues del remate, y otra ronda lo vuelve a mostrar una vez (no se acumula).
+        [UnityTest]
+        public IEnumerator Finale_OncePerVictory_ThenResults_AndAgainNextRound([Values(false, true)] bool reduceMotion)
+        {
+            bool old = GameSettings.ReduceMotion; GameSettings.ReduceMotion = reduceMotion;
+            try
+            {
+                var finale = VanDoors.Instance.GetComponent<VanFinale>(); Assert.IsNotNull(finale);
+                for (int victory = 1; victory <= 2; victory++)
+                {
+                    yield return StartClosing();
+                    Assert.AreEqual(victory - 1, finale.Shown, "con las hojas en movimiento todavia no hay remate");
+                    for (float t = 0; t < 2f && round.State == RoundState.Running; t += Time.deltaTime) yield return null;
+                    Assert.AreEqual(RoundState.Success, round.State);
+                    yield return new WaitForSecondsRealtime(0.7f);
+                    Assert.IsTrue(VanFinale.Playing); Assert.IsFalse(GameFlowUI.Instance.ResultsVisible, "el parte espera al remate");
+                    yield return new WaitForSecondsRealtime(0.7f);
+                    Assert.IsFalse(VanFinale.Playing); Assert.IsTrue(GameFlowUI.Instance.ResultsVisible, "el parte aparece al terminar");
+                    Debug.Log($"[Finale] reducir={reduceMotion} victoria={victory} remates={finale.Shown} encendidos={finale.Flashes} cabeceo={finale.MaxDip:0.000}");
+                    Assert.AreEqual(victory, finale.Shown, "uno por victoria");
+                    Assert.AreEqual(reduceMotion ? 1 : 2, finale.Flashes, "dos guiños; con Reducir movimiento, luz fija");
+                    if (reduceMotion) Assert.AreEqual(0f, finale.MaxDip); else Assert.Greater(finale.MaxDip, 0.01f);
+                    foreach (var id in new[] { "door_creak", "van_close", "latch", "win_sting" }) Assert.AreEqual(victory, Plays(id), id);
+                    Assert.AreEqual(0, Plays("van_blocked"));
+                    round.Restart();
+                    yield return new WaitForSeconds(VanDoors.SwingTime + 0.3f);
+                    Assert.AreEqual(RoundState.Running, round.State); Assert.IsFalse(GameFlowUI.Instance.ResultsVisible);
+                    Assert.AreEqual(0, Plays("van_blocked"), "reabrir por otra ronda no es un cierre cortado");
+                }
+            }
+            finally { GameSettings.ReduceMotion = old; }
+        }
+
+        /// UE-13: reiniciar con el remate en pantalla lo corta (luces, carroceria y sonido pendiente).
+        [UnityTest]
+        public IEnumerator Finale_RestartDuringClosing_IsSilent()
+        {
+            yield return StartClosing();
+            round.Restart();
+            yield return new WaitForSeconds(VanDoors.SwingTime + 0.4f);
+            Assert.AreEqual(1, Plays("door_creak"));
+            foreach (var id in new[] { "van_blocked", "van_close", "latch", "win_sting" }) Assert.AreEqual(0, Plays(id), id);
+            Assert.AreEqual(0, VanDoors.Instance.GetComponent<VanFinale>().Shown);
+        }
+
+        /// UE-13: si el tiempo se agota con las hojas en movimiento, la ronda se pierde y el tio NO queda asegurado (antes las
+        /// hojas terminaban de cerrar: portazo, «asegurado» y linea de victoria en una ronda perdida).
+        [UnityTest]
+        public IEnumerator Timeout_WhileDoorsAreClosing_DoesNotSecure()
+        {
+            var zone = Object.FindAnyObjectByType<ExtractionZone>(); var van = VanDoors.Instance;
+            float limit = RoundDirector.TimeLimitOverride;
+            try
+            {
+                yield return StartClosing();
+                RoundDirector.TimeLimitOverride = 1f; round.SetElapsedForTest(5f);
+                yield return new WaitForSeconds(VanDoors.SwingTime + 0.5f);
+                Assert.AreEqual(RoundState.Timeout, round.State);
+                Assert.IsFalse(zone.Secured, "ronda perdida: no queda asegurado");
+                Assert.AreNotEqual(NpcState.Secured, npc.State);
+                Assert.AreEqual(VanDoors.Phase.Open, van.CurrentPhase);
+                Assert.AreEqual(0f, van.HoldClose(hands, 2f), "terminada la ronda no se puede empezar otro cierre");
+                Assert.AreEqual(VanDoors.Phase.Open, van.CurrentPhase);
+                Assert.AreEqual(1, Plays("timeout"));
+                foreach (var id in new[] { "van_blocked", "van_close", "latch", "win_sting" }) Assert.AreEqual(0, Plays(id), id);
+                Assert.AreEqual(0, van.GetComponent<VanFinale>().Shown);
+            }
+            finally { RoundDirector.TimeLimitOverride = limit; }
+        }
+
+        /// UE-31 con peso real: el jugador ya viene caminando, agarra y sigue tirando. Compara el limite inmediato con la rampa
+        /// en el mismo tramo: la rampa quita el frenazo sin regalar recorrido.
+        [UnityTest]
+        public IEnumerator LoadBrake_RealWeight_SoftensWithoutFreeDistance([Values("belt", "forearm_l", "both", "cart")] string load)
+        {
+            bool old = PlayerMotor.SoftLoadBrake;
+            var dist = new float[2]; var drop = new float[2]; var end = new float[2];
+            try
+            {
+                for (int k = 0; k < 2; k++)
+                {
+                    PlayerMotor.SoftLoadBrake = k == 1;
+                    hands.DebugHoldLeft = hands.DebugHoldRight = null; player.DebugMove = null;
+                    round.Restart(); npc.brainEnabled = false;
+                    yield return new WaitForSeconds(0.3f);
+                    if (load == "cart")
+                    {   // lugar abierto: donde aparece, el carrito se traba enseguida y no mediria nada
+                        var cb = TransportCart.Instance.GetComponent<Rigidbody>(); var at = new Vector3(0f, cb.position.y, 3.5f);
+                        cb.position = at; cb.transform.position = at; cb.linearVelocity = Vector3.zero;
+                        yield return new WaitForSeconds(0.3f);
+                    }
+                    string a = load == "cart" ? CartHandle() : load == "both" ? "belt" : load;
+                    var s = Sock(a); Vector3 p = s.Position;
+                    PlacePlayer(new Vector3(p.x, 0f, p.z - 0.45f), 0f);
+                    player.DebugMove = new Vector2(0, -1); // se aleja caminando de espaldas
+                    for (int i = 0; i < 60 && player.Body.linearVelocity.z > -0.9f * LabBalance.WalkSpeed && Vector3.Distance(hands.HandOrigin(0), s.Position) < LabBalance.GrabReach; i++) yield return new WaitForFixedUpdate();
+                    float prev = -player.Body.linearVelocity.z, start = player.Body.position.z;
+                    hands.DebugHoldLeft = true; Assert.AreEqual(GrabResult.Ok, hands.ForceGrab(0, s));
+                    if (load == "both") { hands.DebugHoldRight = true; Assert.AreEqual(GrabResult.Ok, hands.ForceGrab(1, Sock("forearm_l"))); }
+                    for (int i = 0; i < 120; i++)
+                    {
+                        yield return new WaitForFixedUpdate();
+                        float v = -player.Body.linearVelocity.z;
+                        if (i < 12) drop[k] = Mathf.Max(drop[k], prev - v);
+                        prev = v; end[k] = v;
+                    }
+                    dist[k] = start - player.Body.position.z;
+                }
+                Debug.Log(System.FormattableString.Invariant($"[LoadBrake] {load}: recorrido 2 s antes={dist[0]:F2} ahora={dist[1]:F2} m; mayor caida por paso antes={drop[0]:F3} ahora={drop[1]:F3} m/s; final antes={end[0]:F2} ahora={end[1]:F2} m/s"));
+                Assert.That(dist[1], Is.EqualTo(dist[0]).Within(0.35f), "la rampa no regala recorrido");
+                Assert.LessOrEqual(drop[1], drop[0] + 0.03f, "el frenazo no es mayor");
+            }
+            finally { PlayerMotor.SoftLoadBrake = old; hands.DebugHoldLeft = hands.DebugHoldRight = null; player.DebugMove = null; }
+        }
+        static string CartHandle() => GrabSocket.All.First(s => s.body && s.body.GetComponent<TransportCart>()).socketId;
 
         [UnityTest]
         public IEnumerator Extraction_HalfOutside_CannotClose()
@@ -240,6 +370,8 @@ namespace UncleExtraction.Tests
             Assert.IsFalse(audio.Played.ContainsKey("van_close"));
             Assert.IsFalse(audio.Played.ContainsKey("latch"));
             Assert.IsFalse(audio.Played.ContainsKey("win_sting"));
+            Assert.AreEqual(1, Plays("van_blocked"), "el cierre cortado tiene su señal, una vez");
+            Assert.AreEqual(0, van.GetComponent<VanFinale>().Shown, "sin remate");
         }
 
         [UnityTest]
