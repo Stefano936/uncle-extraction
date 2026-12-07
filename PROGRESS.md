@@ -318,7 +318,7 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 
 **Relay tardío (UE-19, PR #27 fusionado en `main` = `35a03d2`):** la respuesta de Relay escribía el transporte (que sobrevive a la escena) aunque el jugador hubiera cancelado; ahora trae los datos y la sesión los aplica solo si el intento sigue vigente (`NetSession.Attempt`). `RelayLateResponseTests` (proveedor falso, sin red) cubre cancelar y reintentar, respuesta en el menú y dos intentos en la misma escena; con el código viejo fallan. EditMode 76/77, PlayMode 242/243 PASS; red localhost 20/20; **Relay real en una PC: PASS**. Dos PC / dos redes: NOT_RUN.
 
-**Tarjetas pendientes (sesión 22, 2026-12-07; `3914810`, en el PR #29 abierto):** detalle en `docs/SENALES_Y_PREFERENCIAS_S22.md`.
+**Tarjetas pendientes (sesión 22, 2026-12-07; `3914810`, PR #29 fusionado en `main` = `f314b9b`):** detalle en `docs/SENALES_Y_PREFERENCIAS_S22.md`.
 
 | Tarjeta | Qué cambia | Comparar con |
 | --- | --- | --- |
@@ -345,7 +345,7 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 | `check_project.ps1` con fallos simulados | `e1ff624` | Detecta `.meta` faltante, huérfano o repetido, paquete desfasado, editor distinto y espacios. Workflow en GitHub: PASS en el PR #29 (`19edfa1`); un fallo en GitHub, NOT_RUN |
 | Dos PC, dos redes, preferencias con build instalada, cómo se siente | — | NOT_RUN |
 
-**Tío trabado en la puerta del bar (sesión 22, 2026-12-07; `claude/s22-puerta-bar` = `19edfa1`, en el PR #29 abierto):** se levanta con cuerpos cinemáticos, sin colisiones; pegado al muro, un brazo quedaba dentro o del otro lado y, si lo agarraban en ese momento, quedaba enganchado (dos jugadores tirando 5 s lo movían 2 cm). Ahora busca un lugar y un giro donde entra el cuerpo entero, sin muro de por medio; si lo interrumpen con una parte dentro de un sólido, vuelve a la última pose limpia. Comparar con `-ueOldGetUpSpace`.
+**Tío trabado en la puerta del bar (sesión 22, 2026-12-07; `claude/s22-puerta-bar` = `19edfa1`, PR #29 fusionado en `main` = `f314b9b`):** se levanta con cuerpos cinemáticos, sin colisiones; pegado al muro, un brazo quedaba dentro o del otro lado y, si lo agarraban en ese momento, quedaba enganchado (dos jugadores tirando 5 s lo movían 2 cm). Ahora busca un lugar y un giro donde entra el cuerpo entero, sin muro de por medio; si lo interrumpen con una parte dentro de un sólido, vuelve a la última pose limpia. Comparar con `-ueOldGetUpSpace`.
 
 | Comprobación (`19edfa1`) | Resultado |
 | --- | --- |
@@ -361,7 +361,7 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 **UE-10 / UE-11 (en `main` desde `929f7a8`):** pruebas con mando virtual PASS en la suite completa del 2026-11-29. Mando físico, unión real por Relay y revisión visual ES/EN/150 %: NOT_RUN.
 
 **Próxima acción exacta:**
-0. PR #29 (`claude/s22-puerta-bar` → `main`, incluye las tarjetas) espera la aprobación de Stefano. GitHub informa el repositorio como **público**; el 2026-12-07 Stefano pidió subir esta rama así. Trello comentado (UE-12, 13, 15, 19, 31, 32, 33, 52, 55, 59); marcar los ítems cumplidos al fusionar. Con el PR #28 de Mateo hay un conflicto de una línea en `SfxSynth.cs` (`Ids`): conservar los nombres de los dos lados.
+0. PR #29 fusionado el 2026-12-07 (`main` = `f314b9b`, mismo contenido que `19edfa1`, lo probado). Trello al día; lo que falta de cada tarjeta está en su último comentario. El PR #28 de Mateo tiene que conservar los nombres de los dos lados en `SfxSynth.cs` (`Ids`). GitHub informa el repositorio como **público**; Stefano pidió subir esa rama así.
 1. Bot del modo carrito que da vueltas junto a la fachada o a la pared de la camioneta: ver si a una persona también se le traba el carrito ahí. UE-15 espera el playtest humano; UE-19, una pasada con dos PC.
 2. Probar jugando con una persona las manos (formas por superficie y vista desde el hombro) y si los ataques se leen, incluida la patada.
 3. Stefano juega `main` y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
