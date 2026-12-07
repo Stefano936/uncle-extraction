@@ -35,18 +35,18 @@ namespace UncleExtraction
             var amber = new Color(1f, 0.52f, 0.08f);
             off = new Material(sh) { name = "Van_Signal_Off", color = new Color(0.34f, 0.17f, 0.05f) };
             on = new Material(sh) { name = "Van_Signal_On", color = amber };
-            on.EnableKeyword("_EMISSION"); on.SetColor("_EmissionColor", amber * 4f); on.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            on.EnableKeyword("_EMISSION"); on.SetColor("_EmissionColor", amber * 1.7f); on.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             for (int s = 0; s < 2; s++)
             {
                 float x = s == 0 ? -1.08f : 1.08f;
                 var g = GameObject.CreatePrimitive(PrimitiveType.Cube); g.name = "Van_Signal";
                 var c = g.GetComponent<Collider>(); c.enabled = false; Destroy(c);
                 g.transform.SetParent(transform, false); g.transform.position = new Vector3(doors.closePoint.x + x, 2.2f, doors.closePoint.z + 0.12f);
-                g.transform.localScale = new Vector3(0.2f, 0.09f, 0.05f);
+                g.transform.localScale = new Vector3(0.26f, 0.12f, 0.05f);
                 lens[s] = g.GetComponent<Renderer>(); lens[s].sharedMaterial = off; lens[s].shadowCastingMode = ShadowCastingMode.Off;
                 var l = new GameObject("Van_SignalGlow").AddComponent<Light>(); l.transform.SetParent(transform, false);
-                l.transform.position = g.transform.position + Vector3.forward * 0.35f;
-                l.type = LightType.Point; l.color = amber; l.range = 4.5f; l.intensity = 3f; l.shadows = LightShadows.None; l.enabled = false;
+                l.transform.position = g.transform.position + Vector3.forward * 0.5f; // separada y tenue: se ve la baliza, no un fogonazo sobre la chapa
+                l.type = LightType.Point; l.color = amber; l.range = 2.5f; l.intensity = 0.3f; l.shadows = LightShadows.None; l.enabled = false;
                 glow[s] = l;
             }
             // piezas visuales montadas por RouteDressing (carroceria y hojas); las colisiones cuelgan de otros objetos
