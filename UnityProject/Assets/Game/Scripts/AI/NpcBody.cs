@@ -232,7 +232,9 @@ namespace UncleExtraction
             Vector3 c = rb.worldCenterOfMass;
             int n = Physics.RaycastNonAlloc(c + Vector3.up * 0.2f, Vector3.down, hoverHits, hoverHeight + 0.8f, ~0, QueryTriggerInteraction.Ignore);
             float ground = float.NegativeInfinity;
-            for (int i = 0; i < n; i++) if (!Owns(hoverHits[i].rigidbody) && hoverHits[i].point.y > ground) ground = hoverHits[i].point.y;
+            // Sesion 22: el carrito no es piso. Con las piernas metidas en el, apoyarse en su plataforma lo levantaba a el y al
+            // carrito juntos, sin limite (310 m en una corrida del bot).
+            for (int i = 0; i < n; i++) if (!Owns(hoverHits[i].rigidbody) && !UncleGetUp.OnCart(hoverHits[i].collider) && hoverHits[i].point.y > ground) ground = hoverHits[i].point.y;
             if (float.IsNegativeInfinity(ground)) return; // sin piso debajo: que caiga
             float err = ground + hoverHeight - c.y;
             float f = Mathf.Clamp(hoverK * err - hoverC * rb.linearVelocity.y, 0f, TotalMass * 9.81f * 1.6f);

@@ -140,6 +140,40 @@ namespace UncleExtraction.Tests
             Assert.IsEmpty(bad, string.Join("\n", bad));
         }
 
+        /// Le corren el carrito encima mientras se levanta (no chocan): termina de pie con las piernas adentro. Visto con el bot:
+        /// se llevaba el carrito puesto y, tomando la plataforma como piso, subia a 1 m/s sin parar (llego a 310 m).
+        [UnityTest, Timeout(600000)]
+        public IEnumerator CartRolledIntoHim_WhileHeGetsUp_DoesNotLiftHim([Values(30, 60, 120)] int fps)
+        {
+            Time.captureDeltaTime = 1f / fps; var bad = new List<string>(); int n = 0;
+            foreach (int yaw in new[] { 0, 60, 90 })
+            foreach (var off in new[] { Vector3.zero, new Vector3(0f, 0f, 0.45f), new Vector3(0f, 0f, -0.45f), new Vector3(0.3f, 0f, 0f), new Vector3(0.6f, 0f, 0.3f) })
+            foreach (bool walk in new[] { false, true })
+            {
+                string id = $"yaw={yaw} off={off} camina={walk}"; me.ResetState(); cart.ResetState(); body.ResetState();
+                Put(me.Body, new Vector3(-6f, 0f, 1f), Quaternion.identity); Put(cartRb, new Vector3(-3f, 0f, -5f), Quaternion.identity);
+                body.SetFallen("prueba"); body.TeleportTo(new Vector3(2.5f, 0.35f, -5.2f), Quaternion.LookRotation(Vector3.up, Vector3.right)); yield return Steps(60);
+                bool up = false; for (int k = 0; k < 200 && !up; k++) { up = body.TryStandUp(); yield return new WaitForFixedUpdate(); }
+                if (!up) { bad.Add($"{id}: no se levanta"); continue; }
+                while (body.GettingUp && getUp.Progress01 < 0.8f) yield return new WaitForFixedUpdate();
+                Quaternion r = Quaternion.Euler(0, yaw, 0); Vector3 at = body.pelvis.position + r * off; at.y = 0.01f; Put(cartRb, at, r);
+                float h = 0f, cy = 0f, c = 0f, u = 0f;
+                for (int k = 0; k < 270; k++)
+                {
+                    if (walk && k == 60) body.GetComponent<NpcBrain>().brainEnabled = true; // se vuelve a su banco, caminando
+                    yield return new WaitForFixedUpdate();
+                    h = Mathf.Max(h, body.pelvis.position.y); cy = Mathf.Max(cy, cartRb.position.y); c = Mathf.Max(c, cartRb.linearVelocity.magnitude); u = Mathf.Max(u, body.Body.linearVelocity.magnitude);
+                }
+                body.GetComponent<NpcBrain>().brainEnabled = false; n++;
+                float apart = Vector3.Distance(new Vector3(body.pelvis.position.x, 0, body.pelvis.position.z), new Vector3(cartRb.position.x, 0, cartRb.position.z));
+                bool off2 = cart.GetComponentsInChildren<Collider>().Any(a => !a.isTrigger && body.Colliders.Any(b => Physics.GetIgnoreCollision(a, b)));
+                string res = $"{id}: cadera hasta {h:0.00} m, carrito hasta {cy:0.00} m de alto y {c:0.0} m/s, tio {u:0.0} m/s, separados {apart:0.0} m, postura {body.Posture}, sin choque={off2}";
+                Debug.Log($"[CartUp] {fps} fps {res}");
+                if (h > 1.2f || cy > 0.15f || c > 3.5f || u > 4f || walk && (apart < 1f || off2)) bad.Add(res);
+            }
+            Assert.AreEqual(30, n); Assert.IsEmpty(bad, string.Join("\n", bad));
+        }
+
         /// No pararse encima del carrito no puede dejarlo ahi para siempre en un lugar estrecho.
         [UnityTest, Timeout(300000)]
         public IEnumerator StillLeavesTheCart_InTightPlaces()

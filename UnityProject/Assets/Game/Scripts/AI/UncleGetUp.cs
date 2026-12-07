@@ -16,7 +16,8 @@ namespace UncleExtraction
     /// Sesion 22, carrito: al soltarse se paraba ENCIMA del carrito; sus piezas cinematicas lo despedian a ~32 m/s y el
     /// carrito lanzaba a los jugadores de al lado (hasta fuera del bar). Ahora baja a pararse al costado y, mientras se
     /// levanta, no choca con el carrito ni con los jugadores (sus brazos los empujaban a 4-8 m/s, tambien contra una pared).
-    /// Al terminar o cortarse vuelven los choques normales. -ueOldCartGetUp: como antes (comparar).
+    /// Al terminar o cortarse vuelven los choques normales; si le corrieron el carrito encima, los del carrito recien cuando
+    /// se separan (con las piernas adentro se lo llevaba puesto). -ueOldCartGetUp: como antes (comparar).
     public class UncleGetUp : MonoBehaviour
     {
         public static bool Enabled => !QaArgs.Has("-ueInstantGetUp");
@@ -123,10 +124,24 @@ namespace UncleExtraction
         void Ghost(bool on)
         {
             if (!OffCart) return;
-            if (TransportCart.Instance) TransportCart.Instance.IgnoreWhileGettingUp(on);
+            inCart = !on && TouchesCart();
+            if (TransportCart.Instance && !inCart) TransportCart.Instance.IgnoreWhileGettingUp(on);
             if (on) { passing.Clear(); foreach (var pm in PlayerMotor.All) if (pm) passing.AddRange(pm.GetComponentsInChildren<Collider>()); }
             foreach (var a in passing) foreach (var b in body.Colliders) if (a && b) Physics.IgnoreCollision(a, b, on);
             if (!on) passing.Clear();
+        }
+
+        bool inCart; // termino con el carrito metido en el cuerpo: sin choque entre los dos hasta que se separen
+        bool TouchesCart()
+        {
+            var cart = TransportCart.Instance; if (!cart || cart.IsLoading || cart.IsStrapped) return false; // ahi manda la carga
+            foreach (var a in cart.GetComponentsInChildren<Collider>())
+            {
+                if (a.isTrigger) continue;
+                foreach (var b in body.Colliders)
+                    if (b && Physics.ComputePenetration(a, a.transform.position, a.transform.rotation, b, b.transform.position, b.transform.rotation, out _, out _)) return true;
+            }
+            return false;
         }
 
         /// Corta la secuencia: vuelve a la fisica en la pose actual (sigue en el piso).
@@ -166,7 +181,12 @@ namespace UncleExtraction
 
         void FixedUpdate()
         {
-            if (!active || !NetAuth.IsServer) return;
+            if (!NetAuth.IsServer) return;
+            if (!active)
+            {
+                if (inCart && !TouchesCart()) { inCart = false; if (TransportCart.Instance) TransportCart.Instance.IgnoreWhileGettingUp(false); }
+                return;
+            }
             if (body.GrabCount() > 0) { Abort("lo agarraron"); body.OnGetUpAborted(); return; }
             if (body.Posture != NpcPosture.Fallen) { Abort($"postura {body.Posture}"); return; }
             float e = Time.time - t0;
