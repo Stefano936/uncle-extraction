@@ -18,6 +18,8 @@ namespace UncleExtraction
         readonly string[] previousGuestGrab = { "", "" };
         PlayerHands previousGuest;
         int previousGrabRound = -1;
+        public const float StingDelay = 0.25f;
+        float blockedAt = -1f, stingAt = -1f, vanAskedAt = -9f; int closingRound = -1;
         float nextStrain; AudioSource amb, roll; Vector3 lastCartVel; float lastBump;
 
         /// Ambiente del bar (bucle, efectos) y ruedas del carrito (bucle 3D que sigue al carrito; volumen y tono por velocidad;
@@ -64,7 +66,7 @@ namespace UncleExtraction
 
         void OnGrabCreated(GrabLink link)
         {
-            if (link.owner is PlayerHands hands && hands == LocalHands && GrabAudioEnabled) Play2D("grab", 0.7f);
+            if (link.owner is PlayerHands hands && hands == LocalHands && GrabAudioEnabled) PlayGrip("grab", 0.7f);
         }
 
         void OnGrabReleased(GrabLink link, ReleaseReason reason)
@@ -74,13 +76,13 @@ namespace UncleExtraction
             {
                 case ReleaseReason.Released:
                 case ReleaseReason.ReleaseAll:
-                    Play2D("release", 0.6f);
+                    PlayGrip("release", 0.6f);
                     break;
                 case ReleaseReason.Fell:
                 case ReleaseReason.Distance:
                 case ReleaseReason.TargetGone:
                 case ReleaseReason.Attack:
-                    Play2D("slip", 0.75f);
+                    PlayGrip("slip", 0.75f);
                     break;
             }
         }
@@ -111,11 +113,11 @@ namespace UncleExtraction
                 if (!audible) continue;
                 if (previous != "")
                 {
-                    if (fell) Play2D("slip", 0.75f);
-                    else if (askedToRelease) Play2D("release", 0.6f);
-                    else Play2D("release_neutral", 0.5f);
+                    if (fell) PlayGrip("slip", 0.75f);
+                    else if (askedToRelease) PlayGrip("release", 0.6f);
+                    else PlayGrip("release_neutral", 0.5f);
                 }
-                if (current != "") Play2D("grab", 0.7f);
+                if (current != "") PlayGrip("grab", 0.7f);
             }
         }
 
@@ -135,9 +137,18 @@ namespace UncleExtraction
         }
 
         /// Categoria de cada sonido: avisos (deben oirse siempre que el jugador no los baje a proposito) o efectos.
-        public static bool IsAlert(string id) => id.StartsWith("cue_") || id == "ping" || id == "success" || id == "timeout" || id == "ui";
+        public static bool IsAlert(string id) => id.StartsWith("cue_") || id == "ping" || id == "success" || id == "win_sting" || id == "timeout" || id == "ui";
         public static float CategoryVolume(string id) => IsAlert(id) ? GameSettings.AlertsVolume : GameSettings.EffectsVolume;
         public void Play2D(string id, float vol = 1f) { Count(id); if (ui) ui.PlayOneShot(SfxSynth.Get(id), vol * CategoryVolume(id)); }
+        /// Sonidos del agarre: con las dos manos en el mismo instante no se suman a volumen completo (el segundo va a la mitad).
+        public void PlayGrip(string id, float vol)
+        {
+            bool doubled = id == lastGrip && Time.unscaledTime - lastGripAt < 0.05f;
+            lastGrip = id; lastGripAt = Time.unscaledTime; LastGripGain = doubled ? vol * 0.5f : vol;
+            Play2D(id, LastGripGain);
+        }
+        string lastGrip = ""; float lastGripAt = -9f;
+        public float LastGripGain { get; private set; } // pruebas
         public void Play3D(string id, Vector3 at, float vol = 1f, bool cue = false)
         {
             Count(id);
@@ -187,13 +198,37 @@ namespace UncleExtraction
             if (van)
             {
                 var ph = van.CurrentPhase;
-                if (ph == VanDoors.Phase.Closed && lastVan != VanDoors.Phase.Closed) { Play3D("van_close", van.closePoint, 1f); Play3D("latch", van.closePoint, 0.9f); }
+                if (ph != lastVan)
+                {
+                    if (ph == VanDoors.Phase.Closing) { Play3D("door_creak", van.closePoint, 0.8f); closingRound = round ? round.Restarts : -1; }
+                    // las hojas se reabrieron. Puede ser un corte del cierre, un reinicio o el fin del tiempo, y en un invitado esos
+                    // datos llegan con algun cuadro de diferencia: se espera un instante antes de decidir si suena.
+                    blockedAt = lastVan == VanDoors.Phase.Closing && ph == VanDoors.Phase.Open ? Time.time + 0.12f : -1f;
+                    if (ph == VanDoors.Phase.Closed)
+                    {
+                        Play3D("van_close", van.closePoint, 1f);
+                        Play3D("latch", van.closePoint, 0.9f);
+                    }
+                }
                 lastVan = ph;
+                if (blockedAt > 0f && Time.time >= blockedAt)
+                {
+                    blockedAt = -1f;
+                    if (round && round.State == RoundState.Running && !round.InLobby && round.Restarts == closingRound) Play3D("van_blocked", van.closePoint, 0.9f);
+                }
+                // apretar E con algo en el medio: respuesta corta para quien lo intento (el motivo ya esta en pantalla)
+                // el motivo lo calcula el anfitrion: puede llegar un momento despues de la pulsacion
+                bool canAsk = local && GrabAudioEnabled && local.CanGrab && local.Controls;
+                if (canAsk && local.Controls.Pressed(Act.Interact)) vanAskedAt = Time.time;
+                if (!canAsk || !local.Controls.Held(Act.Interact) || Time.time - vanAskedAt > 0.35f) vanAskedAt = -9f;
+                else if (VanDoors.IsObstacle(local.InteractLabel)) { vanAskedAt = -9f; Play2D("van_blocked", 0.4f); }
             }
             if (round)
             {
                 var rs = round.State;
-                if (rs != lastRound && rs == RoundState.Success) Play2D("win_sting", 0.8f);
+                // el remate suena despues del portazo y el pestillo, una vez por victoria; si se reinicia antes, no suena
+                if (rs != lastRound) stingAt = rs == RoundState.Success ? Time.unscaledTime + StingDelay : -1f;
+                if (stingAt > 0f && Time.unscaledTime >= stingAt) { stingAt = -1f; Play2D("win_sting", 0.8f); }
                 if (rs != lastRound && rs == RoundState.Timeout) Play2D("timeout", 0.8f);
                 lastRound = rs;
             }

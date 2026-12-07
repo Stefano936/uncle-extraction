@@ -210,7 +210,9 @@ namespace UncleExtraction
                 // Esperar a que el EventSystem procese la pulsación que cerró la captura.
                 if (ended) StartCoroutine(RestoreResultsFocus());
             }
-            bool show = ended && Time.unscaledTime - resultsSince > 0.4f;
+            // el parte espera a que termine el remate del cierre (VanFinale, ~1,1 s); sin remate, como antes
+            bool finale = ended && round.State == RoundState.Success && VanFinale.Playing;
+            bool show = ended && !finale && Time.unscaledTime - resultsSince > 0.4f;
             if (resultsRoot.gameObject.activeSelf != show)
             {
                 resultsRoot.gameObject.SetActive(show);

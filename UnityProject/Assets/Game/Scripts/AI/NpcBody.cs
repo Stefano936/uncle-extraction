@@ -292,6 +292,7 @@ namespace UncleExtraction
 
         /// Se levanta si hay espacio. Simplificacion de prototipo: recoloca el cuerpo de pie (sin animacion).
         static readonly RaycastHit[] standHits = new RaycastHit[12];
+        static readonly float[] StandTurns = { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f };
         bool StandSpaceFree(Vector3 p)
         {
             foreach (var c in Physics.OverlapCapsule(p + Vector3.up * 0.4f, p + Vector3.up * 1.6f, 0.3f, ~0, QueryTriggerInteraction.Ignore))
@@ -306,23 +307,34 @@ namespace UncleExtraction
             // mas cercano hasta 0,8 m. Antes solo probaba el centro y, caido junto a la barra, no se levantaba nunca.
             Vector3 com = rb.worldCenterOfMass;
             Vector3 p = com; bool found = false;
+            Quaternion baseRot = Quaternion.LookRotation(Forward * FaceSign, Vector3.up), standRot = baseRot; // conserva el giro de la raiz
+            bool whole = getUp && UncleGetUp.CheckSpace;
             foreach (float r in new[] { 0f, 0.4f, 0.8f })
             {
                 for (int k = 0; k < (r == 0f ? 1 : 8) && !found; k++)
                 {
                     Vector3 c = com + Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward * r;
-                    float gy = transform.position.y;
+                    float gy = transform.position.y; Collider ground = null;
                     int n = Physics.RaycastNonAlloc(c + Vector3.up * 0.8f, Vector3.down, standHits, 3f, ~0, QueryTriggerInteraction.Ignore);
                     float best = float.MaxValue;
-                    for (int i = 0; i < n; i++) if (!Owns(standHits[i].collider.attachedRigidbody) && standHits[i].distance < best) { best = standHits[i].distance; gy = standHits[i].point.y; }
+                    for (int i = 0; i < n; i++) if (!Owns(standHits[i].collider.attachedRigidbody) && standHits[i].distance < best) { best = standHits[i].distance; gy = standHits[i].point.y; ground = standHits[i].collider; }
                     if (best == float.MaxValue || gy > com.y + 0.3f) continue; // sin piso, o encima de un mueble
                     Vector3 cand = new Vector3(c.x, gy, c.z);
-                    if (StandSpaceFree(cand)) { p = cand; found = true; }
+                    if (!StandSpaceFree(cand)) continue;
+                    if (!whole) { p = cand; found = true; break; }
+                    // Sesion 22: sin pared de por medio y con un giro en el que entre el cuerpo entero (brazos y rodillas), empezando
+                    // por el que ya tiene. Antes podia quedar con un brazo del otro lado del muro.
+                    float eye = Mathf.Max(com.y, gy + 0.25f);
+                    if (getUp.Crosses(new Vector3(com.x, eye, com.z), new Vector3(c.x, eye, c.z))) continue;
+                    foreach (float turn in StandTurns)
+                    {
+                        var rot = Quaternion.Euler(0f, turn, 0f) * baseRot;
+                        if (getUp.Fits(cand, rot, ground)) { p = cand; standRot = rot; found = true; break; }
+                    }
                 }
                 if (found) break;
             }
             if (!found) { fallenSince = Time.time - standUpDelay + 0.5f; return false; }
-            var standRot = Quaternion.LookRotation(Forward * FaceSign, Vector3.up); // conserva el giro de la raiz
             if (getUp && UncleGetUp.Enabled) { getUp.Begin(p, standRot); return true; } // sesion 21: se levanta animado (~1,3 s)
             TeleportTo(p, standRot);
             Posture = NpcPosture.Upright; SetStrength(true);

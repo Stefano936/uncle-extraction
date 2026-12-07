@@ -9,15 +9,24 @@ namespace UncleExtraction
     /// se reconstruye la cadena desde la cadera (las piezas no se separan a mitad de camino).
     /// Si un jugador lo agarra mientras se levanta, se corta: vuelve a la fisica y sigue en el piso. -ueInstantGetUp vuelve
     /// al levantarse instantaneo para comparar.
+    /// Sesion 22: moverse sin colisiones podia dejarle un brazo del otro lado de una pared; si lo agarraban ahi, la fisica
+    /// volvia con el hueso atravesado y no salia ni con dos jugadores tirando (visto junto a la puerta del bar). Ahora el
+    /// lugar y el giro se eligen con el cuerpo entero (Fits) y, si se corta con algo atravesado, vuelve a la ultima pose
+    /// limpia. -ueOldGetUpSpace: solo la capsula de antes (comparar).
     public class UncleGetUp : MonoBehaviour
     {
         public static bool Enabled => !QaArgs.Has("-ueInstantGetUp");
+        public static bool CheckSpace = !QaArgs.Has("-ueOldGetUpSpace");
         public const float ToCrouch = 0.7f, ToStand = 0.6f;
 
         NpcBody body; Rigidbody root; RagdollPart[] parts; int n;
         int[] parent, order; Vector3[] offP, offC; Quaternion[] standLocal, crouchLocal; // locales respecto del padre (raiz = -1)
         Quaternion[] from; Quaternion fromRootRot, toRootRot; Vector3 fromRootPos, toRootPos;
         float t0; bool active;
+        Collider[][] cols; Collider[] rootCols; // forma de cada parte
+        Vector3[] wp, cleanP; Quaternion[] wr, cleanR; Vector3 cleanRootP; Quaternion cleanRootR; bool crossedNow;
+        /// Veces que un corte tuvo que volver a la ultima pose limpia (pruebas).
+        public int Restored { get; private set; }
         Vector3[][] lowPts; Vector3[] rootLowPts; // esquinas de los colliders, en el marco de cada parte (piso: nada por debajo)
         public bool Active => active;
         /// Progreso 0..1 (pruebas y diagnostico).
@@ -56,6 +65,9 @@ namespace UncleExtraction
                 }
                 return list.ToArray();
             }
+            wp = new Vector3[n]; wr = new Quaternion[n]; cleanP = new Vector3[n]; cleanR = new Quaternion[n];
+            cols = new Collider[n][]; rootCols = System.Array.FindAll(rootBody.GetComponents<Collider>(), c => !c.isTrigger);
+            for (int i = 0; i < n; i++) cols[i] = ps[i] ? System.Array.FindAll(ps[i].GetComponents<Collider>(), c => !c.isTrigger) : new Collider[0];
             lowPts = new Vector3[n][];
             for (int i = 0; i < n; i++) lowPts[i] = ps[i] ? Corners(ps[i].transform, ps[i].GetComponent<Rigidbody>()) : new Vector3[0];
             rootLowPts = Corners(rootBody.transform, rootBody);
@@ -95,7 +107,9 @@ namespace UncleExtraction
                 Quaternion pw = parent[i] >= 0 && parts[parent[i]] ? parts[parent[i]].transform.rotation : root.rotation;
                 from[i] = Quaternion.Inverse(pw) * parts[i].transform.rotation;
             }
-            toRootPos = pos; toRootRot = rot; t0 = Time.time; active = true;
+            toRootPos = pos; toRootRot = rot; t0 = Time.time; active = true; crossedNow = false;
+            cleanRootP = fromRootPos; cleanRootR = fromRootRot;
+            for (int i = 0; i < n; i++) if (parts[i]) { cleanP[i] = parts[i].transform.position; cleanR[i] = parts[i].transform.rotation; }
             Debug.Log($"[Npc] se levanta (animado) hacia {pos}");
         }
 
@@ -103,9 +117,16 @@ namespace UncleExtraction
         public void Abort(string why)
         {
             if (!active) return; active = false;
+            bool back = CheckSpace && crossedNow;
+            if (back)
+            {   // algo quedo a traves de un solido: la ultima pose de la secuencia sin nada atravesado (la primera es la del piso)
+                Restored++;
+                root.position = cleanRootP; root.rotation = cleanRootR; root.transform.SetPositionAndRotation(cleanRootP, cleanRootR);
+                foreach (int i in order) if (parts[i]) { var b = parts[i].Body ? parts[i].Body : parts[i].GetComponent<Rigidbody>(); b.position = cleanP[i]; b.rotation = cleanR[i]; parts[i].transform.SetPositionAndRotation(cleanP[i], cleanR[i]); }
+            }
             body.SetKinematic(false);
             foreach (var b in body.AllBodies) { b.linearVelocity = Vector3.zero; b.angularVelocity = Vector3.zero; }
-            Debug.Log($"[Npc] deja de levantarse ({why})");
+            Debug.Log($"[Npc] deja de levantarse ({why}){(back ? ": vuelve a la ultima pose sin nada atravesado" : "")}");
         }
 
         /// Capturas: -ueUncleFall s acuesta al tio (anfitrion) a los s segundos, boca arriba hacia el salon; el cerebro lo
@@ -156,7 +177,18 @@ namespace UncleExtraction
 
         void Pose(Vector3 rp, Quaternion rr, System.Func<int, Quaternion> local)
         {
-            var wp = new Vector3[n]; var wr = new Quaternion[n];
+            Solve(ref rp, rr, local, toRootPos.y);
+            root.MovePosition(rp); root.MoveRotation(rr);
+            for (int i = 0; i < n; i++) if (parts[i]) { var b = parts[i].Body ? parts[i].Body : parts[i].GetComponent<Rigidbody>(); b.MovePosition(wp[i]); b.MoveRotation(wr[i]); }
+            if (!CheckSpace) return;
+            crossedNow = Inside(rp, rr, Nearby(rp, rr), null, float.NegativeInfinity);
+            if (crossedNow) return;
+            cleanRootP = rp; cleanRootR = rr; System.Array.Copy(wp, cleanP, n); System.Array.Copy(wr, cleanR, n);
+        }
+
+        /// Reconstruye la cadena desde la cadera en wp/wr, sin que nada quede debajo del piso (floorY): si hace falta sube todo.
+        void Solve(ref Vector3 rp, Quaternion rr, System.Func<int, Quaternion> local, float floorY)
+        {
             foreach (int i in order)
             {
                 Vector3 pp = parent[i] >= 0 ? wp[parent[i]] : rp; Quaternion pr = parent[i] >= 0 ? wr[parent[i]] : rr;
@@ -164,14 +196,63 @@ namespace UncleExtraction
                 Vector3 pivot = pp + pr * offP[i];
                 wp[i] = pivot - wr[i] * offC[i];
             }
-            // nada por debajo del piso (el punto donde se para): si una esquina queda abajo, subir todo el cuerpo
-            float floorY = toRootPos.y, low = float.MaxValue;
+            float low = float.MaxValue;
             foreach (var c in rootLowPts) low = Mathf.Min(low, (rp + rr * c).y);
             for (int i = 0; i < n; i++) foreach (var c in lowPts[i]) low = Mathf.Min(low, (wp[i] + wr[i] * c).y);
             float lift = low < floorY + 0.01f ? floorY + 0.01f - low : 0f;
             if (lift > 0f) { rp.y += lift; for (int i = 0; i < n; i++) wp[i].y += lift; }
-            root.MovePosition(rp); root.MoveRotation(rr);
-            for (int i = 0; i < n; i++) if (parts[i]) { var b = parts[i].Body ? parts[i].Body : parts[i].GetComponent<Rigidbody>(); b.MovePosition(wp[i]); b.MoveRotation(wr[i]); }
         }
+
+        static readonly RaycastHit[] hits = new RaycastHit[16];
+        static readonly Collider[] near = new Collider[128];
+
+        /// Lo que no cede: escenario y muebles fijos, y la hoja de la puerta (fina: un brazo la cruza entera).
+        bool Solid(Collider c)
+        {
+            if (!c || c.isTrigger) return false;
+            var r = c.attachedRigidbody;
+            return !r || r.GetComponent<ExitDoor>();
+        }
+        public bool Crosses(Vector3 a, Vector3 b)
+        {   // en los dos sentidos: un rayo no ve el solido en el que empieza
+            for (int way = 0; way < 2; way++)
+            {
+                Vector3 o = way == 0 ? a : b, d = (way == 0 ? b : a) - o; float len = d.magnitude; if (len < 1e-3f) return false;
+                int m = Physics.RaycastNonAlloc(o, d / len, hits, len, ~0, QueryTriggerInteraction.Ignore);
+                for (int k = 0; k < m; k++) if (Solid(hits[k].collider)) return true;
+            }
+            return false;
+        }
+        /// Colliders alrededor de la cadera (la raiz esta a la altura de los pies: acostado queda a 0,9 m de ella).
+        int Nearby(Vector3 rp, Quaternion rr) => Physics.OverlapBoxNonAlloc(rp + rr * root.centerOfMass, Vector3.one * 1.3f, near, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+        /// Alguna pieza de la pose (raiz rp/rr, partes en wp/wr) esta metida mas de 3 cm en un solido de 'near'. Se mide cada
+        /// pieza entera: un rayo por el hueso no ve un brazo que quedo completo adentro de la pared.
+        bool Inside(Vector3 rp, Quaternion rr, int count, Collider ground, float lowTop)
+        {
+            for (int k = 0; k < count; k++)
+            {
+                var c = near[k];
+                if (c == ground || !Solid(c) || c.bounds.max.y < lowTop) continue;
+                foreach (var own in rootCols) if (Deep(own, rp, rr, c)) return true;
+                for (int i = 0; i < n; i++) foreach (var own in cols[i]) if (Deep(own, wp[i], wr[i], c)) return true;
+            }
+            return false;
+        }
+
+        /// El cuerpo entero entra en (pos, rot), agachado y de pie, sin meterse en un solido. 'ground' es donde apoya.
+        public bool Fits(Vector3 pos, Quaternion rot, Collider ground)
+        {
+            int m = Nearby(pos, rot);
+            for (int step = 0; step < 2; step++)
+            {
+                Vector3 rp = step == 0 ? pos + Vector3.down * CrouchDrop : pos;
+                var pose = step == 0 ? crouchLocal : standLocal;
+                Solve(ref rp, rot, i => pose[i], pos.y);
+                if (Inside(rp, rot, m, ground, pos.y + 0.1f)) return false; // piso, vereda y cordones no estorban
+            }
+            return true;
+        }
+        static bool Deep(Collider own, Vector3 p, Quaternion r, Collider c) =>
+            Physics.ComputePenetration(own, p, r, c, c.transform.position, c.transform.rotation, out _, out float d) && d > 0.03f;
     }
 }

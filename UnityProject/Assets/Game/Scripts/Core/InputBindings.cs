@@ -46,12 +46,55 @@ namespace UncleExtraction
         static void Load()
         {
             if (loaded) return; loaded = true;
+            var chosen = new HashSet<string>(); // entradas con un valor guardado que sirve
             foreach (var kv in defaults)
             {
-                string p = kv.Value;
-                try { p = PlayerPrefs.GetString("ue.bind." + kv.Key, kv.Value); } catch { }
-                paths[kv.Key] = Valid(kv.Key, p) ? p : kv.Value; // vacio, reservado o con otro formato: el de fabrica
+                string p = "";
+                try { p = PlayerPrefs.GetString("ue.bind." + kv.Key, ""); } catch { }
+                if (Valid(kv.Key, p)) { paths[kv.Key] = p; chosen.Add(kv.Key); }
+                else paths[kv.Key] = kv.Value; // vacio, reservado, truncado o con otro formato: el de fabrica
             }
+            ResolveDuplicates(chosen);
+        }
+
+        static readonly string[] Spare = { "<Keyboard>/f", "<Keyboard>/g", "<Keyboard>/c", "<Keyboard>/v", "<Keyboard>/x", "<Keyboard>/z", "<Keyboard>/t", "<Keyboard>/y", "<Keyboard>/h", "<Keyboard>/b", "<Keyboard>/n", "<Keyboard>/m" };
+        /// «Nunca dos en la misma tecla» tambien al cargar (sesion 22, UE-59): una version nueva puede agregar un control cuya
+        /// tecla de fabrica el jugador ya habia elegido para otra cosa, y un valor dañado vuelve a la de fabrica aunque este
+        /// ocupada. Lo elegido por el jugador se respeta; la otra entrada recibe su tecla de fabrica si esta libre, u otra libre.
+        static void ResolveDuplicates(HashSet<string> chosen)
+        {
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var pending = new List<string>();
+            foreach (var id in RemappableIds) if (!chosen.Contains(id) || !used.Add(paths[id])) pending.Add(id);
+            pending.RemoveAll(id => { if (!used.Add(defaults[id])) return false; paths[id] = defaults[id]; return true; });
+            foreach (var id in pending)
+            {
+                string free = null;
+                foreach (var other in RemappableIds) if (free == null && !used.Contains(defaults[other])) free = defaults[other];
+                foreach (var s in Spare) if (free == null && !used.Contains(s)) free = s;
+                if (free == null) continue;
+                Debug.Log($"[Input] {id}: {paths[id]} ya estaba en uso; queda en {free}");
+                paths[id] = free; used.Add(free);
+            }
+        }
+
+#if UE_INPUT_SYSTEM
+        static readonly Dictionary<string, HashSet<string>> names = new Dictionary<string, HashSet<string>>();
+#endif
+        /// El control existe en un teclado o raton (un valor truncado como «<Keyboard>/lef» dejaba la accion sin tecla).
+        static bool Exists(string p)
+        {
+#if UE_INPUT_SYSTEM
+            int slash = p.IndexOf('/'); string layout = p.Substring(1, slash - 2), name = p.Substring(slash + 1);
+            if (!names.TryGetValue(layout, out var set))
+            {
+                set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                try { var l = InputSystem.LoadLayout(layout); if (l != null) foreach (var c in l.controls) set.Add(c.name.ToString()); } catch { }
+                names[layout] = set;
+            }
+            return set.Count == 0 || set.Contains(name);
+#else
+            return true;
+#endif
         }
 
         /// Una ruta guardada vale si es de teclado o raton, con nombre, y no es reservada (salvo en su propia entrada fija).
@@ -60,7 +103,7 @@ namespace UncleExtraction
             if (string.IsNullOrEmpty(p) || p.Length > 64) return false;
             if (!(p.StartsWith("<Keyboard>/") || p.StartsWith("<Mouse>/")) || p.EndsWith("/")) return false;
             if (IsRemappable(id) && Array.IndexOf(Reserved, p) >= 0) return false;
-            return true;
+            return Exists(p);
         }
 
         /// Olvida lo cargado y vuelve a leer lo guardado (equivale a reiniciar el juego; pruebas de persistencia).

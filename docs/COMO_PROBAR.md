@@ -62,3 +62,5 @@ En los menús, el mando navega con la cruceta o el stick, acepta con A/cruz y vu
 ## Qué anotar
 
 Qué se sintió bien o mal, dónde te trabaste, si los ataques se leen a tiempo, si el carrito o el arrastre son demasiado fáciles o difíciles, y cualquier error con la hora aproximada. El registro del juego está en `%USERPROFILE%\AppData\LocalLow\Stefano936\Uncle Extraction\Player.log`.
+
+Si no se puede crear una sala o entrar por internet, anotá el mensaje exacto, la hora, si eras anfitrión o invitado y si un segundo intento funcionó, y adjuntá el registro de cada jugador. El registro guarda solo las dos primeras letras del código de sala, para emparejar los registros de una misma partida. Puede tener datos del equipo y, en red local, la dirección IP: mandalo en privado.

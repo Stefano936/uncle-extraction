@@ -53,6 +53,12 @@ namespace UncleExtraction
         public void Pulse() { pulseAt = Time.time; }
         public void CancelPulse() { pulseAt = -9f; }
         public const float PulseTime = 0.14f;
+        /// Agarre rechazado (sesion 22, UE-12): la mano se abre del todo y retrocede un instante. Con Reducir movimiento solo se abre.
+        public void Refuse() { pulseAt = -9f; refusedAt = Time.time; Refusals++; }
+        public int Refusals { get; private set; }
+        public const float RefuseTime = 0.28f, RefuseBack = 0.035f;
+        public bool Refusing => Time.time - refusedAt < RefuseTime;
+        float refusedAt = -9f;
         public Renderer Cuff => cuff;
         public float Curl => curl;
 
@@ -127,12 +133,15 @@ namespace UncleExtraction
             shape = new Shape(Mathf.Lerp(shape.finger, g.finger, k), Mathf.Lerp(shape.step, g.step, k), Mathf.Lerp(shape.thumb, g.thumb, k),
                               Mathf.Lerp(shape.thumbYaw, g.thumbYaw, k), Mathf.Lerp(shape.pitch, g.pitch, k), Mathf.Lerp(shape.roll, g.roll, k));
             float pulse = Mathf.Clamp01(1f - (Time.time - pulseAt) / PulseTime);
-            curl = Mathf.Lerp(curl, Mathf.Max(targetCurl, 0.48f * pulse), Smooth.Factor(pulse > 0f ? 0.6f : 0.35f));
+            bool refusing = Refusing && targetCurl < 1f; // si en el medio agarro, gana el agarre
+            if (refusing) { pulse = 0f; targetCurl = -0.12f; } // palma estirada, mas abierta que en reposo
+            curl = Mathf.Lerp(curl, refusing ? targetCurl : Mathf.Max(targetCurl, 0.48f * pulse), Smooth.Factor(pulse > 0f || refusing ? 0.6f : 0.35f));
             wristStrain = Mathf.Lerp(wristStrain, strain, Smooth.Factor(0.2f));
             if (root && root.parent)
             {
                 bool reduced = GameSettings.ReduceMotion;
-                root.localPosition = reduced ? Vector3.zero : new Vector3(0f, 0f, 0.025f * Mathf.Sin(pulse * Mathf.PI) / Mathf.Max(1e-4f, root.parent.localScale.z));
+                float push = refusing ? -RefuseBack * Mathf.Sin(Mathf.Clamp01((Time.time - refusedAt) / RefuseTime) * Mathf.PI) : 0.025f * Mathf.Sin(pulse * Mathf.PI);
+                root.localPosition = reduced ? Vector3.zero : new Vector3(0f, 0f, push / Mathf.Max(1e-4f, root.parent.localScale.z));
                 float bend = wristStrain * (reduced ? 7f : 20f);
                 if (pose) pose.localRotation = Quaternion.Euler(-bend + shape.pitch * curl, 0f, (hand == 0 ? -0.5f : 0.5f) * bend + shape.roll * curl * inner);
             }
@@ -146,7 +155,7 @@ namespace UncleExtraction
 
         void ApplyCurl()
         {
-            if (fingers != null) for (int i = 0; i < fingers.Length; i++) if (fingers[i]) fingers[i].localRotation = Quaternion.Euler(Mathf.Lerp(8f, shape.finger, curl) + i * shape.step * curl, 0, 0);
+            if (fingers != null) for (int i = 0; i < fingers.Length; i++) if (fingers[i]) fingers[i].localRotation = Quaternion.Euler(Mathf.LerpUnclamped(8f, shape.finger, curl) + i * shape.step * curl, 0, 0);
             if (thumb) thumb.localRotation = Quaternion.Euler(Mathf.Lerp(0f, shape.thumb, curl), Mathf.Lerp(38f, shape.thumbYaw, curl) * inner, 0);
         }
     }

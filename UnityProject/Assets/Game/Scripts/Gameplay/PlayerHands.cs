@@ -154,21 +154,40 @@ namespace UncleExtraction
         void HandleHand(int hand, bool held)
         {
             var link = GrabRegistry.Find(this, hand);
-            if (!held) { if (link != null) GrabRegistry.Release(link.id, ReleaseReason.Released); return; }
-            if (link != null) return;
+            if (!held) { rejectMsg[hand] = ""; if (link != null) GrabRegistry.Release(link.id, ReleaseReason.Released); return; }
+            if (link != null) { rejectMsg[hand] = ""; return; }
             // Mantener sin agarre: reintenta cada frame (agarre al pasar sobre un punto valido).
             // El anfitrion recalcula el candidato con la mirada recibida: no confia en un socket elegido por el cliente.
             var c = Candidate;
             if (c == null) return;
+            // las dos manos a la vez: la otra acaba de tomar este punto en este mismo cuadro. No es un rechazo: en el proximo
+            // cuadro FindCandidate ya propone el siguiente punto.
+            if (c.capacity < 2 && HeldSocketId(1 - hand) == c.socketId) return;
             var r = GrabRegistry.TryCreate(this, hand, c, out _);
-            if (r != GrabResult.Ok && r != GrabResult.HandBusy) Feedback(r == GrabResult.SocketBusy ? "hud.grip_busy" : r == GrabResult.OutOfReach ? "hud.too_far" : r.ToString());
+            if (r == GrabResult.Ok || r == GrabResult.HandBusy) return;
+            // sesion 22 (UE-12): con el boton sostenido esto se evalua en cada cuadro. El rechazo se avisa al empezar (o si cambia
+            // el motivo) y despues solo se renueva el texto cada medio segundo: antes salia un sonido y un mensaje de red por cuadro.
+            string msg = r == GrabResult.SocketBusy ? "hud.grip_busy" : r == GrabResult.OutOfReach ? "hud.too_far" : r.ToString();
+            if (msg == rejectMsg[hand] && Time.time < rejectAgainAt[hand]) return;
+            rejectMsg[hand] = msg; rejectAgainAt[hand] = Time.time + 0.5f;
+            Feedback(msg);
         }
+        readonly string[] rejectMsg = { "", "" }; readonly float[] rejectAgainAt = new float[2];
 
         /// API directa (pruebas y depuracion en el anfitrion): agarra un socket concreto con una mano.
         public GrabResult ForceGrab(int hand, GrabSocket s) => GrabRegistry.TryCreate(this, hand, s, out _);
 
         /// Sonidos de rechazo emitidos para el jugador local (pruebas).
         public int RejectSounds { get; private set; }
+        /// Sesion 22 (UE-12): señales propias para «rechazado» (golpecito doble y la mano se abre) y «no llego» (manotazo al aire).
+        /// -ueOldGrabFeedback: el rechazo suena como una soltada neutra y estirarse de lejos suena como un intento (comparar).
+        public static bool GrabSignals = !QaArgs.Has("-ueOldGrabFeedback");
+        // pulsacion todavia sin respuesta (ni agarre ni rechazo avisado): una accion da UNA respuesta
+        readonly bool[] awaiting = new bool[2]; readonly string[] askedFor = { "", "" };
+        readonly float[] pressedAt = { float.NegativeInfinity, float.NegativeInfinity }; // pendingFrom se borra al soltar; esto no
+        const float AnswerWindow = 1.5f; // un clic corto con mucha latencia tambien recibe su respuesta
+        /// Invitado: agarres confirmados y cuantos fueron en otro punto que el apuntado al hacer clic (medicion UE-32).
+        public static int GuestGrabs, GuestGrabsElsewhere;
 
         void Feedback(string msg)
         {
@@ -189,7 +208,15 @@ namespace UncleExtraction
                 lastRejectedAt = Time.unscaledTime;
                 // sesion 20 (UE-12): el rechazo del anfitrion tambien se oye (bajo y seco), una vez por respuesta, solo para quien
                 // lo intento. Con poco HUD el texto solo no alcanzaba y el intento parecia aceptado.
-                if (controls && controls.IsLocal && GameAudio.Instance) { GameAudio.Instance.Play2D("release_neutral", 0.35f); RejectSounds++; }
+                if (!controls || !controls.IsLocal) return;
+                bool signal = false;
+                for (int h = 0; h < 2; h++)
+                {
+                    if (!awaiting[h] || HeldSocketId(h) != "" || !lastGrabIntent[h] && Time.unscaledTime - pressedAt[h] > AnswerWindow) continue;
+                    awaiting[h] = false; signal = true;
+                    if (GrabSignals && rigs[h]) rigs[h].Refuse();
+                }
+                if (signal && GameAudio.Instance) { if (GrabSignals) GameAudio.Instance.PlayGrip("grab_reject", 0.55f); else GameAudio.Instance.Play2D("release_neutral", 0.35f); RejectSounds++; }
             }
         }
 
@@ -219,21 +246,39 @@ namespace UncleExtraction
                     pendingFrom[hand] = float.NegativeInfinity;
                     if (rig) rig.CancelPulse();
                 }
-                if (requested && !lastGrabIntent[hand] && HeldSocketId(hand) == "")
+                string holds = HeldSocketId(hand);
+                if (reset || !canAct) awaiting[hand] = false;
+                if (requested && !lastGrabIntent[hand] && holds == "")
                 {
-                    pendingFrom[hand] = Time.unscaledTime;
+                    pendingFrom[hand] = pressedAt[hand] = Time.unscaledTime;
+                    awaiting[hand] = true; askedFor[hand] = Candidate ? Candidate.socketId : "";
                     if (rig) rig.Pulse();
-                    if (GameAudio.Instance) GameAudio.Instance.Play2D("grab_try", 0.45f);
+                    // a la vista pero lejos: manotazo al aire en vez del roce de tela (una vez por clic, nunca por mover la mira)
+                    if (GameAudio.Instance) GameAudio.Instance.PlayGrip(GrabSignals && !Candidate && AimedOutOfReach ? "grab_far" : "grab_try", 0.45f);
+                }
+                else if (holds != "" && awaiting[hand])
+                {
+                    awaiting[hand] = false;
+                    if (Mirror && askedFor[hand] != "")
+                    {
+                        GuestGrabs++; if (askedFor[hand] != holds) GuestGrabsElsewhere++;
+                        Debug.Log($"[Grab] invitado mano={hand} pedido={askedFor[hand]} confirmado={holds} otros={GuestGrabsElsewhere}/{GuestGrabs}");
+                    }
                 }
                 lastGrabIntent[hand] = requested;
             }
         }
+
+        /// UE-32: entre dos puntos libres casi empatados, la mira se queda en el que ya tenia. -ueOldAim: sin margen (comparar).
+        public static bool StickyAim = !QaArgs.Has("-ueOldAim");
+        const float AimSwitchMargin = 1f; // unidades del puntaje (grados + 4 por metro)
 
         GrabSocket FindCandidate()
         {
             if (!cam) return null;
             Vector3 o = cam.transform.position, f = cam.transform.forward;
             GrabSocket best = null; float bestScore = float.MaxValue;
+            float previousScore = float.MaxValue;
             GrabSocket far = null; float farScore = float.MaxValue;
             string h0 = HeldSocketId(0), h1 = HeldSocketId(1);
             foreach (var s in GrabSocket.All)
@@ -248,9 +293,14 @@ namespace UncleExtraction
                 if (Blocked(o, s)) continue;
                 float score = ang + d * 4f;
                 if (d > LabBalance.GrabReach) { if (score < farScore) { farScore = score; far = s; } continue; }
+                if (s == Candidate) previousScore = score;
                 if (score < bestScore) { bestScore = score; best = s; }
             }
             AimedOutOfReach = best ? null : far;
+            // Un punto anterior sigue compitiendo solo si todavía pasa alcance, visibilidad y capacidad.
+            if (StickyAim && best && Candidate && Candidate != best && previousScore <= bestScore + AimSwitchMargin
+                && OccupancyOf(Candidate) < Candidate.capacity && OccupancyOf(best) < best.capacity)
+                return Candidate;
             return best;
         }
 
