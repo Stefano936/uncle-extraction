@@ -168,20 +168,23 @@ namespace UncleExtraction
             if (Mathf.Abs(nDodgeReady.Value - dr) > 0.05f) nDodgeReady.Value = dr;
         }
 
-        const float LoadedSpeedTransition = 0.18f;
-        float loadSpeedLimit = LabBalance.WalkSpeed;
+        /// UE-31: al agarrar, el limite de velocidad baja en 0,18 s en vez de en un paso. Volver a agarrar enseguida NO
+        /// regala otra rampa: la carga se "olvida" en 0,6 s. -ueOldLoadBrake: limite inmediato (comparar).
+        public static bool SoftLoadBrake = !QaArgs.Has("-ueOldLoadBrake");
+        const float LoadedSpeedTransition = 0.18f, LoadForget = 0.6f;
+        float loadRamp; // 0 = venia libre, 1 = cargado del todo
 
         void FixedUpdate()
         {
             if (!Auth) return;
             rb.MoveRotation(Quaternion.Euler(0f, yaw, 0f));
+            bool loaded = hands != null && hands.AnyHeld;
+            loadRamp = Mathf.MoveTowards(loadRamp, loaded ? 1f : 0f, Time.fixedDeltaTime / (loaded ? LoadedSpeedTransition : LoadForget));
             if (Time.time < dodgeUntil) return;
 
             Vector2 input = state == PlayerState.Active ? MoveInput() : Vector2.zero;
-            bool loaded = hands != null && hands.AnyHeld;
-            float loadStep = (LabBalance.WalkSpeed - LabBalance.LoadedSpeed) / LoadedSpeedTransition * Time.fixedDeltaTime;
-            loadSpeedLimit = loaded ? Mathf.MoveTowards(loadSpeedLimit, LabBalance.LoadedSpeed, loadStep) : LabBalance.WalkSpeed;
-            float speed = crouching ? LabBalance.CrouchSpeed : loadSpeedLimit;
+            float loadedLimit = Mathf.Lerp(LabBalance.WalkSpeed, LabBalance.LoadedSpeed, SoftLoadBrake ? loadRamp : 1f);
+            float speed = crouching ? LabBalance.CrouchSpeed : loaded ? loadedLimit : LabBalance.WalkSpeed;
             Vector3 wish = (Quaternion.Euler(0, yaw, 0) * new Vector3(input.x, 0, input.y)) * speed;
             Vector3 v = rb.linearVelocity; Vector3 hv = new Vector3(v.x, 0, v.z);
             bool grounded = IsGrounded();
@@ -323,6 +326,8 @@ namespace UncleExtraction
             return true;
         }
 
+        /// UE-33: inclinacion de la camara al caer. 40 grados (antes 65); con Reducir movimiento, 12. -ueOldFallCam: 65 (comparar).
+        public static float FallRoll = QaArgs.Has("-ueOldFallCam") ? 65f : 40f;
         Camera ownCam;
         void UpdateCamera(float dt)
         {
@@ -330,7 +335,7 @@ namespace UncleExtraction
             if (!ownCam) ownCam = cameraPivot.GetComponentInChildren<Camera>();
             if (ownCam && ownCam.enabled) ownCam.fieldOfView = GameSettings.FieldOfView;
             var st = State;
-            float targetRoll = st == PlayerState.Fallen ? (GameSettings.ReduceMotion ? 12f : 40f) : 0f; // comodidad: inclinacion menor al caer
+            float targetRoll = st == PlayerState.Fallen ? (GameSettings.ReduceMotion ? 12f : FallRoll) : 0f; // comodidad: inclinacion menor al caer
             float targetEye = st == PlayerState.Fallen ? 0.45f : (Crouching ? crouchEyeHeight : standEyeHeight);
             roll = Mathf.MoveTowards(roll, targetRoll, 260f * dt);
             Vector3 lp = cameraPivot.localPosition;
@@ -345,7 +350,7 @@ namespace UncleExtraction
         {
             if (!Auth) return;
             if (hands) hands.ReleaseAll(ReleaseReason.Reset);
-            loadSpeedLimit = LabBalance.WalkSpeed;
+            loadRamp = 0f;
             state = PlayerState.Active; composure = LabBalance.ComposureMax; energy = LabBalance.EnergyMax;
             invulnUntil = stateUntil = composureRegenAt = energyRegenAt = dodgeReadyAt = dodgeUntil = 0f;
             if (crouching) SetCrouch(false);
