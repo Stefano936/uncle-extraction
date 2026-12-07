@@ -3,7 +3,7 @@
 # - Saca una instantanea de los archivos versionados de UnityProject (Assets, ProjectSettings, Packages) antes y despues:
 #   si una prueba los modifica, la tanda FALLA y lista los archivos (no se restauran solos: hay que encontrar el origen).
 # Uso: powershell -ExecutionPolicy Bypass -File tools\windows\run_tests.ps1 [-Platform EditMode,PlayMode] [-Filter <regex>]
-param([string[]]$Platform = @('EditMode', 'PlayMode'), [string]$Filter = '', [string]$Tag = '', [string[]]$Extra = @())
+param([string[]]$Platform = @('EditMode', 'PlayMode'), [string]$Filter = '', [string]$Tag = '', [string[]]$Extra = @(), [string]$UnityExe = '')
 $ErrorActionPreference = 'Continue'
 $Platform = @($Platform | ForEach-Object { $_ -split ',' } | Where-Object { $_ })  # -File pasa 'EditMode,PlayMode' como un solo texto
 Import-Module (Join-Path $PSScriptRoot 'Guard.psm1') -Force
@@ -11,10 +11,20 @@ $Repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $Project = Join-Path $Repo 'UnityProject'
 $LogDir = Join-Path $Repo '.local-setup\logs\unity'
 New-Item -ItemType Directory -Force $LogDir | Out-Null
-$U = Get-ChildItem "$env:ProgramFiles\Unity\Hub\Editor\6000.3.*\Editor\Unity.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
-if (-not $U) { Write-Host 'Falta Unity 6000.3'; exit 2 }
+$editor = [regex]::Match((Get-Content (Join-Path $Project 'ProjectSettings\ProjectVersion.txt') -Raw), '(?m)^m_EditorVersion: (\S+)').Groups[1].Value
+if (-not $editor) { Write-Host 'BLOCKED: ProjectVersion.txt no fija el editor'; exit 2 }
+if (-not $UnityExe) { $UnityExe = Join-Path $env:ProgramFiles "Unity\Hub\Editor\$editor\Editor\Unity.exe" }
+$U = Get-Item -LiteralPath $UnityExe -ErrorAction SilentlyContinue
+if (-not $U -or $U.PSIsContainer -or $U.VersionInfo.ProductVersion -notmatch "^$([regex]::Escape($editor))(\b|_|\+)") {
+  Write-Host "BLOCKED: se requiere Unity $editor en $UnityExe"
+  exit 2
+}
 if (-not $Tag) { $Tag = Get-Date -Format 'yyyyMMdd_HHmmss' }
 $exit = 0
+# UE-52: el resultado queda atado al commit (y avisa si hay cambios sin commitear en el proyecto)
+$sha = git -C $Repo rev-parse HEAD
+$dirty = @(git -C $Repo status --porcelain -- UnityProject).Count
+Write-Host "Unity=$editor | SHA=$sha | archivos de UnityProject sin commitear=$dirty"
 try {
   Enter-BatchLock "run_tests $($Platform -join ',')"
   $before = Get-AssetSnapshot

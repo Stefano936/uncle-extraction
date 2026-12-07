@@ -21,4 +21,3 @@ Referencia de juego `82c28e123adde35455ba0a6d8064a75e6823c3c7`. Se mantuvo Detal
 - **Cámara.** El mismo impacto por agotamiento de compostura, sin empuje ni agarre, de pie y agachado, con y sin reducción de movimiento. Se midieron altura y máxima inclinación durante los primeros 0,55 s. La comodidad de la transición queda para la prueba humana.
 
 Para repetir cada variante desde su rama, ejecutar `tools/windows/run_tests.ps1 -Platform PlayMode -Filter S18Probe`. La referencia de la sonda se reproduce con el commit `8f7f33c`, que agrega instrumentación de prueba al SHA del HUD. Los resultados de estas ramas corresponden a escenarios controlados.
-

@@ -1,0 +1,24 @@
+name: Verificación del proyecto
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  configuration:
+    name: Configuración Unity y archivos versionados
+    runs-on: ubuntu-latest  # solo controles estáticos; trae PowerShell 7
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # hace falta el punto en común con main
+          persist-credentials: false
+      - name: Verificar proyecto y archivos del cambio
+        shell: pwsh
+        run: ./tools/windows/check_project.ps1 -Base origin/main
