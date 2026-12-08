@@ -29,6 +29,22 @@ namespace UncleExtraction
         /// Freno de estacionamiento: sin nadie en el asa (y sin el tio asegurado), el carrito no rueda. Sin freno, el tio
         /// arrastrado hacia el lo empujaba varios metros hasta encajarlo contra una pared (decision 2026-11-15).
         public bool Braked { get; private set; } = true;
+        /// Sesion 22: atado va apoyado en la plataforma. El resorte de la correa no aguantaba sus 110 kg: la atravesaba, iba
+        /// arrastrando por el piso y se enganchaba con la rampa y las hojas de la camioneta. -ueOldStrap: como antes (comparar).
+        public static bool DeckSupport = !QaArgs.Has("-ueOldStrap");
+        /// Cargado y sin nadie en el asa lo frenaba el propio tio contra el piso. Ahora, un freno con tope: no rueda solo ni se va
+        /// por la rampa. Empujarlo caminando lo sigue moviendo, igual que antes; tomar el asa lo suelta.
+        const float LoadedBrakeForce = 700f;
+        ConfigurableJoint parking;
+        void Park(bool on)
+        {
+            if (on == (parking != null)) return;
+            if (!on) { Destroy(parking); parking = null; return; }
+            parking = gameObject.AddComponent<ConfigurableJoint>(); // contra el mundo; solo amortigua, no devuelve a un punto
+            parking.autoConfigureConnectedAnchor = false; parking.anchor = Vector3.zero; parking.connectedAnchor = transform.position;
+            parking.configuredInWorldSpace = true;
+            parking.xDrive = parking.zDrive = new JointDrive { positionSpring = 0f, positionDamper = 1e5f, maximumForce = LoadedBrakeForce };
+        }
         void FixedUpdate()
         {
             if (!NetAuth.IsServer || !rb || rb.isKinematic) return;
@@ -36,7 +52,9 @@ namespace UncleExtraction
             bool held = handle && GrabRegistry.OccupancyOf(handle) > 0;
             Braked = !held && !IsStrapped && !loading;
             rb.linearDamping = Braked ? 12f : 0.3f;
-            rb.angularDamping = Braked ? 12f : 3f;
+            bool parked = DeckSupport && strap && !held && !loading;
+            Park(parked);
+            rb.angularDamping = Braked || parked ? 12f : 3f;
         }
 
         void Update()
@@ -135,6 +153,15 @@ namespace UncleExtraction
             strap.linearLimit = new SoftJointLimit { limit = 0.08f };
             strap.linearLimitSpring = new SoftJointLimitSpring { spring = 2500f, damper = 250f };
             strap.enableCollision = false; // el tio acostado se superpone con las barandas del carrito de prototipo
+            if (DeckSupport)
+            {
+                // La pelvis (o el cuerpo central) la sostiene la correa a la altura de la plataforma; el resto del cuerpo
+                // articulado se apoya en ella. Las barandas siguen sin chocar con el.
+                strap.anchor = new Vector3(0f, npc.parts != null && npc.parts.Length > 0 ? 0.53f : 0.72f, 0f);
+                strap.yDrive = new JointDrive { positionSpring = 30000f, positionDamper = 3000f, maximumForce = 6000f };
+                strap.xDrive = strap.zDrive = new JointDrive { positionSpring = 6000f, positionDamper = 1200f, maximumForce = 3000f }; // centrado
+                foreach (var a in GetComponentsInChildren<Collider>()) if (a.name == "Cart_Base") foreach (var b in npc.Colliders) if (b) Physics.IgnoreCollision(a, b, false);
+            }
             StrapCount++;
             Debug.Log("[Cart] strapped");
         }
@@ -171,7 +198,7 @@ namespace UncleExtraction
         {
             StopAllCoroutines(); loading = false; IgnoreUncle(false); IgnorePlayers(false);
             if (npc) npc.SetKinematic(false);
-            if (strap) DestroyImmediate(strap); strap = null;
+            if (strap) DestroyImmediate(strap); strap = null; parking = null;
             foreach (var j in GetComponents<ConfigurableJoint>()) DestroyImmediate(j);
             rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero;
             rb.position = spawnPos; rb.rotation = spawnRot; transform.SetPositionAndRotation(spawnPos, spawnRot);
