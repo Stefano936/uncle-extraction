@@ -360,7 +360,7 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 
 **UE-10 / UE-11 (en `main` desde `929f7a8`):** pruebas con mando virtual PASS en la suite completa del 2026-11-29. Mando físico, unión real por Relay y revisión visual ES/EN/150 %: NOT_RUN.
 
-**Carrito que despedía al levantarse el tío (sesión 22, 2026-12-07; `claude/s22-carrito-fachada` = `88d67d5`, [PR #30](https://github.com/Stefano936/uncle-extraction/pull/30) abierto):** si el tío se levantaba arriba del carrito o pegado a él, el carrito y los jugadores cercanos salían despedidos (problema anterior a la sesión 22). Ahora se baja a un lugar libre y, mientras se levanta, no choca con el carrito ni con los jugadores; el carrito nunca cuenta como piso para él. Comparar con `-ueOldCartGetUp`. La primera versión (`a2e043d`) lo hacía subir por el aire si le corrían el carrito encima; corregido en `ac4658e` antes de subir la rama.
+**Carrito que despedía al levantarse el tío (sesión 22, 2026-12-07; `claude/s22-carrito-fachada` = `88d67d5`, [PR #30](https://github.com/Stefano936/uncle-extraction/pull/30) fusionado en `main` = `1b90e4b`):** si el tío se levantaba arriba del carrito o pegado a él, el carrito y los jugadores cercanos salían despedidos (problema anterior a la sesión 22). Ahora se baja a un lugar libre y, mientras se levanta, no choca con el carrito ni con los jugadores; el carrito nunca cuenta como piso para él. Comparar con `-ueOldCartGetUp`. La primera versión (`a2e043d`) lo hacía subir por el aire si le corrían el carrito encima; corregido en `ac4658e` antes de subir la rama.
 
 El carrito trabado en la fachada era del bot, que quería volver al bar a través de la pared: con controles de jugador sale en 1,2 a 1,3 s (3/3, tío sin resistirse).
 
@@ -373,8 +373,8 @@ El carrito trabado en la fachada era del bot, que quería volver al bar a travé
 | LAN, internet, jugado por una persona | NOT_RUN |
 
 **Próxima acción exacta:**
-0. PR #29 fusionado el 2026-12-07 (`main` = `f314b9b`, mismo contenido que `19edfa1`, lo probado). Trello al día; lo que falta de cada tarjeta está en su último comentario. El PR #28 de Mateo tiene que conservar los nombres de los dos lados en `SfxSynth.cs` (`Ids`). GitHub informa el repositorio como **público**; Stefano pidió subir esa rama así.
-1. PR #30 espera la aprobación de Stefano para fusionar. Después: en Ruta estrecha el tío que vuelve a su banco puede quedar parado detrás de la barricada, en (2,8, 3,5), y el bot trabado del otro lado, en (−2,3, 3,6); está en registros desde el 2026-11-24. Sin revisar: carrito rozando más de 60 s en la entrada de la camioneta, con el carrito en (−0,50, −9,07). UE-15 espera el playtest humano; UE-19, una pasada con dos PC.
+0. PR #29 y #30 fusionados el 2026-12-07 con aprobación de Stefano (`main` = `1b90e4b`, mismo contenido que `88d67d5`, lo probado). Trello al día; lo que falta de cada tarjeta está en su último comentario. El PR #28 de Mateo tiene que conservar los nombres de los dos lados en `SfxSynth.cs` (`Ids`). GitHub informa el repositorio como **público**; Stefano pidió subir esa rama así.
+1. En Ruta estrecha el tío que vuelve a su banco puede quedar parado detrás de la barricada, en (2,8, 3,5), y el bot trabado del otro lado, en (−2,3, 3,6); está en registros desde el 2026-11-24. Sin revisar: carrito rozando más de 60 s en la entrada de la camioneta, con el carrito en (−0,50, −9,07). UE-15 espera el playtest humano; UE-19, una pasada con dos PC.
 2. Probar jugando con una persona las manos (formas por superficie y vista desde el hombro) y si los ataques se leen, incluida la patada.
 3. Stefano juega `main` y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 4. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
