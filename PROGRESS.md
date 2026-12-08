@@ -384,9 +384,20 @@ El carrito trabado en la fachada era del bot, que quería volver al bar a travé
 | `net_smoke all` localhost | 20/20 PASS. La tanda anterior corrió con la PC suspendida (8 FAIL, 2 NOT_RUN) y no cuenta |
 | LAN, dos PC, internet, jugado por una persona | NOT_RUN |
 
+**El tío atado va apoyado en el carrito (sesión 22, 2026-12-08; `claude/s22-carrito-camioneta` = `a1bf108`, [PR #32](https://github.com/Stefano936/uncle-extraction/pull/32) abierto):** atado, atravesaba la plataforma y arrastraba por el piso; al entrar a la camioneta se podía enganchar. Ahora va acostado arriba y el carrito cargado se frena solo cuando nadie tiene el asa (`-ueOldStrap` para comparar). Caminar contra el carrito lo sigue empujando; tirar de él es un poco más rápido. Protocolo 2. [Antes/después](https://github.com/Stefano936/uncle-extraction/blob/a1bf108/docs/capturas/sesion22/tio_atado_antes_despues.jpg).
+
+| Prueba (una PC) | Resultado |
+| --- | --- |
+| `StrappedUncleTests`, 18 | 18 PASS (con `-ueOldStrap`, 13 FAIL) |
+| Bar, entrar a la camioneta, 35 posiciones a 30, 60 y 120 fps | 105/105 (antes 104/105; en sondas anteriores 32/35 y 33/35) |
+| EditMode y PlayMode | 84/85 (1 omitida) y 318/322 (4 omitidas) |
+| Bot 6×5 | 28/30. En ningún fallo se llegó a usar la correa: en uno ganó arrastrando; en el otro quedó agarrado de la manija de la puerta 260 s |
+| `net_smoke all` localhost | 20/20 PASS |
+| LAN, dos PC, internet, jugado por una persona | NOT_RUN |
+
 **Próxima acción exacta:**
 0. PR #29 y #30 (2026-12-07) y #31 (2026-12-08) fusionados con aprobación de Stefano (`main` = `74bac56`, mismo contenido que `6c8d7ba`, lo probado). Trello al día; lo que falta de cada tarjeta está en su último comentario. El PR #28 de Mateo tiene que conservar los nombres de los dos lados en `SfxSynth.cs` (`Ids`). GitHub informa el repositorio como **público**; Stefano pidió subir esa rama así.
-1. Corrección: en el caso de Ruta estrecha que estaba anotado acá, el tío y el bot estaban los dos del lado de la salida, no uno de cada lado. Sin revisar: carrito rozando más de 60 s en la entrada de la camioneta, con el carrito en (−0,50, −9,07). UE-15 espera el playtest humano; UE-19, una pasada con dos PC.
+1. Corrección: en el caso de Ruta estrecha que estaba anotado acá, el tío y el bot estaban los dos del lado de la salida, no uno de cada lado. El carrito trabado en la entrada de la camioneta se trata en el PR #32, que espera la aprobación de Stefano para fusionar; que el tío hundido causara los tres atascos viejos del laboratorio es una inferencia. Siguiente, solo del bot (`LabAutopilot.DragStep`): si se le suelta un agarre y sigue apretando, toma la manija de la puerta y cree que arrastra al tío; tiene que soltar lo que no sea del tío. UE-15 espera el playtest humano; UE-19, una pasada con dos PC.
 2. Probar jugando con una persona las manos (formas por superficie y vista desde el hombro) y si los ataques se leen, incluida la patada.
 3. Stefano juega `main` y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 4. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
