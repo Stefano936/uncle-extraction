@@ -13,10 +13,16 @@ namespace UncleExtraction
     /// volvia con el hueso atravesado y no salia ni con dos jugadores tirando (visto junto a la puerta del bar). Ahora el
     /// lugar y el giro se eligen con el cuerpo entero (Fits) y, si se corta con algo atravesado, vuelve a la ultima pose
     /// limpia. -ueOldGetUpSpace: solo la capsula de antes (comparar).
+    /// Sesion 22, carrito: al soltarse se paraba ENCIMA del carrito; sus piezas cinematicas lo despedian a ~32 m/s y el
+    /// carrito lanzaba a los jugadores de al lado (hasta fuera del bar). Ahora baja a pararse al costado y, mientras se
+    /// levanta, no choca con el carrito ni con los jugadores (sus brazos los empujaban a 4-8 m/s, tambien contra una pared).
+    /// Al terminar o cortarse vuelven los choques normales; si le corrieron el carrito encima, los del carrito recien cuando
+    /// se separan (con las piernas adentro se lo llevaba puesto). -ueOldCartGetUp: como antes (comparar).
     public class UncleGetUp : MonoBehaviour
     {
         public static bool Enabled => !QaArgs.Has("-ueInstantGetUp");
         public static bool CheckSpace = !QaArgs.Has("-ueOldGetUpSpace");
+        public static bool OffCart = !QaArgs.Has("-ueOldCartGetUp");
         public const float ToCrouch = 0.7f, ToStand = 0.6f;
 
         NpcBody body; Rigidbody root; RagdollPart[] parts; int n;
@@ -99,7 +105,7 @@ namespace UncleExtraction
         /// Empieza a levantarse hacia la pose de pie en (pos, rot). El cuerpo queda cinematico hasta terminar o cortarse.
         public void Begin(Vector3 pos, Quaternion rot)
         {
-            body.SetKinematic(true);
+            body.SetKinematic(true); Ghost(true);
             fromRootPos = root.position; fromRootRot = root.rotation;
             for (int i = 0; i < n; i++)
             {
@@ -113,18 +119,43 @@ namespace UncleExtraction
             Debug.Log($"[Npc] se levanta (animado) hacia {pos}");
         }
 
+        readonly System.Collections.Generic.List<Collider> passing = new System.Collections.Generic.List<Collider>();
+        /// Cinematico, cualquier cosa que toque recibe un empujon sin limite: no choca con el carrito ni con los jugadores.
+        void Ghost(bool on)
+        {
+            if (!OffCart) return;
+            inCart = !on && TouchesCart();
+            if (TransportCart.Instance && !inCart) TransportCart.Instance.IgnoreWhileGettingUp(on);
+            if (on) { passing.Clear(); foreach (var pm in PlayerMotor.All) if (pm) passing.AddRange(pm.GetComponentsInChildren<Collider>()); }
+            foreach (var a in passing) foreach (var b in body.Colliders) if (a && b) Physics.IgnoreCollision(a, b, on);
+            if (!on) passing.Clear();
+        }
+
+        bool inCart; // termino con el carrito metido en el cuerpo: sin choque entre los dos hasta que se separen
+        bool TouchesCart()
+        {
+            var cart = TransportCart.Instance; if (!cart || cart.IsLoading || cart.IsStrapped) return false; // ahi manda la carga
+            foreach (var a in cart.GetComponentsInChildren<Collider>())
+            {
+                if (a.isTrigger) continue;
+                foreach (var b in body.Colliders)
+                    if (b && Physics.ComputePenetration(a, a.transform.position, a.transform.rotation, b, b.transform.position, b.transform.rotation, out _, out _)) return true;
+            }
+            return false;
+        }
+
         /// Corta la secuencia: vuelve a la fisica en la pose actual (sigue en el piso).
-        public void Abort(string why)
+        public void Abort(string why, bool keepPose = false)
         {
             if (!active) return; active = false;
-            bool back = CheckSpace && crossedNow;
+            bool back = CheckSpace && crossedNow && !keepPose;
             if (back)
             {   // algo quedo a traves de un solido: la ultima pose de la secuencia sin nada atravesado (la primera es la del piso)
                 Restored++;
                 root.position = cleanRootP; root.rotation = cleanRootR; root.transform.SetPositionAndRotation(cleanRootP, cleanRootR);
                 foreach (int i in order) if (parts[i]) { var b = parts[i].Body ? parts[i].Body : parts[i].GetComponent<Rigidbody>(); b.position = cleanP[i]; b.rotation = cleanR[i]; parts[i].transform.SetPositionAndRotation(cleanP[i], cleanR[i]); }
             }
-            body.SetKinematic(false);
+            body.SetKinematic(false); Ghost(false);
             foreach (var b in body.AllBodies) { b.linearVelocity = Vector3.zero; b.angularVelocity = Vector3.zero; }
             Debug.Log($"[Npc] deja de levantarse ({why}){(back ? ": vuelve a la ultima pose sin nada atravesado" : "")}");
         }
@@ -150,7 +181,12 @@ namespace UncleExtraction
 
         void FixedUpdate()
         {
-            if (!active || !NetAuth.IsServer) return;
+            if (!NetAuth.IsServer) return;
+            if (!active)
+            {
+                if (inCart && !TouchesCart()) { inCart = false; if (TransportCart.Instance) TransportCart.Instance.IgnoreWhileGettingUp(false); }
+                return;
+            }
             if (body.GrabCount() > 0) { Abort("lo agarraron"); body.OnGetUpAborted(); return; }
             if (body.Posture != NpcPosture.Fallen) { Abort($"postura {body.Posture}"); return; }
             float e = Time.time - t0;
@@ -170,7 +206,7 @@ namespace UncleExtraction
             }
             else
             {
-                active = false; body.OnGetUpFinished(toRootPos, toRootRot); return;
+                active = false; body.OnGetUpFinished(toRootPos, toRootRot); Ghost(false); return;
             }
             Pose(rp, rr, local);
         }
@@ -213,6 +249,8 @@ namespace UncleExtraction
             var r = c.attachedRigidbody;
             return !r || r.GetComponent<ExitDoor>();
         }
+        /// El carrito no puede quedar metido en el cuerpo: ni de pie, ni al cortar la secuencia.
+        public static bool OnCart(Collider c) => OffCart && c && !c.isTrigger && c.attachedRigidbody && TransportCart.Instance && c.attachedRigidbody.gameObject == TransportCart.Instance.gameObject;
         public bool Crosses(Vector3 a, Vector3 b)
         {   // en los dos sentidos: un rayo no ve el solido en el que empieza
             for (int way = 0; way < 2; way++)
@@ -232,7 +270,7 @@ namespace UncleExtraction
             for (int k = 0; k < count; k++)
             {
                 var c = near[k];
-                if (c == ground || !Solid(c) || c.bounds.max.y < lowTop) continue;
+                if (c == ground || !(Solid(c) || OnCart(c)) || c.bounds.max.y < lowTop) continue;
                 foreach (var own in rootCols) if (Deep(own, rp, rr, c)) return true;
                 for (int i = 0; i < n; i++) foreach (var own in cols[i]) if (Deep(own, wp[i], wr[i], c)) return true;
             }

@@ -167,7 +167,7 @@ namespace UncleExtraction
             if (PlayerControls.Local) { player = PlayerControls.Local.GetComponent<PlayerMotor>(); hands = PlayerControls.Local.GetComponent<PlayerHands>(); }
             if (!player || !hands) { Debug.LogWarning("[Autopilot] sin jugador local todavia"); return; }
             Mode = mode; Running = true; Timeline.Clear();
-            lastNpc = npc.State; lastFalls = player.FallCount; handsOffUntil = -1f; switchedToAnkles = false; lastTarget = null; cartClearedDoor = false; cartNeedsSpace = false; cartTargetsSet = false; emptyAimFailSince = Time.time; emptyApproachUntil = -1f; cartClearing = false; recenterUntil = -1f; offLineLogged = false; facadeLogged = false; vanHandLogged = false; zigLogged = false; stuckSince = Time.time; stuckRef = Vector3.zero;
+            lastNpc = npc.State; lastFalls = player.FallCount; handsOffUntil = -1f; switchedToAnkles = false; lastTarget = null; cartClearedDoor = false; cartNeedsSpace = false; cartTargetsSet = false; emptyAimFailSince = Time.time; emptyApproachUntil = -1f; cartClearing = false; recenterUntil = -1f; offLineLogged = false; facadeUntil = -1f; vanHandLogged = false; zigLogged = false; stuckSince = Time.time; stuckRef = Vector3.zero;
             aimSince = Time.time; nextReport = Time.time + 10f; idleCheckAt = 0f;
             Log($"inicio modo {mode}: tio en {body.Body.position}, jugador en {player.transform.position}");
             routine = StartCoroutine(mode == AutopilotMode.Drag ? DragRun() : mode == AutopilotMode.Cart ? CartRun() : RaceRun());
@@ -630,7 +630,19 @@ namespace UncleExtraction
                     LookAt(h.Position);
                     float gapO = Vector3.Distance(Me, Flat(h.Position));
                     LabInput.SimulatedMove = Vector2.zero;
-                    if (gapO <= 1.25f) MoveWorld(OpenSpot + dirO * 1.4f - Me);
+                    Vector3 goalO = OpenSpot + dirO * 1.4f;
+                    // Sesion 22: con el carrito en la vereda tiraba en linea recta hacia adentro del bar: 100 s contra la fachada, o
+                    // adentro y con el asa del otro lado de la pared. Como una persona: ponerse frente a la puerta y entrar derecho.
+                    if (cc0.z < L.doorZ + 0.9f)
+                    {
+                        if (FrontWallBetween(Me, Flat(h.Position)))
+                        {
+                            Log($"tiene el asa del otro lado de la pared (jugador {Me}, carrito {cc0}): la suelta y va a buscarla");
+                            Idle(); yield return Tap(Act.ReleaseAll); continue;
+                        }
+                        goalO = new Vector3(L.doorX, 0f, Me.z < L.doorZ - 0.3f && Mathf.Abs(Me.x - L.doorX) > 0.35f ? L.doorZ - 2.2f : L.doorZ + 2.6f);
+                    }
+                    if (gapO <= 1.25f) MoveWorld(goalO - Me);
                     yield return null; continue;
                 }
 
@@ -715,6 +727,13 @@ namespace UncleExtraction
                     if (!Holding(0)) SetHold(0, aimed); if (!Holding(1)) SetHold(1, aimed);
                     yield return null; continue;
                 }
+                // Sesion 22: si cargaba al tio ya junto a la puerta, la ruta seguia en su primer punto (adentro del bar): con el
+                // carrito en la vereda queria volver a traves de la fachada hasta que se acababa el tiempo.
+                if (cartClearedDoor && cartWp < L.cartPathDoorIndex)
+                {
+                    cartWp = Mathf.Min(L.cartPathDoorIndex, CartPullPath.Length - 1);
+                    Log($"el carrito ya esta afuera en {cc}: sigue desde el punto {cartWp}/{CartPullPath.Length - 1}");
+                }
                 while (cartWp < CartPullPath.Length - 1 && (cartWp < L.cartPathDoorIndex || cartClearedDoor) && Vector3.Distance(Me, CartPullPath[cartWp]) < 0.6f) { cartWp++; Log($"jugador hacia el punto {cartWp}/{CartPullPath.Length - 1} con el carrito en {Flat(cart.transform.position)}"); }
                 Vector3 goal = CartPullPath[cartWp];
                 // Sesion 21 (UE-18): una sacudida mando el carrito cargado a la vereda y el bot fue derecho al ultimo punto (dentro
@@ -731,14 +750,25 @@ namespace UncleExtraction
                 else offLineLogged = false;
                 // Sesion 21 (UE-18): apretado entre el carrito y la fachada (afuera, lejos de la abertura): primero separarse de
                 // la pared caminando hacia la calle por el costado del carrito; si no, el realineo lo volvia a llevar contra ella.
-                if (Me.z > L.doorZ - 0.7f && Me.z < L.doorZ && Mathf.Abs(Me.x - L.doorX) > 0.9f && Time.time - stuckSince > 1.5f)
+                // Sesion 22: ese paso se cortaba apenas se movia el carrito y volvia a la pared (mas de un minuto). Una persona sale
+                // en 1,3 s caminando derecho a la calle sin soltar el asa (StuckRecoveryTests.Cart_AgainstFacade): seguir hasta
+                // quedar a 1,6 m de la pared, 4 s como mucho.
+                if (Time.time >= facadeUntil + 2f && Me.z > L.doorZ - 0.7f && Me.z < L.doorZ && Mathf.Abs(Me.x - L.doorX) > 0.9f && Time.time - stuckSince > 1.5f)
                 {
-                    if (!facadeLogged) { facadeLogged = true; Log($"apretado contra la fachada en {Me} (carrito {cc}): se separa de la pared"); }
-                    float sideX = Me.x >= cc.x ? 1f : -1f;
-                    LabInput.Simulated[(int)Act.Effort] = false; MoveWorld(new Vector3(sideX * 0.7f, 0f, -1f));
-                    yield return null; continue;
+                    facadeUntil = Time.time + 4f;
+                    Log($"apretado contra la fachada en {Me} (carrito {cc}): camina hacia la calle");
                 }
-                facadeLogged = false;
+                if (Time.time < facadeUntil)
+                {
+                    if (Me.z < L.doorZ - 1.6f || Me.z > L.doorZ) { facadeUntil = -1f; stuckSince = Time.time; stuckRef = cc; }
+                    else
+                    {
+                        float gapF = Vector3.Distance(Me, Flat(handle.Position));
+                        LookAt(handle.Position); LabInput.Simulated[(int)Act.Effort] = gapF > 1.1f;
+                        if (gapF > 1.25f) LabInput.SimulatedMove = Vector2.zero; else MoveWorld(Vector3.back);
+                        yield return null; continue;
+                    }
+                }
                 goal = OffFacade(goal);
                 // Mientras el carrito no cruzo la puerta (z = -2), tirar recto por el centro: en diagonal se traba en el marco.
                 if (cc.z < L.doorZ - 2.0f) cartClearedDoor = true;          // carrito + tio que sobresale, del todo afuera
@@ -861,7 +891,7 @@ namespace UncleExtraction
             SetHold(0, aimed); SetHold(1, aimed);
         }
 
-        bool cartClearing, offLineLogged, facadeLogged, vanHandLogged; float recenterUntil = -1f;
+        bool cartClearing, offLineLogged, vanHandLogged; float recenterUntil = -1f, facadeUntil = -1f;
         /// El carrito vacio impide cerrar: la camioneta lo informa como objeto en la puerta; una vez empezado, seguir hasta que
         /// el carrito pase 1,5 m de la abertura (si no, al soltarlo vuelve a rodar adentro).
         bool CartBlocksDoorway()
@@ -871,6 +901,13 @@ namespace UncleExtraction
             if (why.StartsWith("van.object_in_door") && why.Contains(cart.name)) return true;
             Vector3 c = Flat(cart.transform.position);
             return cartClearing && !cart.IsStrapped && c.z < L.vanRearZ + 1.5f && Mathf.Abs(c.x - L.vanAxisX) < 1.6f;
+        }
+
+        /// La pared del frente (no la abertura de la puerta) queda entre los dos puntos.
+        bool FrontWallBetween(Vector3 a, Vector3 b)
+        {
+            if (a.z > L.doorZ == b.z > L.doorZ) return false;
+            return Mathf.Abs(Mathf.Lerp(a.x, b.x, (L.doorZ - a.z) / (b.z - a.z)) - L.doorX) > 0.75f;
         }
 
         /// Un destino afuera pegado a la fachada (fuera de la abertura) se corre 0,9 m hacia la calle.

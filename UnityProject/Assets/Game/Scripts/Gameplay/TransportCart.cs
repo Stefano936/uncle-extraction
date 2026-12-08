@@ -74,6 +74,7 @@ namespace UncleExtraction
             Vector3 rootPos = bedPt - lying * pelvisLocal;
             if (!LyingVolumeFree(rootPos, lying, out string blocker)) { LastFailure = Loc.Code("cart.no_room", ("blocker", blocker)); Debug.Log($"[Cart] strap bloqueado por {blocker}"); return false; }
             npc.ReleaseAllGrabs(ReleaseReason.Secured); // nadie lo sostiene mientras sube
+            var up = npc.GetComponent<UncleGetUp>(); if (up) up.Abort("lo suben al carrito", true); // las dos secuencias no pueden moverlo a la vez
             StartCoroutine(LoadRoutine(rootPos, lying, bedPt, pelvisLocal));
             LastFailure = "";
             return true;
@@ -155,6 +156,9 @@ namespace UncleExtraction
             var mine = GetComponentsInChildren<Collider>(); var his = npc.GetComponentsInChildren<Collider>();
             foreach (var a in mine) foreach (var b in his) if (a && b) Physics.IgnoreCollision(a, b, ignore);
         }
+
+        /// Mientras se levanta (cinematico) no choca con el carrito. Subiendo o asegurado manda la carga.
+        public void IgnoreWhileGettingUp(bool on) { if (!loading && !strap) IgnoreUncle(on); }
 
         public void Unstrap(string why)
         {

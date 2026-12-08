@@ -232,7 +232,9 @@ namespace UncleExtraction
             Vector3 c = rb.worldCenterOfMass;
             int n = Physics.RaycastNonAlloc(c + Vector3.up * 0.2f, Vector3.down, hoverHits, hoverHeight + 0.8f, ~0, QueryTriggerInteraction.Ignore);
             float ground = float.NegativeInfinity;
-            for (int i = 0; i < n; i++) if (!Owns(hoverHits[i].rigidbody) && hoverHits[i].point.y > ground) ground = hoverHits[i].point.y;
+            // Sesion 22: el carrito no es piso. Con las piernas metidas en el, apoyarse en su plataforma lo levantaba a el y al
+            // carrito juntos, sin limite (310 m en una corrida del bot).
+            for (int i = 0; i < n; i++) if (!Owns(hoverHits[i].rigidbody) && !UncleGetUp.OnCart(hoverHits[i].collider) && hoverHits[i].point.y > ground) ground = hoverHits[i].point.y;
             if (float.IsNegativeInfinity(ground)) return; // sin piso debajo: que caiga
             float err = ground + hoverHeight - c.y;
             float f = Mathf.Clamp(hoverK * err - hoverC * rb.linearVelocity.y, 0f, TotalMass * 9.81f * 1.6f);
@@ -292,6 +294,7 @@ namespace UncleExtraction
 
         /// Se levanta si hay espacio. Simplificacion de prototipo: recoloca el cuerpo de pie (sin animacion).
         static readonly RaycastHit[] standHits = new RaycastHit[12];
+        static readonly float[] StandRings = { 0f, 0.4f, 0.8f, 1.2f };
         static readonly float[] StandTurns = { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f };
         bool StandSpaceFree(Vector3 p)
         {
@@ -308,8 +311,8 @@ namespace UncleExtraction
             Vector3 com = rb.worldCenterOfMass;
             Vector3 p = com; bool found = false;
             Quaternion baseRot = Quaternion.LookRotation(Forward * FaceSign, Vector3.up), standRot = baseRot; // conserva el giro de la raiz
-            bool whole = getUp && UncleGetUp.CheckSpace;
-            foreach (float r in new[] { 0f, 0.4f, 0.8f })
+            bool whole = getUp && UncleGetUp.CheckSpace, overCart = false;
+            foreach (float r in StandRings) // el ultimo anillo, solo para bajar del carrito
             {
                 for (int k = 0; k < (r == 0f ? 1 : 8) && !found; k++)
                 {
@@ -318,6 +321,7 @@ namespace UncleExtraction
                     int n = Physics.RaycastNonAlloc(c + Vector3.up * 0.8f, Vector3.down, standHits, 3f, ~0, QueryTriggerInteraction.Ignore);
                     float best = float.MaxValue;
                     for (int i = 0; i < n; i++) if (!Owns(standHits[i].collider.attachedRigidbody) && standHits[i].distance < best) { best = standHits[i].distance; gy = standHits[i].point.y; ground = standHits[i].collider; }
+                    if (UncleGetUp.OnCart(ground)) { overCart = true; continue; } // sesion 22: no se para encima del carrito
                     if (best == float.MaxValue || gy > com.y + 0.3f) continue; // sin piso, o encima de un mueble
                     Vector3 cand = new Vector3(c.x, gy, c.z);
                     if (!StandSpaceFree(cand)) continue;
@@ -332,7 +336,7 @@ namespace UncleExtraction
                         if (getUp.Fits(cand, rot, ground)) { p = cand; standRot = rot; found = true; break; }
                     }
                 }
-                if (found) break;
+                if (found || (r >= 0.8f && !overCart)) break;
             }
             if (!found) { fallenSince = Time.time - standUpDelay + 0.5f; return false; }
             if (getUp && UncleGetUp.Enabled) { getUp.Begin(p, standRot); return true; } // sesion 21: se levanta animado (~1,3 s)

@@ -382,6 +382,47 @@ namespace UncleExtraction.Tests
             Assert.IsTrue(strappedThrough, $"solo salio soltando la correa ({how}): un jugador solo deberia poder sacarlo cargado [{Fps}]");
         }
     
+        /// Carrito cargado contra la fachada con el jugador entre la pared y el carrito (poses de los registros del bot, que
+        /// daba vueltas ahi mas de un minuto). Como una persona: sin soltar el asa, caminar hacia la calle y despues tirar
+        /// hacia la camioneta. Dice si el atasco es del juego o del bot. x, z del jugador; x, z y giro del carrito.
+        public static readonly string[] FacadePoses = { "3.08,-2.42,2.05,-2.87,248", "3.34,-2.42,4.36,-2.90,115", "2.56,-2.42,1.30,-2.61,271" };
+
+        [UnityTest]
+        public IEnumerator Cart_AgainstFacade_WalkingToTheStreetFreesIt([ValueSource(nameof(FacadePoses))] string pose)
+        {
+            if (Scene != "Bar_LastRound") Assert.Ignore("las poses son de la vereda del bar");
+            var v = pose.Split(',').Select(s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            yield return StrappedCartAt(new Vector3(v[2], 0f, v[3]), v[4]);
+            var handle = GrabSocket.ById("cart_handle");
+            Place(new Vector3(v[0], 0f, v[1]), 0f);
+            yield return new WaitForSeconds(0.2f);
+            yield return GrabWith(0, handle, 2f); yield return GrabWith(1, handle, 2f);
+            Assert.IsTrue(hands.HeldSocketId(0) == "cart_handle" && hands.HeldSocketId(1) == "cart_handle",
+                $"dos manos en el asa (asa {handle.Position}, jugador {Me}, tapa: {Blocker(handle)})");
+            Hold(Act.GrabLeft, true); Hold(Act.GrabRight, true);
+            Debug.Log($"[Stuck] fachada {pose}: armado jugador {Me}, carrito {Flat(cart.transform.position)} yaw={cart.transform.eulerAngles.y:0}; contactos: {Contacts()}");
+
+            bool Held() => hands.HeldSocketId(0) == "cart_handle" && hands.HeldSocketId(1) == "cart_handle";
+            float t0 = Time.time, offWall = -1f, next = 0f;
+            Vector3 van2 = new Vector3(L.vanAxisX, 0f, L.vanRearZ + 2.2f);
+            while (Time.time - t0 < 12f && Held() && cart.transform.position.z > L.doorZ - 2f)
+            {
+                LookAt(handle.Position);
+                float g = Vector3.Distance(Me, Flat(handle.Position));
+                Hold(Act.Effort, g > 1.1f);
+                if (offWall < 0f && Me.z < L.doorZ - 1.6f) offWall = Time.time - t0;
+                if (g > 1.25f) LabInput.SimulatedMove = Vector2.zero;
+                else MoveWorld(offWall < 0f ? Vector3.back : van2 - Me);
+                if (Time.time - t0 >= next) { next += 1f; Debug.Log($"[Stuck] fachada t={Time.time - t0:0.0} jugador {Me} carrito {Flat(cart.transform.position)} yaw={cart.transform.eulerAngles.y:0} asa a {g:0.00}"); }
+                yield return null;
+            }
+            LabInput.SimulatedMove = Vector2.zero; Hold(Act.Effort, false);
+            Debug.Log($"[Stuck] fachada {pose}: {Time.time - t0:0.0} s, lejos de la pared a los {offWall:0.0} s; jugador {Me}, carrito {Flat(cart.transform.position)}, manos {hands.HeldSocketId(0)}/{hands.HeldSocketId(1)}, correa={cart.IsStrapped}; contactos: {Contacts()}");
+            Assert.IsTrue(Held(), "no tiene que perder el asa");
+            Assert.Less(cart.transform.position.z, L.doorZ - 2f, $"el carrito tiene que separarse de la fachada [{Fps}]");
+            Assert.IsTrue(cart.IsStrapped, "sin soltar al tio");
+        }
+
         /// Medicion (no criterio): par y fuerza en el borde con que la puerta del bar se cierra sola desde 45 grados.
         [UnityTest]
         public IEnumerator Measure_BarDoorClosingForce()
