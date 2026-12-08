@@ -372,7 +372,7 @@ El carrito trabado en la fachada era del bot, que quería volver al bar a travé
 | Red localhost, 20 escenarios | 20/20 con PASS en dos pasadas. **En la primera, 18 PASS y 2 FAIL** (`coop` y `repeat`): suspensión moderna de 20:36 a 20:54, juego a ~3 fps. Repetidos despierta: 3/3 y 3/3 |
 | LAN, internet, jugado por una persona | NOT_RUN |
 
-**El tío vuelve a su lugar esquivando obstáculos (sesión 22, 2026-12-08; `claude/s22-ruta-estrecha` = `6c8d7ba`, [PR #31](https://github.com/Stefano936/uncle-extraction/pull/31) abierto):** suelto adentro del bar, volvía en línea recta y quedaba empujando contra cajones, mesas, banquetas o el carrito. Ahora busca un camino (`UncleRoute`, solo en el anfitrión; `-ueOldHomeRoute` para comparar). No cambia cómo tira cuando lo agarran. Si lo sueltan ya no queda trabado cerca de la salida: es más difícil, sobre todo en Ruta estrecha y Karaoke. Protocolo 2.
+**El tío vuelve a su lugar esquivando obstáculos (sesión 22, 2026-12-08; `claude/s22-ruta-estrecha` = `6c8d7ba`, [PR #31](https://github.com/Stefano936/uncle-extraction/pull/31) fusionado en `main` = `74bac56`):** suelto adentro del bar, volvía en línea recta y quedaba empujando contra cajones, mesas, banquetas o el carrito. Ahora busca un camino (`UncleRoute`, solo en el anfitrión; `-ueOldHomeRoute` para comparar). No cambia cómo tira cuando lo agarran. Si lo sueltan ya no queda trabado cerca de la salida: es más difícil, sobre todo en Ruta estrecha y Karaoke. Protocolo 2.
 
 | Prueba (una PC) | Resultado |
 | --- | --- |
@@ -385,8 +385,8 @@ El carrito trabado en la fachada era del bot, que quería volver al bar a travé
 | LAN, dos PC, internet, jugado por una persona | NOT_RUN |
 
 **Próxima acción exacta:**
-0. PR #29 y #30 fusionados el 2026-12-07 con aprobación de Stefano (`main` = `1b90e4b`, mismo contenido que `88d67d5`, lo probado). Trello al día; lo que falta de cada tarjeta está en su último comentario. El PR #28 de Mateo tiene que conservar los nombres de los dos lados en `SfxSynth.cs` (`Ids`). GitHub informa el repositorio como **público**; Stefano pidió subir esa rama así.
-1. PR #31 espera la aprobación de Stefano para fusionar. Corrección: en el caso de Ruta estrecha que estaba anotado acá, el tío y el bot estaban los dos del lado de la salida, no uno de cada lado. Sin revisar: carrito rozando más de 60 s en la entrada de la camioneta, con el carrito en (−0,50, −9,07). UE-15 espera el playtest humano; UE-19, una pasada con dos PC.
+0. PR #29 y #30 (2026-12-07) y #31 (2026-12-08) fusionados con aprobación de Stefano (`main` = `74bac56`, mismo contenido que `6c8d7ba`, lo probado). Trello al día; lo que falta de cada tarjeta está en su último comentario. El PR #28 de Mateo tiene que conservar los nombres de los dos lados en `SfxSynth.cs` (`Ids`). GitHub informa el repositorio como **público**; Stefano pidió subir esa rama así.
+1. Corrección: en el caso de Ruta estrecha que estaba anotado acá, el tío y el bot estaban los dos del lado de la salida, no uno de cada lado. Sin revisar: carrito rozando más de 60 s en la entrada de la camioneta, con el carrito en (−0,50, −9,07). UE-15 espera el playtest humano; UE-19, una pasada con dos PC.
 2. Probar jugando con una persona las manos (formas por superficie y vista desde el hombro) y si los ataques se leen, incluida la patada.
 3. Stefano juega `main` y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 4. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
