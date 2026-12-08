@@ -360,9 +360,21 @@ Las 3 fallas de PlayMode: `Van_FootInDoorway`, que arregla #15, y `Narrow` y `Ca
 
 **UE-10 / UE-11 (en `main` desde `929f7a8`):** pruebas con mando virtual PASS en la suite completa del 2026-11-29. Mando físico, unión real por Relay y revisión visual ES/EN/150 %: NOT_RUN.
 
+**Carrito que despedía al levantarse el tío (sesión 22, 2026-12-07; `claude/s22-carrito-fachada` = `88d67d5`, [PR #30](https://github.com/Stefano936/uncle-extraction/pull/30) abierto):** si el tío se levantaba arriba del carrito o pegado a él, el carrito y los jugadores cercanos salían despedidos (problema anterior a la sesión 22). Ahora se baja a un lugar libre y, mientras se levanta, no choca con el carrito ni con los jugadores; el carrito nunca cuenta como piso para él. Comparar con `-ueOldCartGetUp`. La primera versión (`a2e043d`) lo hacía subir por el aire si le corrían el carrito encima; corregido en `ac4658e` antes de subir la rama.
+
+El carrito trabado en la fachada era del bot, que quería volver al bar a través de la pared: con controles de jugador sale en 1,2 a 1,3 s (3/3, tío sin resistirse).
+
+| Comprobación (`88d67d5`, una PC) | Resultado |
+| --- | --- |
+| `CartGetUpTests` | 11/11 PASS. Peor velocidad a 30/60/120 fps: jugador 0,2 m/s, carrito 0,6 m/s; código viejo (medido en `a2e043d`) 21,4 y 35,9 m/s |
+| EditMode / PlayMode completas | 84/85 PASS, 1 omitida / 293/297 PASS, 4 omitidas |
+| Bot 6×5 | 29/30; el fallo es de Ruta estrecha, sin carrito |
+| Red localhost, 20 escenarios | 20/20 con PASS en dos pasadas. **En la primera, 18 PASS y 2 FAIL** (`coop` y `repeat`): suspensión moderna de 20:36 a 20:54, juego a ~3 fps. Repetidos despierta: 3/3 y 3/3 |
+| LAN, internet, jugado por una persona | NOT_RUN |
+
 **Próxima acción exacta:**
 0. PR #29 fusionado el 2026-12-07 (`main` = `f314b9b`, mismo contenido que `19edfa1`, lo probado). Trello al día; lo que falta de cada tarjeta está en su último comentario. El PR #28 de Mateo tiene que conservar los nombres de los dos lados en `SfxSynth.cs` (`Ids`). GitHub informa el repositorio como **público**; Stefano pidió subir esa rama así.
-1. Bot del modo carrito que da vueltas junto a la fachada o a la pared de la camioneta: ver si a una persona también se le traba el carrito ahí. UE-15 espera el playtest humano; UE-19, una pasada con dos PC.
+1. PR #30 espera la aprobación de Stefano para fusionar. Después: en Ruta estrecha el tío que vuelve a su banco puede quedar parado detrás de la barricada, en (2,8, 3,5), y el bot trabado del otro lado, en (−2,3, 3,6); está en registros desde el 2026-11-24. Sin revisar: carrito rozando más de 60 s en la entrada de la camioneta, con el carrito en (−0,50, −9,07). UE-15 espera el playtest humano; UE-19, una pasada con dos PC.
 2. Probar jugando con una persona las manos (formas por superficie y vista desde el hombro) y si los ataques se leen, incluida la patada.
 3. Stefano juega `main` y decide si el escape más rápido (4,2 s en lugar de 8,2 s) queda así o se baja la velocidad de escape.
 4. Recorrido jugado por una persona para cerrar UE-16 (fondo del menú hecho en #14).
