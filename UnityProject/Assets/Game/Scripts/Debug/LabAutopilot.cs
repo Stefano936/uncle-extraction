@@ -242,7 +242,8 @@ namespace UncleExtraction
             var ch = RoundDirector.Instance ? RoundDirector.Instance.CurrentChallenge : ChallengeMode.Standard;
             if (ch != ChallengeMode.Narrow || GameObject.Find("Challenge_Narrow") == null) return dir;
             float z = Challenges.BarricadeZ, gx = -2.6f; Vector3 me = Me;
-            bool south = me.z < z, crossing = south ? dir.z > 0.05f : dir.z < -0.05f;
+            // cruza si el destino queda del otro lado: con solo la direccion, si el tio estaba de este lado pegado a los cajones se iba al paso (sesion 22)
+            bool south = me.z < z, crossing = south ? me.z + dir.z > z : me.z + dir.z < z;
             if (!crossing || Mathf.Abs(me.z - z) > 3.5f) return dir;
             if (Mathf.Abs(me.x - gx) < 0.35f) return new Vector3(0f, 0f, south ? 1f : -1f);   // en el paso: derecho
             return new Vector3(gx, 0f, z + (south ? -0.9f : 0.9f)) - me;                     // ir a la boca del paso

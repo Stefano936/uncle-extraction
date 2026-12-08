@@ -178,8 +178,10 @@ namespace UncleExtraction
             // Fuga: vuelve a su banco por la puerta (no en linea recta contra el muro). Si hay alguien cerca y nadie lo agarra,
             // arranca mas rapido (tope de balance: EscapeSpeedCap 2,2 m/s); si no, camina a 1,4 m/s.
             float escapeSpeed = NearestPlayer(out float nearD) && nearD < 3f ? LabBalance.EscapeSpeedCap : 1.4f;
-            body.desiredWalkVelocity = State == NpcState.Escape ? toHome * escapeSpeed : Vector3.zero;
-            body.desiredFacing = AttackPending ? AttackDirection : (State == NpcState.Escape ? toHome : Vector3.zero);
+            route.Tick(LevelLayout.Current);
+            Vector3 walk = State == NpcState.Escape ? WalkDirection(toHome) : Vector3.zero;
+            body.desiredWalkVelocity = walk * escapeSpeed;
+            body.desiredFacing = AttackPending ? AttackDirection : walk;
             if (State == NpcState.Distracted && currentDecoy)
             {   // mira el vaso y, si nadie lo sostiene, camina despacio hacia el
                 Vector3 toDecoy = Flat(currentDecoy.Position - transform.position);
@@ -202,6 +204,15 @@ namespace UncleExtraction
                 target = Mathf.Abs(p.x - L.doorX) > 0.45f && p.z < L.doorZ - 0.6f ? outside : inside;
             }
             return Flat(target - p);
+        }
+
+        readonly UncleRoute route = new UncleRoute();
+        public UncleRoute Route => route;
+        /// Caminando suelto dentro del bar esquiva muebles, carrito y barricada (UncleRoute); afuera, la puerta de siempre.
+        Vector3 WalkDirection(Vector3 toHome)
+        {
+            var L = LevelLayout.Current; Vector3 p = transform.position;
+            return home && L && p.z >= L.doorZ + 0.4f ? Flat(route.Toward(p, home.position) - p) : toHome;
         }
 
         void Decide()
