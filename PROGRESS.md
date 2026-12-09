@@ -15,6 +15,7 @@ Sobre `66b7e1c`. Detalle, criterios y capturas antes/después en [docs/ESTETICA_
 | EditMode completo | 84 PASS, 0 FAIL, 1 omitida (85) |
 | Ronda solo con autopiloto `drag` / `cart` (localhost, puerto 7795) | PASS / PASS: 34,1 s y 33,5 s, tío asegurado, puertas cerradas, 0 excepciones |
 | PlayMode dirigido (cabeza, ruta, geometría, flujo, UI, puertas; 42 casos) | 41 PASS, 1 FAIL intermitente: `Bot_CartPlan_UncleAtTheDoor_StillUsesTheStrap(-1.2)` en PhysicsLab (sin correa en 90 s; escena sin ambientación nueva). Repetida sola: 6/6 PASS (22,8 s en ese caso). Registros `.local-setup/logs/unity/s23_playmode2` y `s23_playmode3` |
+| Condición del equipo | Autopilotos y capturas con ventana: 15:56–15:58, antes del reposo con pantalla apagada (16:18:57, evento 506). Los dos PlayMode (16:26–16:40) corrieron en batch sin gráficos con el equipo en reposo; la intermitencia puede venir de ahí |
 | Recorrido de cámara, menú y primeros planos del tío | Revisado a ojo (capturas) |
 | Red multi-proceso, `ui_audit.ps1`, `perf_bench.ps1` en Iris Xe, prueba humana | NOT_RUN |
 
