@@ -362,7 +362,8 @@ namespace UncleExtraction
             if (d > LabBalance.GrabReach || target != lastTarget) aimSince = Time.time;
             lastTarget = target;
             MoveWorld(flat > stopAt ? Via(target.Position) - player.transform.position : Vector3.zero);
-            bool press = d <= LabBalance.GrabReach && (hands.Candidate == target || (hands.Candidate && Time.time - aimSince > 1.5f));
+            // tras 1,5 s acepta otro punto, pero del tio: aceptaba tambien la manija de la puerta
+            bool press = d <= LabBalance.GrabReach && (hands.Candidate == target || (hands.Candidate && body.Owns(hands.Candidate.body) && Time.time - aimSince > 1.5f));
             if (hand == 0) SetHold(0, press); else SetHold(1, press);
         }
 
@@ -375,6 +376,14 @@ namespace UncleExtraction
         {
             pushingIn = zone && zone.AllPointsInside && NeedsPushingIn();
             if (pushingIn) anklesOnLastLeg = false;
+            // Sesion 22: si se le corta un agarre y sigue apretando, la mano toma lo que haya adelante (regla del juego). Con la
+            // manija de la puerta creia que arrastraba al tio y se quedaba ahi hasta el final.
+            for (int h = 0; h < 2; h++)
+                if (Held(h) is GrabSocket other && other && !body.Owns(other.body))
+                {
+                    Log($"tiene {other.socketId} en lugar del tio: suelta (Q)");
+                    Idle(); yield return Tap(Act.ReleaseAll); yield break;
+                }
             bool holdingAny = Holding(0) || Holding(1);
             if (!holdingAny)
             {   // fase de acercamiento y agarre (mano izquierda primero)
