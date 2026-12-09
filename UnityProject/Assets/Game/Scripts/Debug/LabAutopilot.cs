@@ -167,7 +167,7 @@ namespace UncleExtraction
             if (PlayerControls.Local) { player = PlayerControls.Local.GetComponent<PlayerMotor>(); hands = PlayerControls.Local.GetComponent<PlayerHands>(); }
             if (!player || !hands) { Debug.LogWarning("[Autopilot] sin jugador local todavia"); return; }
             Mode = mode; Running = true; Timeline.Clear();
-            lastNpc = npc.State; lastFalls = player.FallCount; handsOffUntil = -1f; switchedToAnkles = false; lastTarget = null; cartClearedDoor = false; cartNeedsSpace = false; cartTargetsSet = false; emptyAimFailSince = Time.time; emptyApproachUntil = -1f; cartClearing = false; recenterUntil = -1f; offLineLogged = false; facadeUntil = -1f; vanHandLogged = false; zigLogged = false; stuckSince = Time.time; stuckRef = Vector3.zero;
+            lastNpc = npc.State; lastFalls = player.FallCount; handsOffUntil = -1f; switchedToAnkles = false; lastTarget = null; cartClearedDoor = false; cartNeedsSpace = false; cartTargetsSet = false; emptyAimFailSince = Time.time; emptyApproachUntil = -1f; cartClearing = false; recenterUntil = -1f; offLineLogged = false; facadeUntil = -1f; vanHandLogged = false; backSince = -1f; zigLogged = false; stuckSince = Time.time; stuckRef = Vector3.zero;
             aimSince = Time.time; nextReport = Time.time + 10f; idleCheckAt = 0f;
             Log($"inicio modo {mode}: tio en {body.Body.position}, jugador en {player.transform.position}");
             routine = StartCoroutine(mode == AutopilotMode.Drag ? DragRun() : mode == AutopilotMode.Cart ? CartRun() : RaceRun());
@@ -708,6 +708,21 @@ namespace UncleExtraction
                         cartUncleTarget = c + fromCart * 0.9f;                                         // junto a la caja, del lado del tio
                         cartStand = c + fromCart * 0.9f + Vector3.Cross(Vector3.up, fromCart).normalized * 1.6f; // al costado, sin tocar el carrito
                     }
+                    // Sesion 22: forcejeando, el tio quedaba en la puerta con el carrito esperando adentro. La ruta de arrastre desde
+                    // ahi va a la camioneta: ganaba a mano, sin la correa. Como un jugador con plan de carrito: soltarlo, que vuelve
+                    // solo hacia su banco, y esperarlo junto al carrito. Si en 20 s no se acerca, seguir a mano.
+                    if (nearCart) backSince = -1f;
+                    else if (c.z > L.doorZ + 0.5f && pel.z < c.z - 1.5f && pel.z > L.doorZ - 3.5f && (backSince < 0f || Time.time - backSince < 20f))
+                    {
+                        if (backSince < 0f) { backSince = Time.time; Log($"el tio paso de largo el carrito (tio en {pel}, carrito {c}): lo suelta y lo espera al lado"); }
+                        Status = "esperando al tio junto al carrito";
+                        if (Holding(0) || Holding(1)) { Idle(); yield return Tap(Act.ReleaseAll); continue; }
+                        Idle(); LabInput.Simulated[(int)Act.Crouch] = false;
+                        LookAt(body.Body.worldCenterOfMass);
+                        Vector3 wait = c + new Vector3(0f, 0f, 1.5f); // del lado del bar: no le tapa la puerta
+                        if (Vector3.Distance(Me, wait) > 0.4f) MoveWorld(Via(wait) - player.transform.position);
+                        yield return null; continue;
+                    }
                     Vector3 uncleTarget = cartUncleTarget, stand = cartStand;
                     Status = "llevando al tio al carrito";
                     // Estrategia de un jugador solo: el carrito ya espera en un punto abierto junto a la ruta; arrastrar al tio por
@@ -901,7 +916,7 @@ namespace UncleExtraction
             SetHold(0, aimed); SetHold(1, aimed);
         }
 
-        bool cartClearing, offLineLogged, vanHandLogged; float recenterUntil = -1f, facadeUntil = -1f;
+        bool cartClearing, offLineLogged, vanHandLogged; float recenterUntil = -1f, facadeUntil = -1f, backSince = -1f;
         /// El carrito vacio impide cerrar: la camioneta lo informa como objeto en la puerta; una vez empezado, seguir hasta que
         /// el carrito pase 1,5 m de la abertura (si no, al soltarlo vuelve a rodar adentro).
         bool CartBlocksDoorway()
