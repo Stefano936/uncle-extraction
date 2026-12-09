@@ -81,7 +81,9 @@ namespace UncleExtraction
                 string role = pc && pc.IsHostPlayer ? Loc.T("lobby.host") : Loc.T("lobby.joined");
                 string you = pc && pc == local ? $"  ({Loc.T("lobby.you")})" : "";
                 string ready = pc && pc.Ready ? "✓ " + Loc.T("button.ready") : "· " + Loc.T("button.not_ready"); // forma y texto, no solo color
-                lines.Add($"{name}{you}  —  {role}\n    {ready}");
+                // sesion 24: nombre destacado, rol atenuado y estado en color (verde listo, ambar pendiente); simbolo y texto dicen
+                // lo mismo sin color. El nombre ya viene sin < ni >, asi que no puede inyectar etiquetas.
+                lines.Add($"<b>{name}</b>{you}  <color=#{MutedHex}>—  {role}</color>\n    <color=#{(pc && pc.Ready ? ReadyHex : PendingHex)}>{ready}</color>");
             }
             members.text = Loc.T(lines.Count == 1 ? "lobby.players_one" : "lobby.players_other", ("count", lines.Count.ToString())) + "\n\n" + string.Join("\n", lines);
             var d = round.CurrentDifficulty;
@@ -112,6 +114,7 @@ namespace UncleExtraction
         }
 
         /// Nombres como datos de presentacion: largo limitado y sin etiquetas de texto enriquecido (UI_SPEC 7).
+        static readonly string MutedHex = ColorUtility.ToHtmlStringRGB(Ui.Muted), ReadyHex = ColorUtility.ToHtmlStringRGB(Color.Lerp(Ui.Accent, Color.white, 0.25f)), PendingHex = ColorUtility.ToHtmlStringRGB(Ui.Focus);
         static string Sanitize(string n)
         {
             if (string.IsNullOrEmpty(n)) return "?";

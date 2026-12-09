@@ -108,12 +108,11 @@ namespace UncleExtraction
             return false;
         }
 
-        static readonly List<int> tmp = new List<int>();
         static void ReleaseWhere(Predicate<GrabLink> p, ReleaseReason r)
-        {
-            tmp.Clear();
-            foreach (var l in links) if (p(l)) tmp.Add(l.id);
-            foreach (var id in tmp) Release(id, r);
+        {   // lista propia por llamada (sesion 24): un oyente de OnReleased que suelte otros agarres ya no rompe el recorrido
+            var ids = new List<int>();
+            foreach (var l in links) if (p(l)) ids.Add(l.id);
+            foreach (var id in ids) Release(id, r);
         }
         public static void ReleaseAllOf(IGrabOwner owner, ReleaseReason r) => ReleaseWhere(l => l.owner == owner, r);
         public static void ReleaseHand(IGrabOwner owner, int hand, ReleaseReason r) => ReleaseWhere(l => l.owner == owner && l.hand == hand, r);

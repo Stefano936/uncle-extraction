@@ -48,6 +48,7 @@ namespace UncleExtraction
         void BuildPanels()
         {
             builtScale = Ui.TextScale;
+            if (!backdrop) backdrop = Ui.Backdrop(canvas.transform);
             BuildPause(); BuildResults(); lobby = new LobbyView(canvas.transform, round);
             // conectando (cliente): con salida controlada (UI_SPEC 3: un spinner tiene cancelacion)
             connecting = Ui.PanelBox("Connecting", canvas.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760, 280));
@@ -144,7 +145,20 @@ namespace UncleExtraction
             bool creating = NetSession.Mode == NetMode.Host && NetSession.Online && (nmc == null || !nmc.IsListening);
             bool conn = (NetSession.Mode == NetMode.Client && PlayerControls.Local == null) || creating;
             if (connecting.gameObject.activeSelf != conn) { connecting.gameObject.SetActive(conn); if (conn) EventSystem.current?.SetSelectedGameObject(connecting.Find("Cancel").gameObject); }
+            UpdateBackdrop(conn);
             if (conn) { connectingText.text = creating ? Loc.T("lobby.creating") : Loc.T("lobby.connecting") + "\n" + (NetSession.Online ? Loc.T("lobby.code") + ": " + NetSession.JoinCode : NetSession.Address + ":" + NetSession.Port); Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+        }
+
+        Image backdrop; float backdropA;
+        /// Sesion 24: con una ventana modal abierta la escena se oscurece (fundido corto, en tiempo real: la pausa detiene el reloj).
+        void UpdateBackdrop(bool connectingShown)
+        {
+            if (!backdrop) return;
+            bool modal = !CleanViewOn && (paused || confirmRoot || options != null || connectingShown
+                || (resultsRoot && resultsRoot.gameObject.activeSelf) || (lobby?.Root && lobby.Root.gameObject.activeSelf));
+            backdropA = Mathf.MoveTowards(backdropA, modal ? 1f : 0f, Time.unscaledDeltaTime * 6f);
+            if (backdrop.enabled != backdropA > 0f) backdrop.enabled = backdropA > 0f;
+            backdrop.canvasRenderer.SetAlpha(backdropA);
         }
 
         void CloseOverlays()

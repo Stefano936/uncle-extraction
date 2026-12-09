@@ -43,11 +43,20 @@ namespace UncleExtraction
         public const int DisconnectTimeoutMs = 10000;
 
         void Awake() { Instance = this; ParseArgsOnce(); }
+
+        /// Sesion 24: el editor entra a Play sin recargar el dominio; sin esto el modo, el codigo y el aviso de la sesion anterior
+        /// (por ejemplo anfitrion por Relay) seguian vigentes al volver a darle Play a una escena. En builds no cambia nada.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetSessionStatics()
+        {
+            Mode = NetMode.Solo; Address = "127.0.0.1"; ListenAddress = "0.0.0.0"; Online = false; JoinCode = ""; RelayRegion = "";
+            StatusMessage = ""; StatusUntil = 0f; argsParsed = false; NetAuth.Frozen = false;
+        }
         void OnDestroy() { if (Instance == this) Instance = null; }
 
         IEnumerator Start() { if (autoStart) yield return Begin(Mode); }
 
-        float nextDiag; RoundState lastRound = RoundState.Running;
+        float nextDiag;
         void Update()
         {
             var nm = NetworkManager.Singleton;
