@@ -16,7 +16,7 @@ Sobre `main` `14f15f3` (PR #36 fusionado).
 | `GrabRegistry.ReleaseWhere` | Lista estática compartida: un oyente que soltara otros agarres rompía el recorrido. Hoy solo escucha el audio; endurecido igual |
 | Trabajo por cuadro | Búsquedas y textos por cuadro acotados (uGUI no redibuja si el texto no cambia). Sin cambios |
 
-**Interfaz:** fondo con viñeta detrás de las ventanas modales (pausa, opciones, confirmación, resultados, sala, conexión) y apagado en la vista limpia de captura; sombra suave en todos los paneles; en la sala, nombres en negrita y estado en color (listo verde, pendiente ámbar), sin depender solo del color.
+**Interfaz:** en el menú, Opciones, el error y el teclado del código oscurecen el fondo; tarjetas de «Cómo jugar» con el texto bajo su título y franja ámbar; parte de resultados con resumen en negrita y horas de los momentos en ámbar (estilo en la vista: el texto probado de `RoundStats.Render` no cambia). Fondo con viñeta detrás de las ventanas modales (pausa, opciones, confirmación, resultados, sala, conexión) y apagado en la vista limpia de captura; sombra suave en todos los paneles; en la sala, nombres en negrita y estado en color (listo verde, pendiente ámbar), sin depender solo del color.
 
 | Comprobación | Resultado |
 | --- | --- |
@@ -24,7 +24,9 @@ Sobre `main` `14f15f3` (PR #36 fusionado).
 | `ui_audit` 720p con la build S23 (antes de los cambios) | 18 pantallas, 0 problemas |
 | `ui_audit` 720p con la build S24 | 18 pantallas, 0 problemas; antes/después en `docs/capturas/sesion24/ventanas_antes_despues.jpg` (arriba antes) |
 | EditMode completo (S24) | PASS 84/85, 1 omitida, 0 fallas |
-| PlayMode, red, `ui_audit` completo (5 aspectos × 3 tamaños) | NOT_RUN: otra sesión verifica `main` y ocupa puertos y CPU; se corre al liberarse |
+| PlayMode completo (S24, batch) | PASS 331/338, 7 omitidas, 0 fallas (27 min). `Cart_CrookedInDoorway("lab_fail_m28")`, que fallaba de forma intermitente en `main` según otra sesión, pasó en las dos escenas (sale en 3,7 y 3,9 s). En `PhysicsLab.unity` la puerta, el carrito y el tío solo cambian de hash de red y de orden en el archivo entre `66b7e1c` y `main` |
+| `ui_audit` 720p tras pulir menú y resultados | 18 pantallas, 0 problemas |
+| Red, `ui_audit` completo (5 aspectos × 3 tamaños) | NOT_RUN: otra sesión verifica `main` y ocupa puertos y CPU; se corre al liberarse |
 
 **Fuera de esta rama:** camisa del tío y baldosas, porque el PR #28 (abierto) cambia el modelo del tío, sus materiales y las texturas del piso.
 
