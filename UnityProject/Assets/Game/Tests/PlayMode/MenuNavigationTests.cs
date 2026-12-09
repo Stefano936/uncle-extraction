@@ -115,6 +115,61 @@ namespace UncleExtraction.Tests
             Assert.AreEqual("Frontend", SceneManager.GetActiveScene().name);
         }
 
+        static Rect ScreenRect(Transform t)
+        {
+            var c = new Vector3[4]; ((RectTransform)t).GetWorldCorners(c);
+            return Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y);
+        }
+
+        /// Sesion 22 (vista en las capturas de UE-13): al 100 % «Vista para captura» pisaba la esquina de «Volver al menu», y en
+        /// espanol el parte cortaba la linea entre «Caidas» y su numero.
+        [UnityTest]
+        public IEnumerator Results_ButtonsDoNotOverlap_AndNumbersStayWithTheirLabels()
+        {
+            string l0 = Loc.Language;
+            Loc.SetLanguage("es_UY");
+            try
+            {
+                yield return OpenMenu();
+                var menu = Object.FindAnyObjectByType<FrontendMenu>();
+                menu.Show(FrontendMenu.Page.Solo);
+                GameObject.Find("button.start").GetComponent<Button>().onClick.Invoke();
+                for (float t = 0; t < 5f && PlayerControls.Local == null; t += Time.unscaledDeltaTime) yield return null;
+                Assert.IsNotNull(PlayerControls.Local);
+                var round = Object.FindAnyObjectByType<RoundDirector>();
+                typeof(RoundDirector).GetField("elapsed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                    .SetValue(round, round.TimeLimit - 0.2f);
+                var flow = Object.FindAnyObjectByType<GameFlowUI>();
+                for (float t = 0; t < 3f && !flow.ResultsVisible; t += Time.unscaledDeltaTime) yield return null;
+                Assert.IsTrue(flow.ResultsVisible);
+                yield return null; yield return null; Canvas.ForceUpdateCanvases();
+
+                var panel = GameObject.Find("Results"); Assert.IsNotNull(panel, "panel del parte");
+                Rect box = ScreenRect(panel.transform);
+                var names = new[] { "Retry", "Menu", "Snapshot" };
+                var rects = names.Select(n => { var t = panel.transform.Find(n); Assert.IsNotNull(t, n); return ScreenRect(t); }).ToArray();
+                for (int i = 0; i < rects.Length; i++)
+                {
+                    Assert.IsTrue(box.Contains(rects[i].min) && box.Contains(rects[i].max), $"{names[i]} queda dentro del panel ({rects[i]} en {box})");
+                    for (int j = i + 1; j < rects.Length; j++)
+                        Assert.IsFalse(rects[i].Overlaps(rects[j]), $"{names[i]} {rects[i]} pisa a {names[j]} {rects[j]}");
+                }
+
+                var stats = panel.transform.Find("Stats").GetComponent<Text>();
+                var gen = stats.cachedTextGenerator; Assert.Greater(gen.lineCount, 1, "el parte tiene varias lineas");
+                for (int i = 0; i < gen.lineCount; i++)
+                {
+                    int a = gen.lines[i].startCharIdx, b = i + 1 < gen.lineCount ? gen.lines[i + 1].startCharIdx : stats.text.Length;
+                    string line = System.Text.RegularExpressions.Regex.Replace(stats.text.Substring(a, Mathf.Max(0, Mathf.Min(b, stats.text.Length) - a)), "<[^>]+>", "").Trim();
+                    Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(line, @"^[\d:]+$"), $"la linea {i} es solo un numero, separado de su etiqueta: '{line}' en:\n{stats.text}");
+                }
+                Assert.IsTrue(stats.text.Contains("Caídas "), "el numero va pegado a «Caídas» con un espacio que no corta");
+            }
+            finally { Loc.SetLanguage(l0); }
+            NetSession.LeaveToMenu();
+            for (float t = 0; t < 5f && SceneManager.GetActiveScene().name != "Frontend"; t += Time.unscaledDeltaTime) yield return null;
+        }
+
         [UnityTest]
         public IEnumerator FriendsPage_OnlineAndLan_AreSeparate_AndBadCodeExplains()
         {

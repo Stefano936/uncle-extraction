@@ -459,7 +459,10 @@ namespace UncleExtraction.EditorTools
             }
             B("Van_DomeLamp", new Vector3(0f, roofY - 0.06f, (rearZ + cabZ) * 0.5f), new Vector3(0.5f, 0.04f, 0.18f), Glow("Van_Dome", new Color(1f, 0.85f, 0.6f), 3f), van);
             L("Van_DomeLight", LightType.Point, new Vector3(0f, roofY - 0.25f, (rearZ + cabZ) * 0.5f), new Color(1f, 0.82f, 0.6f), 1.6f, 3.6f, van);
-            L("Van_TailGlow", LightType.Point, new Vector3(0f, 1.0f, rearZ + 0.5f), new Color(1f, 0.15f, 0.1f), 0.8f, 3f, van);
+            // sesion 22: un brillo tenue junto a cada faro trasero. El unico que habia, en el centro y a 0,5 m de las puertas,
+            // dejaba una mancha roja en las hojas cerradas y un reflejo blanco en la rampa (se veia en las capturas del cierre)
+            foreach (var s in new[] { -1f, 1f })
+                L("Van_TailGlow", LightType.Point, new Vector3(s * (halfW + 0.15f), 1.05f, rearZ + 0.35f), new Color(1f, 0.15f, 0.1f), 0.4f, 1.2f, van);
             // zona de extraccion: piso de goma oscuro con cinta amarilla (sigue mostrando donde va el tio)
             foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (r.name == "Van_Floor") r.sharedMaterial = Lit("Van_CargoFloor", new Color(0.14f, 0.13f, 0.12f), 0.2f);
@@ -476,7 +479,9 @@ namespace UncleExtraction.EditorTools
                 else if (r.transform.parent && r.transform.parent.name.StartsWith("Van_Door_")) r.sharedMaterial = body; // hojas color carroceria
                 else if (r.name == "Van_Ramp")
                 {
-                    r.sharedMaterial = Lit("Ramp_Steel", new Color(0.32f, 0.33f, 0.35f), 0.55f, 0.85f);
+                    // sesion 22: chapa antideslizante, mate. Con 0,55 de suavidad el foco de «cerrar desde aca» dejaba un reflejo
+                    // blanco en la rampa justo debajo de las puertas, el lugar que se mira al cerrar
+                    r.sharedMaterial = Lit("Ramp_Steel", new Color(0.32f, 0.33f, 0.35f), 0.3f, 0.6f);
                     var yellow = Lit("Ramp_Edge", new Color(0.9f, 0.7f, 0.12f), 0.3f);
                     foreach (var s in new[] { -1f, 1f })
                     {
