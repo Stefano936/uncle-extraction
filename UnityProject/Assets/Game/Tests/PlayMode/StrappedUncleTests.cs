@@ -99,6 +99,25 @@ namespace UncleExtraction.Tests
             Debug.Log($"[Strapped] {Scene} {fps} fps: suelto en la rampa se corre {first:0.00} m y despues {creep:0.000} m en 3 s; desatado: {string.Join("; ", speeds)}");
             Assert.Less(first, 0.8f, "frena"); Assert.Less(creep, 0.05f, "no se va solo por la rampa"); Assert.Less(cv, 2f, "el carrito no sale despedido"); Assert.Less(uv, 3f, "el tio no sale despedido");
         }
+
+        /// Sesion 24: al desatar, los pares tio-carrito que se superponen (las barandas) chocan recien al separarse. Antes se
+        /// reactivaban de golpe y el carrito salia a 0,8-2,1 m/s segun la superposicion. Con -ueOldUnstrap falla.
+        [UnityTest]
+        public IEnumerator Unstrap_CartStaysPut_AndEverythingCollidesOnceApart([Values(30, 60, 120)] int fps)
+        {
+            Time.captureDeltaTime = 1f / fps;
+            yield return LoadedAt(new Vector3(0f, 0f, -5.2f), 0f);
+            cart.Unstrap("prueba"); float c = 0f;
+            for (int k = 0; k < 90; k++) { yield return new WaitForFixedUpdate(); c = Mathf.Max(c, crb.linearVelocity.magnitude); }
+            float deck = cart.transform.InverseTransformPoint(body.pelvis.position).y; int pending = cart.PendingSeparations;
+            body.TeleportTo(crb.position + crb.rotation * new Vector3(1.6f, 0f, 0f), crb.rotation); yield return Steps(3); // afuera del carrito
+            var still = cart.GetComponentsInChildren<Collider>().Where(a => a && !a.isTrigger)
+                .SelectMany(a => body.Colliders.Where(b => b && !b.isTrigger && Physics.GetIgnoreCollision(a, b)).Select(b => $"{a.name}-{b.name}")).ToList();
+            Debug.Log($"[Strapped] {Scene} {fps} fps: desatado sin moverlo, carrito {c:0.00} m/s, pelvis a {deck:0.00} m de la base, {pending} pares esperando; afuera siguen ignorados {still.Count}");
+            Assert.Less(c, 0.5f, "el carrito no sale despedido al desatar");
+            Assert.Greater(deck, 0.3f, "sigue apoyado en la plataforma (la base choca)");
+            Assert.IsEmpty(still, "afuera del carrito todo vuelve a chocar: " + string.Join(", ", still));
+        }
     }
 
     /// Lo mismo con el tio de cuerpo central.
