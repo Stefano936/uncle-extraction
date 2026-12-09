@@ -77,6 +77,8 @@ namespace UncleExtraction
             // El minimo nunca baja del tamaño base al 125/150 % (2/3 del escalado), asi que solo se ajusta lo que no entra.
             t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
             t.resizeTextForBestFit = true; t.resizeTextMinSize = Mathf.Max(10, t.fontSize * 2 / 3); t.resizeTextMaxSize = t.fontSize; // traducciones largas: achicar un poco, no cortar
+            // sesion 23: los titulos llevan una sombra corta (profundidad sobre paneles y escena); no cambia medidas ni recorte
+            if (bold && size >= FontTitle) { var sh = t.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0f, 0f, 0f, 0.55f); sh.effectDistance = new Vector2(2f, -3f); }
             return t;
         }
 

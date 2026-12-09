@@ -1,0 +1,937 @@
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace UncleExtraction.EditorTools
+{
+    /// Ambientacion de Bar_LastRound (sesion 23): el bar cuenta que hubo un cumpleanos y que ya son las cuatro de la manana.
+    /// - Salon: ventanas con persianas, rockola, ventiladores de techo, tele con futbol, pizarra con la carta, reloj, perchero,
+    ///   planta, sillas junto a las mesas, carteles con imagen, restos de la fiesta (guirnaldas, cartel FELIZ CUMPLE, globos,
+    ///   torta, gorritos, serpentinas y papel picado) y cosas sobre la barra.
+    /// - Afuera: ventanas iluminadas, toldos, neon ABIERTO que falla, afiches pegados, canio de desague, aire acondicionado,
+    ///   banco, arbol de vereda, bolsas de basura, charcos, autos estacionados enfrente y tanque de agua en la azotea.
+    /// - Aire: haces de luz bajo focos y colgantes, y polvo en suspension cerca de la barra (shader aditivo Haze).
+    /// Reglas: nada sobre las rutas de arrastre, carrito, puerta ni camioneta; solo los muebles grandes apoyados contra muros
+    /// (rockola, planta, perchero, banco) y lo que queda fuera del area de juego llevan colision estatica, para que el tio
+    /// y los jugadores no los atraviesen. Sockets, cuerpos, puertas, rampa y zona no cambian.
+    public static class BarAmbience
+    {
+        const string MatDir = "Assets/Game/Art/Materials/Bar";
+        const string TexDir = "Assets/Game/Art/Materials/Textures/Generated";
+        const string MeshDir = "Assets/Game/Art/GeneratedMeshes/Ambience";
+
+        static Transform root;
+
+        public static void Apply(Transform env, float hx, float backZ, float doorZ, float doorX)
+        {
+            Directory.CreateDirectory(MatDir); Directory.CreateDirectory(TexDir); Directory.CreateDirectory(MeshDir);
+            var old = env.Find("Ambience"); if (old) Object.DestroyImmediate(old.gameObject);
+            root = new GameObject("Ambience").transform; root.SetParent(env, false);
+            Windows(hx, doorZ, doorX);
+            Furniture(hx, backZ, doorZ);
+            WallDecor(hx, backZ, doorZ);
+            PartyAftermath(hx, backZ, doorZ);
+            CounterClutter();
+            Exterior(hx, doorZ, doorX);
+            Haze();
+            Debug.Log($"[BarAmbience] ventanas, muebles, decoracion, restos de la fiesta, vereda y bruma: {root.GetComponentsInChildren<Renderer>(true).Length} piezas, {root.GetComponentsInChildren<Collider>(true).Length} colisiones, {root.GetComponentsInChildren<Light>(true).Length} luces");
+        }
+
+        // =====================================================================================================  materiales
+        static Material Mat(string name, Color c, float smooth = 0.3f, float metal = 0f, Texture2D tex = null, Vector2? tiling = null)
+        {
+            string p = $"{MatDir}/Amb_{name}.mat";
+            var sh = Shader.Find("Universal Render Pipeline/Lit");
+            var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+            if (!m) { m = new Material(sh); AssetDatabase.CreateAsset(m, p); }
+            m.shader = sh; m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", smooth); m.SetFloat("_Metallic", metal);
+            m.SetTexture("_BaseMap", tex); m.SetTextureScale("_BaseMap", tiling ?? Vector2.one);
+            m.DisableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Color.black);
+            EditorUtility.SetDirty(m); return m;
+        }
+        static Material Glow(string name, Color c, float intensity, Texture2D tex = null)
+        {
+            var m = Mat(name, c * 0.5f, 0.4f, 0f, tex);
+            m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * intensity); m.SetTexture("_EmissionMap", tex);
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            EditorUtility.SetDirty(m); return m;
+        }
+        static Material HazeMat(string name, Color c, float intensity, Texture2D mask = null, float edge = 2f)
+        {
+            string p = $"{MatDir}/Amb_{name}.mat";
+            var sh = Shader.Find("UncleExtraction/Haze");
+            var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+            if (!m) { m = new Material(sh); AssetDatabase.CreateAsset(m, p); }
+            m.shader = sh; m.SetColor("_Color", c); m.SetFloat("_Intensity", intensity); m.SetFloat("_EdgePower", edge);
+            m.SetTexture("_MainTex", mask); m.SetFloat("_UseMask", mask ? 1f : 0f);
+            EditorUtility.SetDirty(m); return m;
+        }
+        /// Texto pintado (pizarra, cartel de papel): el mismo shader del texto 3D con brillo bajo, para que no parezca neon.
+        static Material PaintedText(string name, Font f, float intensity)
+        {
+            string p = $"{MatDir}/Amb_{name}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+            if (!m) { m = new Material(f.material); AssetDatabase.CreateAsset(m, p); }
+            var sh = Shader.Find("UncleExtraction/WorldText");
+            m.shader = sh ? sh : f.material.shader; m.mainTexture = f.material.mainTexture; m.SetFloat("_Intensity", intensity);
+            EditorUtility.SetDirty(m); return m;
+        }
+
+        // =====================================================================================================  texturas
+        delegate Color PixelFn(float u, float v, System.Random r);
+        static Texture2D Gen(string file, int w, int h, PixelFn f, int seed, bool repeat = false, bool alpha = false)
+        {
+            string path = $"{TexDir}/{file}.png";
+            var t = new Texture2D(w, h, alpha ? TextureFormat.RGBA32 : TextureFormat.RGB24, true);
+            var rnd = new System.Random(seed);
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) t.SetPixel(x, y, f((x + 0.5f) / w, (y + 0.5f) / h, rnd));
+            t.Apply(); var bytes = t.EncodeToPNG(); Object.DestroyImmediate(t);
+            if (!File.Exists(path) || !System.Linq.Enumerable.SequenceEqual(File.ReadAllBytes(path), bytes)) File.WriteAllBytes(path, bytes);
+            AssetDatabase.ImportAsset(path);
+            var ti = (TextureImporter)AssetImporter.GetAtPath(path);
+            ti.wrapMode = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp; ti.filterMode = FilterMode.Trilinear; ti.anisoLevel = 4;
+            ti.alphaIsTransparency = alpha; ti.sRGBTexture = true; ti.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+        static float P(float x, float y) => Mathf.PerlinNoise(x, y);
+        /// Papel viejo: amarillea y oscurece hacia los bordes, con manchas y un pliegue en el medio.
+        static Color Aged(Color c, float u, float v, System.Random r)
+        {
+            float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
+            float k = 0.78f + 0.22f * Mathf.SmoothStep(0f, 0.12f, edge);
+            k *= 0.9f + 0.1f * P(u * 9f + 3f, v * 9f) - 0.04f * (float)r.NextDouble();
+            if (Mathf.Abs(v - 0.5f) < 0.006f) k *= 0.82f;                                        // pliegue
+            var yellow = Color.Lerp(c, new Color(0.85f, 0.75f, 0.5f), 0.12f + 0.15f * P(u * 4f, v * 4f + 7f));
+            return yellow * k;
+        }
+        static bool In(float u, float v, float x0, float y0, float x1, float y1) => u >= x0 && u <= x1 && v >= y0 && v <= y1;
+
+        static Texture2D PosterBeer() => Gen("amb_poster_beer", 128, 192, (u, v, r) =>
+        {   // cerveceria: rayos de sol naranjas y amarillos desde abajo, botella oscura al centro
+            float a = Mathf.Atan2(v - 0.12f, u - 0.5f); bool ray = Mathf.Repeat(a * 7f / Mathf.PI, 1f) < 0.5f;
+            Color c = ray ? new Color(0.95f, 0.62f, 0.15f) : new Color(0.98f, 0.82f, 0.36f);
+            if (In(u, v, 0.4f, 0.12f, 0.6f, 0.55f) || In(u, v, 0.46f, 0.55f, 0.54f, 0.72f)) c = new Color(0.22f, 0.1f, 0.04f);
+            if (In(u, v, 0.4f, 0.28f, 0.6f, 0.4f)) c = new Color(0.9f, 0.88f, 0.8f);               // etiqueta
+            if (v > 0.8f) c = new Color(0.55f, 0.12f, 0.08f);                                       // franja del titulo
+            return Aged(c, u, v, r);
+        }, 101);
+        static Texture2D PosterFootball() => Gen("amb_poster_football", 128, 192, (u, v, r) =>
+        {   // camiseta a bastones celestes y blancos sobre azul noche (generica, sin escudos reales)
+            Color c = new Color(0.07f, 0.1f, 0.22f);
+            bool shirt = In(u, v, 0.25f, 0.18f, 0.75f, 0.62f) || In(u, v, 0.1f, 0.48f, 0.9f, 0.62f);
+            if (shirt) c = Mathf.Repeat(u * 7f, 1f) < 0.5f ? new Color(0.45f, 0.72f, 0.92f) : new Color(0.95f, 0.95f, 0.93f);
+            if (In(u, v, 0.42f, 0.58f, 0.58f, 0.62f)) c = new Color(0.07f, 0.1f, 0.22f);           // cuello
+            float sx = u - 0.5f, sy = v - 0.78f; if (sx * sx + sy * sy < 0.006f) c = new Color(0.95f, 0.8f, 0.2f); // estrella/sol
+            if (v < 0.1f) c = new Color(0.95f, 0.8f, 0.2f);
+            return Aged(c, u, v, r);
+        }, 102);
+        static Texture2D PosterTango() => Gen("amb_poster_tango", 128, 192, (u, v, r) =>
+        {   // bordo con disco de vinilo y rayas de luz
+            Color c = new Color(0.42f, 0.05f, 0.08f);
+            float dx = u - 0.5f, dy = v - 0.45f, d = Mathf.Sqrt(dx * dx + dy * dy);
+            if (d < 0.32f) c = Mathf.Repeat(d * 60f, 1f) < 0.2f ? new Color(0.12f, 0.1f, 0.1f) : new Color(0.04f, 0.04f, 0.05f);
+            if (d < 0.09f) c = new Color(0.95f, 0.85f, 0.55f);
+            if (d < 0.015f) c = new Color(0.04f, 0.04f, 0.05f);
+            if (v > 0.82f || v < 0.08f) c = new Color(0.08f, 0.05f, 0.05f);
+            return Aged(c, u, v, r);
+        }, 103);
+        static Texture2D PosterCarnival() => Gen("amb_poster_carnival", 128, 192, (u, v, r) =>
+        {   // carnaval: rombos violeta y amarillo, mascara blanca al centro
+            bool diamond = (Mathf.Repeat(u * 4f + v * 6f, 1f) < 0.5f) ^ (Mathf.Repeat(u * 4f - v * 6f, 1f) < 0.5f);
+            Color c = diamond ? new Color(0.38f, 0.12f, 0.5f) : new Color(0.95f, 0.72f, 0.15f);
+            float dx = (u - 0.5f) * 1.3f, dy = v - 0.5f; if (dx * dx + dy * dy < 0.05f) c = new Color(0.95f, 0.93f, 0.88f);
+            if (In(u, v, 0.36f, 0.5f, 0.46f, 0.55f) || In(u, v, 0.54f, 0.5f, 0.64f, 0.55f)) c = new Color(0.1f, 0.05f, 0.12f);
+            if (v > 0.84f) c = new Color(0.1f, 0.05f, 0.12f);
+            return Aged(c, u, v, r);
+        }, 104);
+        static Texture2D TvScreen() => Gen("amb_tv_football", 160, 96, (u, v, r) =>
+        {   // repeticion del partido: cancha con lineas, jugadores y marcador
+            Color c = Mathf.Repeat(u * 8f, 1f) < 0.5f ? new Color(0.16f, 0.5f, 0.18f) : new Color(0.2f, 0.58f, 0.22f);
+            float lx = Mathf.Abs(u - 0.5f), cy = v - 0.45f;
+            if (lx < 0.006f || Mathf.Abs(Mathf.Sqrt(lx * lx * 2.8f + cy * cy) - 0.16f) < 0.008f) c = new Color(0.9f, 0.95f, 0.9f);
+            if (v < 0.08f || u < 0.03f || u > 0.97f) c = new Color(0.9f, 0.95f, 0.9f) * (v < 0.08f ? 0.0f : 1f) + (v < 0.08f ? new Color(0.12f, 0.4f, 0.15f) : Color.clear);
+            var rp = new System.Random(5);
+            for (int i = 0; i < 14; i++)
+            {
+                float px = (float)rp.NextDouble() * 0.9f + 0.05f, py = (float)rp.NextDouble() * 0.6f + 0.12f;
+                if (Mathf.Abs(u - px) < 0.012f && Mathf.Abs(v - py) < 0.03f) c = i % 2 == 0 ? new Color(0.5f, 0.78f, 1f) : new Color(0.95f, 0.2f, 0.18f);
+            }
+            if (In(u, v, 0.04f, 0.84f, 0.36f, 0.94f)) c = new Color(0.05f, 0.06f, 0.1f);
+            if (In(u, v, 0.05f, 0.86f, 0.12f, 0.92f)) c = new Color(0.5f, 0.78f, 1f);
+            if (In(u, v, 0.27f, 0.86f, 0.34f, 0.92f)) c = new Color(0.95f, 0.2f, 0.18f);
+            float scan = 0.92f + 0.08f * Mathf.Sin(v * 300f);
+            return c * scan;
+        }, 105);
+        static Texture2D Stripes(string file, Color a, Color b, int n) => Gen(file, 64, 16, (u, v, r) =>
+            (Mathf.Repeat(u * n, 1f) < 0.5f ? a : b) * (0.92f + 0.08f * P(u * 30f, v * 3f)), 106, true);
+        static Texture2D Chalkboard() => Gen("amb_chalkboard", 128, 128, (u, v, r) =>
+        {   // pizarra con restos de tiza borrada
+            float smear = P(u * 5f + 2f, v * 3f) * 0.6f + P(u * 18f, v * 18f) * 0.4f;
+            float g = 0.06f + 0.05f * smear * smear;
+            return new Color(g * 0.9f, g * 1.15f, g);
+        }, 107);
+        static Texture2D Foliage() => Gen("amb_foliage", 64, 64, (u, v, r) =>
+        {
+            float n = P(u * 12f, v * 12f) * 0.7f + 0.3f * (float)r.NextDouble();
+            return Color.Lerp(new Color(0.06f, 0.16f, 0.06f), new Color(0.2f, 0.36f, 0.12f), n);
+        }, 108, true);
+        static Texture2D Bark() => Gen("amb_bark", 32, 64, (u, v, r) =>
+        {   // platano de vereda: corteza moteada clara y oscura
+            float n = P(u * 6f, v * 3f); float g = n > 0.55f ? 0.55f : 0.34f;
+            return new Color(g, g * 0.95f, g * 0.8f) * (0.85f + 0.15f * (float)r.NextDouble());
+        }, 109, true);
+        static Texture2D SoftDot() => Gen("amb_soft_dot", 32, 32, (u, v, r) =>
+        {
+            float dx = u - 0.5f, dy = v - 0.5f, d = Mathf.Sqrt(dx * dx + dy * dy) * 2f;
+            float a = Mathf.Clamp01(1f - d); a = a * a;
+            return new Color(1f, 1f, 1f, a);
+        }, 110, false, true);
+        static Texture2D Grime() => Gen("amb_grime", 64, 64, (u, v, r) =>
+        {   // marcas de agua y mugre para la fachada debajo de las ventanas
+            float n = P(u * 6f, v * 2f) * 0.6f + P(u * 25f, v * 25f) * 0.4f;
+            float streak = Mathf.Pow(Mathf.Clamp01(1f - v), 2f) * P(u * 14f, 1.3f);
+            float g = 0.72f + 0.28f * n - 0.25f * streak;
+            return new Color(g, g * 0.97f, g * 0.93f);
+        }, 111, true);
+
+        // =====================================================================================================  mallas
+        static Mesh SaveMesh(Mesh m, string name)
+        {
+            string p = $"{MeshDir}/{name}.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(p);
+            m.name = name; m.RecalculateBounds();
+            if (existing) { EditorUtility.CopySerialized(m, existing); EditorUtility.SetDirty(existing); Object.DestroyImmediate(m); return existing; }
+            AssetDatabase.CreateAsset(m, p); return m;
+        }
+        /// Cono abierto con la punta en el origen y la base en y = -1, radio 1; uv.y = 0 en la punta y 1 en la base.
+        static Mesh OpenCone(int seg = 24)
+        {
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
+            for (int i = 0; i <= seg; i++)
+            {
+                float a = i * Mathf.PI * 2f / seg; var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                var nrm = (d + Vector3.up).normalized;
+                v.Add(Vector3.zero); n.Add(nrm); uv.Add(new Vector2(i / (float)seg, 0f));
+                v.Add(d + Vector3.down); n.Add(nrm); uv.Add(new Vector2(i / (float)seg, 1f));
+                if (i < seg) { int k = i * 2; tri.AddRange(new[] { k, k + 2, k + 1, k + 1, k + 2, k + 3 }); }
+            }
+            var m = new Mesh(); m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetTriangles(tri, 0); return SaveMesh(m, "haze_cone");
+        }
+        /// Cono cerrado (gorrito de cumpleanos): base en y = 0, punta en y = 1, radio 0,5.
+        static Mesh Hat(int seg = 20)
+        {
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
+            for (int i = 0; i <= seg; i++)
+            {
+                float a = i * Mathf.PI * 2f / seg; var d = new Vector3(Mathf.Cos(a) * 0.5f, 0f, Mathf.Sin(a) * 0.5f);
+                var nrm = (new Vector3(d.x, 0.25f, d.z)).normalized;
+                v.Add(d); n.Add(nrm); uv.Add(new Vector2(i / (float)seg * 3f, 0f));
+                v.Add(Vector3.up); n.Add(nrm); uv.Add(new Vector2(i / (float)seg * 3f, 1f));
+                if (i < seg) { int k = i * 2; tri.AddRange(new[] { k, k + 1, k + 2, k + 2, k + 1, k + 3 }); }
+            }
+            var m = new Mesh(); m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetTriangles(tri, 0); return SaveMesh(m, "party_hat");
+        }
+        /// Tubo a lo largo de una polilinea (serpentinas, hilos, cables). Radio constante.
+        static Mesh Tube(string name, IList<Vector3> pts, float radius, int sides = 6)
+        {
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
+            Vector3 prevSide = Vector3.right;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                var t = (i < pts.Count - 1 ? pts[i + 1] - pts[i] : pts[i] - pts[i - 1]).normalized;
+                var side = Vector3.Cross(t, Vector3.Cross(prevSide, t)).normalized; if (side.sqrMagnitude < 0.5f) side = Vector3.Cross(t, Vector3.up).normalized;
+                if (side.sqrMagnitude < 0.5f) side = Vector3.right;
+                prevSide = side; var up = Vector3.Cross(t, side);
+                for (int s = 0; s <= sides; s++)
+                {
+                    float a = s * Mathf.PI * 2f / sides; var d = side * Mathf.Cos(a) + up * Mathf.Sin(a);
+                    v.Add(pts[i] + d * radius); n.Add(d); uv.Add(new Vector2(s / (float)sides, i / (float)(pts.Count - 1)));
+                }
+                if (i < pts.Count - 1)
+                    for (int s = 0; s < sides; s++)
+                    {
+                        int a0 = i * (sides + 1) + s, b0 = a0 + sides + 1;
+                        tri.AddRange(new[] { a0, b0, a0 + 1, a0 + 1, b0, b0 + 1 });
+                    }
+            }
+            var m = new Mesh(); m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetTriangles(tri, 0); return SaveMesh(m, name);
+        }
+        /// Muchos cuadraditos planos (papel picado): una malla por color para no multiplicar los dibujos.
+        static Mesh Flakes(string name, IList<(Vector3 p, float yaw, float size)> flakes)
+        {
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var tri = new List<int>();
+            foreach (var f in flakes)
+            {
+                var q = Quaternion.Euler(0f, f.yaw, 0f); float h = f.size * 0.5f; int b = v.Count;
+                v.Add(f.p + q * new Vector3(-h, 0, -h * 0.6f)); v.Add(f.p + q * new Vector3(h, 0, -h * 0.6f));
+                v.Add(f.p + q * new Vector3(h, 0, h * 0.6f)); v.Add(f.p + q * new Vector3(-h, 0, h * 0.6f));
+                for (int i = 0; i < 4; i++) n.Add(Vector3.up);
+                tri.AddRange(new[] { b, b + 2, b + 1, b, b + 3, b + 2 });
+            }
+            var m = new Mesh(); m.indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            m.SetVertices(v); m.SetNormals(n); m.SetTriangles(tri, 0); return SaveMesh(m, name);
+        }
+        /// Banderines triangulares colgados de una curva (doble cara); una malla por color.
+        static Mesh Pennants(string name, IList<(Vector3 a, Vector3 b)> spans)
+        {
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var tri = new List<int>();
+            foreach (var (a, b) in spans)
+            {
+                var tip = (a + b) * 0.5f + Vector3.down * Vector3.Distance(a, b) * 1.25f;
+                var nrm = Vector3.Cross(b - a, tip - a).normalized; int k = v.Count;
+                v.Add(a); v.Add(b); v.Add(tip); n.Add(nrm); n.Add(nrm); n.Add(nrm);
+                v.Add(a); v.Add(b); v.Add(tip); n.Add(-nrm); n.Add(-nrm); n.Add(-nrm);
+                tri.AddRange(new[] { k, k + 1, k + 2, k + 3, k + 5, k + 4 });
+            }
+            var m = new Mesh(); m.SetVertices(v); m.SetNormals(n); m.SetTriangles(tri, 0); return SaveMesh(m, name);
+        }
+
+        // =====================================================================================================  piezas
+        static GameObject V(PrimitiveType p, string n, Transform parent, Vector3 pos, Vector3 scale, Material m, Quaternion? rot = null)
+        {
+            var g = GameObject.CreatePrimitive(p); g.name = n; g.transform.SetParent(parent ? parent : root, true);
+            g.transform.position = pos; g.transform.rotation = rot ?? Quaternion.identity; g.transform.localScale = scale;
+            Object.DestroyImmediate(g.GetComponent<Collider>());
+            var r = g.GetComponent<Renderer>(); r.sharedMaterial = m;
+            if (m && (m.IsKeywordEnabled("_EMISSION") || scale.x < 0.03f || scale.y < 0.03f || scale.z < 0.03f)) r.shadowCastingMode = ShadowCastingMode.Off;
+            return g;
+        }
+        static GameObject B(string n, Transform parent, Vector3 pos, Vector3 size, Material m, Quaternion? rot = null) => V(PrimitiveType.Cube, n, parent, pos, size, m, rot);
+        static GameObject Cyl(string n, Transform parent, Vector3 pos, float radius, float height, Material m, Quaternion? rot = null)
+            => V(PrimitiveType.Cylinder, n, parent, pos, new Vector3(radius * 2f, height * 0.5f, radius * 2f), m, rot);
+        static GameObject Ball(string n, Transform parent, Vector3 pos, Vector3 size, Material m, Quaternion? rot = null) => V(PrimitiveType.Sphere, n, parent, pos, size, m, rot);
+        static GameObject MeshObj(string n, Transform parent, Mesh mesh, Material m, Vector3 pos, Quaternion rot, Vector3 scale, bool shadows = false)
+        {
+            var g = new GameObject(n); g.transform.SetParent(parent ? parent : root, false);
+            g.transform.SetPositionAndRotation(pos, rot); g.transform.localScale = scale;
+            g.AddComponent<MeshFilter>().sharedMesh = mesh; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = m;
+            r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            return g;
+        }
+        static Transform Group(string n, Transform parent = null) { var g = new GameObject(n).transform; g.SetParent(parent ? parent : root, false); return g; }
+        /// Colision estatica en caja para muebles apoyados contra un muro (no se atraviesan).
+        static void Solid(Transform t, Vector3 center, Vector3 size, Quaternion? rot = null)
+        {
+            var g = new GameObject(t.name + "_Collision"); g.transform.SetParent(t, false); g.transform.SetPositionAndRotation(center, rot ?? Quaternion.identity);
+            var bc = g.AddComponent<BoxCollider>(); bc.size = size;
+        }
+        static Light L(string n, Transform parent, LightType type, Vector3 pos, Color c, float intensity, float range, Vector3? look = null, float angle = 90f)
+        {
+            var go = new GameObject(n); go.transform.SetParent(parent, false); go.transform.position = pos;
+            if (look.HasValue) go.transform.rotation = Quaternion.LookRotation(look.Value - pos);
+            var l = go.AddComponent<Light>(); l.type = type; l.color = c; l.intensity = intensity; l.range = range; l.shadows = LightShadows.None;
+            if (type == LightType.Spot) { l.spotAngle = angle; l.innerSpotAngle = angle * 0.5f; }
+            return l;
+        }
+        static TextMesh Text(string n, Transform parent, string text, Vector3 pos, Quaternion rot, Color c, float size, Material m, bool bold = true, TextAnchor anchor = TextAnchor.MiddleCenter)
+        {
+            var go = new GameObject(n); go.transform.SetParent(parent, false); go.transform.SetPositionAndRotation(pos, rot);
+            var tm = go.AddComponent<TextMesh>(); tm.text = text; tm.color = c; tm.anchor = anchor;
+            tm.alignment = anchor == TextAnchor.MiddleLeft || anchor == TextAnchor.UpperLeft ? TextAlignment.Left : TextAlignment.Center;
+            tm.fontSize = 96; tm.characterSize = size; tm.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            var skin = UiSkin.Load(); var font = skin ? (bold ? skin.fontBold : (skin.font ? skin.font : skin.fontBold)) : null;
+            if (font) { tm.font = font; go.GetComponent<MeshRenderer>().sharedMaterial = m ? m : PaintedText("Text_" + n, font, 1f); go.AddComponent<WorldTextFont>(); }
+            go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            return tm;
+        }
+        static Vector3 RandomIn(System.Random r)
+        {
+            Vector3 v; do v = new Vector3((float)r.NextDouble() * 2f - 1f, (float)r.NextDouble() * 2f - 1f, (float)r.NextDouble() * 2f - 1f); while (v.sqrMagnitude > 1f);
+            return v;
+        }
+        static Font FontBold() { var s = UiSkin.Load(); return s ? s.fontBold : null; }
+        static Font FontRegular() { var s = UiSkin.Load(); return s ? (s.font ? s.font : s.fontBold) : null; }
+        static AmbientMotion Motion(GameObject g, AmbientMotion.Kind k, float amount, float speed = 1f, Light l = null, Renderer r = null)
+        {
+            var a = g.AddComponent<AmbientMotion>(); a.kind = k; a.amount = amount; a.speed = speed; a.linkedLight = l; a.linkedRenderer = r; return a;
+        }
+
+        static readonly Color Tungsten = new Color(1f, 0.72f, 0.42f), Sodium = new Color(1f, 0.62f, 0.28f);
+        static Material wood, darkWood, chrome, blackPlastic;
+
+        // =====================================================================================================  ventanas
+        /// Dos ventanas en el muro del frente, una a cada lado de la puerta. Adentro: vidrio de noche y persianas a medio bajar.
+        /// Afuera: vidrio con la luz calida del salon, persianas a contraluz, toldo a rayas y alfeizar. En la izquierda, el neon
+        /// ABIERTO que falla. El muro sigue entero (las ventanas son superficies sobre sus caras).
+        static void Windows(float hx, float doorZ, float doorX)
+        {
+            var g = Group("Windows");
+            darkWood = Mat("Wood_Dark", new Color(0.17f, 0.09f, 0.05f), 0.35f);
+            var frame = Mat("Window_Frame", new Color(0.14f, 0.09f, 0.06f), 0.4f);
+            var nightGlass = Glow("Window_Night", new Color(0.05f, 0.08f, 0.16f), 0.35f); nightGlass.SetFloat("_Smoothness", 0.95f);
+            var warmGlass = Glow("Window_Warm_Inside", new Color(1f, 0.7f, 0.4f), 1.1f);
+            var slat = Mat("Blind_Slat", new Color(0.72f, 0.66f, 0.55f), 0.3f);
+            var slatOut = Mat("Blind_Slat_Backlit", new Color(0.09f, 0.06f, 0.05f), 0.2f);
+            var awning = Mat("Awning", Color.white, 0.15f, 0f, Stripes("amb_awning", new Color(0.62f, 0.1f, 0.1f), new Color(0.9f, 0.85f, 0.75f), 6), new Vector2(1f, 1f));
+            var sill = Mat("Sill_Stone", new Color(0.55f, 0.52f, 0.48f), 0.2f);
+            float inner = doorZ + 0.1f, outer = doorZ - 0.1f;
+            const float W = 1.5f, H = 1.1f, Y = 1.65f;
+            foreach (var x in new[] { doorX - 4.8f, doorX + 4.8f })
+            {
+                var w = Group(x < doorX ? "Window_L" : "Window_R", g);
+                // ---- adentro (mira a +z)
+                B("Glass_In", w, new Vector3(x, Y, inner + 0.004f), new Vector3(W, H, 0.006f), nightGlass);
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    B("Frame_In_Side", w, new Vector3(x + s * (W * 0.5f + 0.04f), Y, inner + 0.025f), new Vector3(0.08f, H + 0.16f, 0.05f), frame);
+                    B("Frame_In_Bar", w, new Vector3(x, Y + s * (H * 0.5f + 0.04f), inner + 0.025f), new Vector3(W + 0.16f, 0.08f, 0.05f), frame);
+                }
+                B("Mullion_In", w, new Vector3(x, Y, inner + 0.015f), new Vector3(0.04f, H, 0.03f), frame);
+                B("Sill_In", w, new Vector3(x, Y - H * 0.5f - 0.1f, inner + 0.07f), new Vector3(W + 0.3f, 0.04f, 0.14f), darkWood);
+                // persianas: la mitad de arriba bajada, tablillas inclinadas
+                B("Blind_Box", w, new Vector3(x, Y + H * 0.5f - 0.03f, inner + 0.08f), new Vector3(W + 0.06f, 0.07f, 0.07f), slat);
+                for (int i = 0; i < 9; i++)
+                    B("Blind_Slat", w, new Vector3(x, Y + H * 0.5f - 0.09f - i * 0.055f, inner + 0.08f), new Vector3(W, 0.008f, 0.05f), slat, Quaternion.Euler(35f, 0f, 0f));
+                B("Blind_Rail", w, new Vector3(x, Y + H * 0.5f - 0.09f - 9 * 0.055f, inner + 0.08f), new Vector3(W + 0.02f, 0.02f, 0.03f), slat);
+                // ---- afuera (mira a -z)
+                B("Glass_Out", w, new Vector3(x, Y, outer - 0.004f), new Vector3(W, H, 0.006f), warmGlass);
+                for (int i = 0; i < 9; i++)
+                    B("Blind_Backlit", w, new Vector3(x, Y + H * 0.5f - 0.09f - i * 0.055f, outer - 0.009f), new Vector3(W, 0.022f, 0.004f), slatOut);
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    B("Frame_Out_Side", w, new Vector3(x + s * (W * 0.5f + 0.05f), Y, outer - 0.03f), new Vector3(0.1f, H + 0.2f, 0.06f), frame);
+                    B("Frame_Out_Bar", w, new Vector3(x, Y + s * (H * 0.5f + 0.05f), outer - 0.03f), new Vector3(W + 0.2f, 0.1f, 0.06f), frame);
+                }
+                B("Mullion_Out", w, new Vector3(x, Y, outer - 0.02f), new Vector3(0.05f, H, 0.03f), frame);
+                B("Sill_Out", w, new Vector3(x, Y - H * 0.5f - 0.12f, outer - 0.09f), new Vector3(W + 0.34f, 0.06f, 0.18f), sill);
+                // toldo a rayas con faldon
+                var aw = B("Awning", w, new Vector3(x, Y + H * 0.5f + 0.4f, outer - 0.36f), new Vector3(W + 0.4f, 0.03f, 0.8f), awning, Quaternion.Euler(-28f, 0f, 0f));
+                B("Awning_Valance", w, new Vector3(x, Y + H * 0.5f + 0.13f, outer - 0.71f), new Vector3(W + 0.4f, 0.16f, 0.02f), awning);
+                foreach (var s in new[] { -1f, 1f })
+                    B("Awning_Arm", w, new Vector3(x + s * (W * 0.5f + 0.15f), Y + H * 0.5f + 0.32f, outer - 0.38f), new Vector3(0.02f, 0.02f, 0.78f), Mat("Iron_Dark", new Color(0.08f, 0.08f, 0.09f), 0.4f, 0.6f), Quaternion.Euler(-28f, 0f, 0f));
+                // luz que sale por la ventana a la vereda
+                L("Window_Spill", w, LightType.Spot, new Vector3(x, Y + 0.2f, outer - 0.15f), new Color(1f, 0.72f, 0.45f), 1.4f, 5f, new Vector3(x, 0f, outer - 2.6f), 95f);
+                if (x < doorX)
+                {   // neon ABIERTO con una letra que falla (son las cuatro de la manana)
+                    var neonRed = Glow("Neon_Red", new Color(1f, 0.15f, 0.12f), 5f);
+                    var box = B("Open_Neon_Frame", w, new Vector3(x, Y + 0.05f, outer - 0.03f), new Vector3(0.95f, 0.3f, 0.01f), Mat("Neon_Backing", new Color(0.03f, 0.02f, 0.02f), 0.5f));
+                    var t = Text("Open_Neon", w, "ABIERTO", new Vector3(x, Y + 0.05f, outer - 0.04f), Quaternion.identity, new Color(1f, 0.3f, 0.25f), 0.016f, null);
+                    t.GetComponent<MeshRenderer>().sharedMaterial = PaintedText("Neon_Text_Red", FontBold(), 2.6f);
+                    var tube = B("Open_Neon_Tube", w, new Vector3(x, Y + 0.18f, outer - 0.04f), new Vector3(0.85f, 0.015f, 0.015f), neonRed);
+                    var glow = L("Open_Neon_Glow", w, LightType.Point, new Vector3(x, Y, outer - 0.5f), new Color(1f, 0.2f, 0.15f), 0.9f, 2.6f);
+                    Motion(tube, AmbientMotion.Kind.Flicker, 0.08f, 1f, glow, tube.GetComponent<Renderer>());
+                    Motion(t.gameObject, AmbientMotion.Kind.Flicker, 0.15f, 1f, null, null);
+                }
+            }
+        }
+
+        // =====================================================================================================  muebles
+        static void Furniture(float hx, float backZ, float doorZ)
+        {
+            var g = Group("Furniture");
+            wood = Mat("Wood_Bentwood", new Color(0.3f, 0.16f, 0.08f), 0.45f);
+            chrome = Mat("Chrome", new Color(0.8f, 0.8f, 0.82f), 0.85f, 1f);
+            blackPlastic = Mat("Black_Plastic", new Color(0.04f, 0.04f, 0.045f), 0.55f);
+            // ---- sillas de bar (madera curvada) junto a las cabeceras de las mesas, fuera de los pasos
+            void Chair(Vector3 seat, float yaw, bool fallen = false)
+            {
+                var c = Group("Chair", g); c.position = seat; c.rotation = Quaternion.Euler(0f, yaw, 0f);
+                var t = c;
+                Vector3 P(float x, float y, float z) => t.TransformPoint(new Vector3(x, y, z));
+                var rot = t.rotation;
+                B("Seat", t, P(0, 0.45f, 0), new Vector3(0.42f, 0.04f, 0.42f), wood, rot);
+                foreach (var sx in new[] { -1f, 1f }) foreach (var sz in new[] { -1f, 1f })
+                        Cyl("Leg", t, P(sx * 0.18f, 0.225f, sz * 0.18f), 0.018f, 0.45f, wood, rot);
+                Cyl("Ring", t, P(0, 0.18f, 0), 0.2f, 0.015f, wood, rot);
+                foreach (var sx in new[] { -1f, 1f }) Cyl("Back_Post", t, P(sx * 0.18f, 0.68f, -0.19f), 0.016f, 0.46f, wood, rot * Quaternion.Euler(-6f, 0f, 0f));
+                B("Back_Rail", t, P(0, 0.88f, -0.21f), new Vector3(0.42f, 0.07f, 0.03f), wood, rot * Quaternion.Euler(-6f, 0f, 0f));
+                B("Back_Mid", t, P(0, 0.7f, -0.2f), new Vector3(0.38f, 0.03f, 0.02f), wood, rot * Quaternion.Euler(-6f, 0f, 0f));
+                if (fallen) { c.position = seat + Vector3.up * 0.21f; c.rotation = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(-90f, 0f, 0f); }
+            }
+            Chair(new Vector3(-5.45f, 0f, 2.6f), 90f); Chair(new Vector3(-3.55f, 0f, 2.6f), -90f);
+            Chair(new Vector3(-7.75f, 0f, 4.4f), 90f); Chair(new Vector3(-5.85f, 0f, 4.4f), -90f);
+            Chair(new Vector3(6.65f, 0f, 4.2f), 90f); Chair(new Vector3(8.5f, 0f, 4.2f), -90f);
+            Chair(new Vector3(-5.15f, 0f, 6.2f), 90f);
+            Chair(new Vector3(-5.3f, 0f, 7.05f), 200f, true); // una tirada frente a la tarima (fin de fiesta)
+
+            // ---- rockola contra el muro del fondo, entre la tarima y la barra
+            {
+                var j = Group("Jukebox", g); float x = -2.6f, z = backZ - 0.3f, front = backZ - 0.56f;
+                var cab = Mat("Jukebox_Wood", new Color(0.28f, 0.1f, 0.05f), 0.65f);
+                var glowA = Glow("Jukebox_Amber", new Color(1f, 0.6f, 0.2f), 3.2f);
+                var glowP = Glow("Jukebox_Pink", new Color(1f, 0.25f, 0.6f), 3.2f);
+                var grille = Mat("Jukebox_Grille", new Color(0.06f, 0.04f, 0.03f), 0.3f);
+                var window = Glow("Jukebox_Window", new Color(0.25f, 0.45f, 0.6f), 0.22f); window.SetFloat("_Smoothness", 0.95f);
+                B("Cabinet", j, new Vector3(x, 0.6f, z), new Vector3(0.9f, 1.2f, 0.52f), cab);
+                Cyl("Dome", j, new Vector3(x, 1.2f, z), 0.45f, 0.52f, cab, Quaternion.Euler(90f, 0f, 0f));
+                var halo = Cyl("Dome_Glow", j, new Vector3(x, 1.2f, z + 0.02f), 0.475f, 0.44f, glowP, Quaternion.Euler(90f, 0f, 0f));
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    B("Tube_Low", j, new Vector3(x + s * 0.4f, 0.55f, front - 0.01f), new Vector3(0.07f, 0.7f, 0.04f), glowA);
+                    B("Tube_High", j, new Vector3(x + s * 0.4f, 1.08f, front - 0.01f), new Vector3(0.07f, 0.36f, 0.04f), glowP);
+                }
+                B("Window", j, new Vector3(x, 1.28f, front - 0.01f), new Vector3(0.56f, 0.3f, 0.02f), window);
+                Cyl("Record", j, new Vector3(x, 1.26f, front - 0.025f), 0.11f, 0.01f, blackPlastic, Quaternion.Euler(90f, 0f, 0f));
+                B("Selector", j, new Vector3(x, 0.98f, front - 0.04f), new Vector3(0.62f, 0.1f, 0.08f), chrome);
+                for (int i = 0; i < 6; i++)
+                    B("Button", j, new Vector3(x - 0.25f + i * 0.1f, 0.98f, front - 0.085f), new Vector3(0.05f, 0.04f, 0.02f), i % 2 == 0 ? glowA : Mat("Button_Cream", new Color(0.9f, 0.85f, 0.7f), 0.6f));
+                B("Grille", j, new Vector3(x, 0.48f, front - 0.01f), new Vector3(0.62f, 0.5f, 0.02f), grille);
+                for (int i = 0; i < 6; i++) B("Grille_Bar", j, new Vector3(x, 0.28f + i * 0.08f, front - 0.025f), new Vector3(0.62f, 0.015f, 0.015f), chrome);
+                B("Plinth", j, new Vector3(x, 0.04f, z), new Vector3(0.94f, 0.08f, 0.56f), chrome);
+                var jl = L("Jukebox_Light", j, LightType.Point, new Vector3(x, 1.0f, front - 0.6f), new Color(1f, 0.45f, 0.45f), 0.9f, 2.8f);
+                Motion(halo, AmbientMotion.Kind.Breathe, 0.55f, 1.6f, jl, halo.GetComponent<Renderer>());
+                Solid(j, new Vector3(x, 0.83f, z), new Vector3(0.95f, 1.66f, 0.56f));
+            }
+
+            // ---- perchero con sacos (esquina del frente izquierda) y planta (esquina del frente derecha)
+            {
+                var c = Group("Coat_Rack", g); var p = new Vector3(-hx + 0.45f, 0f, doorZ + 0.5f);
+                Cyl("Pole", c, p + Vector3.up * 0.92f, 0.025f, 1.84f, darkWood);
+                foreach (var a in new[] { 0f, 120f, 240f }) B("Foot", c, p + Quaternion.Euler(0, a, 0) * new Vector3(0.18f, 0.03f, 0f), new Vector3(0.38f, 0.04f, 0.05f), darkWood, Quaternion.Euler(0, a, 0));
+                var coatA = Mat("Coat_Brown", new Color(0.3f, 0.2f, 0.12f), 0.15f); var coatB = Mat("Coat_Green", new Color(0.12f, 0.18f, 0.14f), 0.15f);
+                var cA = Ball("Coat", c, p + new Vector3(0.12f, 1.38f, 0.05f), new Vector3(0.38f, 0.75f, 0.2f), coatA, Quaternion.Euler(0, 20, -6)); cA.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.On;
+                Ball("Coat", c, p + new Vector3(-0.08f, 1.42f, 0.1f), new Vector3(0.34f, 0.62f, 0.2f), coatB, Quaternion.Euler(0, -40, 5));
+                Cyl("Hat_Brim", c, p + new Vector3(0f, 1.86f, 0f), 0.17f, 0.015f, Mat("Felt_Grey", new Color(0.2f, 0.2f, 0.21f), 0.1f));
+                Cyl("Hat_Crown", c, p + new Vector3(0f, 1.92f, 0f), 0.1f, 0.1f, Mat("Felt_Grey", new Color(0.2f, 0.2f, 0.21f), 0.1f));
+                // un paraguero con un paraguas
+                Cyl("Umbrella_Stand", c, p + new Vector3(0.35f, 0.25f, 0.2f), 0.11f, 0.5f, Mat("Brass", new Color(0.65f, 0.48f, 0.2f), 0.7f, 0.9f));
+                Cyl("Umbrella", c, p + new Vector3(0.36f, 0.55f, 0.2f), 0.035f, 0.8f, Mat("Umbrella_Black", new Color(0.03f, 0.03f, 0.04f), 0.4f), Quaternion.Euler(0, 0, 8));
+                Solid(c, p + new Vector3(0.1f, 0.9f, 0.05f), new Vector3(0.6f, 1.8f, 0.6f));
+
+                var pl = Group("Plant", g); var q = new Vector3(hx - 0.45f, 0f, doorZ + 0.5f);
+                var pot = Mat("Terracotta", new Color(0.55f, 0.26f, 0.15f), 0.2f);
+                Cyl("Pot", pl, q + Vector3.up * 0.22f, 0.22f, 0.44f, pot);
+                Cyl("Pot_Rim", pl, q + Vector3.up * 0.45f, 0.245f, 0.05f, pot);
+                Cyl("Soil", pl, q + Vector3.up * 0.44f, 0.2f, 0.02f, Mat("Soil", new Color(0.1f, 0.07f, 0.05f), 0.1f));
+                var leaf = Mat("Leaf", Color.white, 0.45f, 0f, Foliage(), new Vector2(2f, 2f));
+                var rl = new System.Random(4);
+                for (int i = 0; i < 11; i++)
+                {
+                    float a = i * 137.5f, tilt = 25f + (float)rl.NextDouble() * 35f, len = 0.45f + (float)rl.NextDouble() * 0.3f;
+                    var dir = Quaternion.Euler(0, a, 0) * Quaternion.Euler(tilt, 0, 0) * Vector3.up;
+                    Cyl("Stem", pl, q + Vector3.up * 0.46f + dir * len * 0.45f, 0.008f, len * 0.9f, leaf, Quaternion.FromToRotation(Vector3.up, dir));
+                    Ball("Leaf", pl, q + Vector3.up * 0.46f + dir * len, new Vector3(0.3f, 0.025f, 0.5f) * (0.7f + 0.3f * len), leaf, Quaternion.LookRotation(dir) * Quaternion.Euler(70f, 0f, 0f));
+                }
+                Solid(pl, q + Vector3.up * 0.5f, new Vector3(0.5f, 1.0f, 0.5f));
+            }
+
+            // ---- ventiladores de techo (giran; con "reducir movimiento" van lento)
+            foreach (var p in new[] { new Vector3(-3.4f, 0f, 4.5f), new Vector3(5.6f, 0f, 4.5f) })
+            {
+                var f = Group("Ceiling_Fan", g);
+                var brass = Mat("Brass", new Color(0.65f, 0.48f, 0.2f), 0.7f, 0.9f);
+                Cyl("Rod", f, new Vector3(p.x, 2.84f, p.z), 0.015f, 0.32f, brass);
+                Cyl("Canopy", f, new Vector3(p.x, 2.99f, p.z), 0.07f, 0.03f, brass);
+                Cyl("Motor", f, new Vector3(p.x, 2.64f, p.z), 0.13f, 0.12f, Mat("Fan_Body", new Color(0.18f, 0.12f, 0.08f), 0.5f, 0.3f));
+                var rotor = new GameObject("Fan_Rotor").transform; rotor.SetParent(f, false); rotor.position = new Vector3(p.x, 2.6f, p.z);
+                for (int i = 0; i < 4; i++)
+                {
+                    var rot = Quaternion.Euler(0, i * 90f, 0);
+                    var blade = B("Blade", rotor, rotor.position + rot * new Vector3(0.42f, 0f, 0f), new Vector3(0.62f, 0.012f, 0.15f), darkWood, rot * Quaternion.Euler(8f, 0f, 0f));
+                    B("Blade_Arm", rotor, rotor.position + rot * new Vector3(0.13f, 0.01f, 0f), new Vector3(0.14f, 0.012f, 0.03f), brass, rot);
+                }
+                Ball("Light_Bowl", f, new Vector3(p.x, 2.53f, p.z), new Vector3(0.2f, 0.1f, 0.2f), Glow("Fan_Glass", new Color(1f, 0.8f, 0.55f), 0.9f));
+                Motion(rotor.gameObject, AmbientMotion.Kind.Spin, 150f);
+            }
+
+            // ---- banco de madera en la vereda bajo la ventana izquierda (afuera)
+            {
+                var b = Group("Street_Bench", g); var p = new Vector3(-4.8f, 0f, doorZ - 0.55f);
+                var slatM = Mat("Bench_Wood", new Color(0.36f, 0.22f, 0.12f), 0.3f); var iron = Mat("Iron_Dark", new Color(0.08f, 0.08f, 0.09f), 0.4f, 0.6f);
+                for (int i = 0; i < 3; i++) B("Seat_Slat", b, p + new Vector3(0f, 0.45f, -0.12f + i * 0.12f), new Vector3(1.6f, 0.035f, 0.1f), slatM);
+                for (int i = 0; i < 2; i++) B("Back_Slat", b, p + new Vector3(0f, 0.65f + i * 0.14f, 0.2f), new Vector3(1.6f, 0.09f, 0.03f), slatM, Quaternion.Euler(-10f, 0f, 0f));
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    B("Leg_Front", b, p + new Vector3(s * 0.7f, 0.22f, -0.15f), new Vector3(0.05f, 0.44f, 0.05f), iron);
+                    B("Leg_Back", b, p + new Vector3(s * 0.7f, 0.42f, 0.18f), new Vector3(0.05f, 0.84f, 0.05f), iron, Quaternion.Euler(-10f, 0f, 0f));
+                    B("Arm", b, p + new Vector3(s * 0.75f, 0.62f, 0f), new Vector3(0.05f, 0.04f, 0.42f), iron);
+                }
+                Solid(b, p + new Vector3(0f, 0.45f, 0.02f), new Vector3(1.7f, 0.9f, 0.5f));
+            }
+        }
+
+        // =====================================================================================================  paredes
+        static void WallDecor(float hx, float backZ, float doorZ)
+        {
+            var g = Group("Wall_Decor");
+            var face = Quaternion.Euler(0f, -90f, 0f);   // texto legible sobre el muro izquierdo (mira a +x)
+            var faceR = Quaternion.Euler(0f, 90f, 0f);   // texto legible sobre el muro derecho (mira a -x)
+            // ---- carteles con imagen sobre los cuadros lisos del muro izquierdo (mismas posiciones que BarDressing)
+            var posters = new[] { PosterBeer(), PosterFootball(), PosterTango() };
+            var titles = new[] { "CERVECERÍA\nDEL PUERTO", "GRAN FINAL", "TANGO\nEN VIVO" };
+            float[] pz = { 1.4f, 3.6f, 5.6f };
+            var titleM = PaintedText("Poster_Title", FontBold(), 1.1f);
+            for (int i = 0; i < pz.Length; i++)
+            {
+                B("Poster_Print", g, new Vector3(-hx + 0.064f, 1.85f, pz[i]), new Vector3(0.004f, 0.66f, 0.46f), Mat("Poster_" + i, Color.white, 0.15f, 0f, posters[i]), Quaternion.Euler(0f, 0f, 0f));
+                Text("Poster_Title", g, titles[i], new Vector3(-hx + 0.07f, 2.08f, pz[i]), face, new Color(0.98f, 0.92f, 0.78f), 0.0075f, titleM);
+                // luz de cuadro: un brillo calido pequeno encima
+                B("Picture_Lamp", g, new Vector3(-hx + 0.09f, 2.3f, pz[i]), new Vector3(0.1f, 0.03f, 0.22f), Mat("Brass", new Color(0.65f, 0.48f, 0.2f), 0.7f, 0.9f));
+            }
+            L("Poster_Wash", g, LightType.Spot, new Vector3(-hx + 0.6f, 2.6f, 3.5f), Tungsten, 1.2f, 4f, new Vector3(-hx, 1.6f, 3.5f), 100f);
+
+            // ---- pizarra con la carta en el muro derecho, cerca de la entrada
+            {
+                var pz2 = 1.0f; var x = hx - 0.04f;
+                B("Chalkboard_Frame", g, new Vector3(x, 1.75f, pz2), new Vector3(0.05f, 1.32f, 1.02f), darkWood);
+                B("Chalkboard", g, new Vector3(x - 0.03f, 1.75f, pz2), new Vector3(0.01f, 1.2f, 0.9f), Mat("Chalkboard", Color.white, 0.1f, 0f, Chalkboard()));
+                var chalk = PaintedText("Chalk", FontRegular(), 0.75f);
+                var chalkB = PaintedText("Chalk_Bold", FontBold(), 0.8f);
+                Text("Menu_Title", g, "HOY", new Vector3(x - 0.04f, 2.2f, pz2), faceR, new Color(0.95f, 0.92f, 0.85f), 0.016f, chalkB);
+                Text("Menu_Lines", g, "Chivito al pan\nMedio y medio\nPizza y fainá\nCafé con grapa\n\nÚLTIMA RONDA\n4:00", new Vector3(x - 0.04f, 1.62f, pz2), faceR, new Color(0.92f, 0.9f, 0.82f), 0.0085f, chalk, false);
+                B("Chalk_Ledge", g, new Vector3(x - 0.05f, 1.13f, pz2), new Vector3(0.06f, 0.025f, 0.95f), darkWood);
+                B("Chalk_Stick", g, new Vector3(x - 0.06f, 1.15f, pz2 + 0.2f), new Vector3(0.015f, 0.015f, 0.07f), Mat("Chalk_White", new Color(0.95f, 0.95f, 0.92f), 0.1f));
+            }
+
+            // ---- tele en el rincon del fondo a la derecha, con el partido repetido
+            {
+                var t = Group("TV", g); var p = new Vector3(hx - 0.5f, 2.38f, backZ - 0.6f);
+                var rot = Quaternion.Euler(8f, 225f, 0f);
+                B("TV_Case", t, p, new Vector3(0.95f, 0.58f, 0.12f), blackPlastic, rot);
+                var screen = B("TV_Screen", t, p + rot * new Vector3(0f, 0f, 0.062f), new Vector3(0.86f, 0.5f, 0.004f), Glow("TV_Screen", Color.white, 1.4f, TvScreen()), rot);
+                B("TV_Mount", t, p + new Vector3(0.22f, 0.05f, 0.22f), new Vector3(0.05f, 0.05f, 0.5f), Mat("Iron_Dark", new Color(0.08f, 0.08f, 0.09f), 0.4f, 0.6f), Quaternion.Euler(0f, 45f, 0f));
+                var tvl = L("TV_Glow", t, LightType.Point, p + rot * new Vector3(0f, -0.2f, 0.7f), new Color(0.6f, 0.85f, 1f), 0.7f, 3f);
+                Motion(screen, AmbientMotion.Kind.Breathe, 0.7f, 3.3f, tvl, null);
+            }
+
+            // ---- reloj del fondo: las cuatro y cinco
+            {
+                var c = Group("Clock", g); var p = new Vector3(-0.6f, 2.4f, backZ - 0.03f); var rot = Quaternion.Euler(90f, 0f, 0f);
+                Cyl("Rim", c, p, 0.2f, 0.04f, darkWood, rot);
+                Cyl("Face", c, p + Vector3.back * 0.022f, 0.175f, 0.005f, Mat("Clock_Face", new Color(0.92f, 0.88f, 0.78f), 0.4f), rot);
+                for (int h = 0; h < 12; h++)
+                {
+                    var d = Quaternion.Euler(0f, 0f, -h * 30f) * Vector3.up;
+                    B("Tick", c, p + d * 0.15f + Vector3.back * 0.028f, new Vector3(0.012f, h % 3 == 0 ? 0.04f : 0.022f, 0.004f), blackPlastic, Quaternion.Euler(0f, 0f, -h * 30f));
+                }
+                var hourA = -(4f + 5f / 60f) * 30f; var minA = -5f * 6f;
+                B("Hour_Hand", c, p + Quaternion.Euler(0, 0, hourA) * Vector3.up * 0.045f + Vector3.back * 0.032f, new Vector3(0.016f, 0.09f, 0.004f), blackPlastic, Quaternion.Euler(0, 0, hourA));
+                B("Minute_Hand", c, p + Quaternion.Euler(0, 0, minA) * Vector3.up * 0.065f + Vector3.back * 0.036f, new Vector3(0.01f, 0.13f, 0.004f), blackPlastic, Quaternion.Euler(0, 0, minA));
+            }
+
+            // ---- estante alto con trofeos y botellas viejas sobre la puerta de entrada (muro del frente, adentro)
+            {
+                var s = Group("High_Shelf", g); float z = doorZ + 0.25f;
+                foreach (var x in new[] { -2.6f, 2.6f })
+                {
+                    B("Shelf", s, new Vector3(x, 2.3f, z), new Vector3(1.6f, 0.04f, 0.26f), darkWood);
+                    foreach (var bx in new[] { -0.6f, 0.6f }) B("Bracket", s, new Vector3(x + bx, 2.22f, z - 0.05f), new Vector3(0.03f, 0.14f, 0.16f), Mat("Iron_Dark", new Color(0.08f, 0.08f, 0.09f), 0.4f, 0.6f));
+                    var gold = Mat("Trophy_Gold", new Color(0.85f, 0.65f, 0.2f), 0.85f, 1f);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float bx = x - 0.55f + i * 0.36f;
+                        if ((i + (x > 0 ? 1 : 0)) % 2 == 0)
+                        {   // trofeo: base, columna y copa
+                            B("Trophy_Base", s, new Vector3(bx, 2.35f, z), new Vector3(0.1f, 0.06f, 0.1f), darkWood);
+                            Cyl("Trophy_Stem", s, new Vector3(bx, 2.43f, z), 0.015f, 0.1f, gold);
+                            Ball("Trophy_Cup", s, new Vector3(bx, 2.52f, z), new Vector3(0.12f, 0.1f, 0.12f), gold);
+                        }
+                        else
+                        {
+                            var bottle = Mat(i == 1 ? "Bottle_Dusty_Green" : "Bottle_Dusty_Brown", i == 1 ? new Color(0.12f, 0.25f, 0.12f) : new Color(0.3f, 0.16f, 0.05f), 0.75f);
+                            Cyl("Old_Bottle", s, new Vector3(bx, 2.44f, z), 0.04f, 0.24f, bottle);
+                            Cyl("Old_Neck", s, new Vector3(bx, 2.6f, z), 0.014f, 0.09f, bottle);
+                        }
+                    }
+                }
+            }
+        }
+
+        // =====================================================================================================  la fiesta
+        static void PartyAftermath(float hx, float backZ, float doorZ)
+        {
+            var g = Group("Party");
+            var cols = new[] { new Color(0.95f, 0.2f, 0.35f), new Color(1f, 0.78f, 0.15f), new Color(0.25f, 0.65f, 0.95f), new Color(0.35f, 0.8f, 0.35f), new Color(0.85f, 0.35f, 0.95f) };
+            var paper = new Material[cols.Length]; for (int i = 0; i < cols.Length; i++) paper[i] = Mat("Paper_" + i, cols[i], 0.2f);
+            var stringM = Mat("String", new Color(0.85f, 0.82f, 0.75f), 0.2f);
+
+            // ---- guirnaldas de banderines (catenarias por encima de 2,4 m: no tapan la cabeza de nadie)
+            var spans = new List<(Vector3, Vector3)>[cols.Length]; for (int i = 0; i < cols.Length; i++) spans[i] = new List<(Vector3, Vector3)>();
+            int garland = 0;
+            void Garland(Vector3 a, Vector3 b, float sag)
+            {
+                var pts = new List<Vector3>(); int n = Mathf.Max(8, Mathf.RoundToInt(Vector3.Distance(a, b) / 0.18f));
+                for (int i = 0; i <= n; i++) { float t = i / (float)n; pts.Add(Vector3.Lerp(a, b, t) + Vector3.down * sag * 4f * t * (1f - t)); }
+                MeshObj("Garland_String", g, Tube($"garland_string_{garland++}", pts, 0.004f, 4), stringM, Vector3.zero, Quaternion.identity, Vector3.one);
+                for (int i = 1; i < pts.Count - 2; i += 2) spans[(i / 2) % cols.Length].Add((pts[i], pts[i + 1]));
+            }
+            Garland(new Vector3(-hx + 0.05f, 2.78f, 1.3f), new Vector3(hx - 0.05f, 2.78f, 1.3f), 0.32f);
+            Garland(new Vector3(-hx + 0.05f, 2.75f, 6.9f), new Vector3(-5.6f, 2.75f, backZ - 0.05f), 0.22f);
+            Garland(new Vector3(-hx + 0.05f, 2.78f, 4.9f), new Vector3(-0.8f, 2.78f, backZ - 0.05f), 0.3f);
+            for (int i = 0; i < cols.Length; i++) MeshObj("Pennants", g, Pennants($"pennants_{i}", spans[i]), paper[i], Vector3.zero, Quaternion.identity, Vector3.one);
+
+            // ---- cartel FELIZ CUMPLE sobre la rockola (papel con letras pintadas, una punta despegada)
+            {
+                var p = new Vector3(-2.6f, 2.5f, backZ - 0.02f);
+                B("Banner", g, p, new Vector3(2.3f, 0.36f, 0.006f), Mat("Banner_Paper", new Color(0.95f, 0.92f, 0.82f), 0.15f));
+                B("Banner_Corner", g, p + new Vector3(1.1f, -0.13f, -0.04f), new Vector3(0.12f, 0.12f, 0.004f), Mat("Banner_Paper", new Color(0.95f, 0.92f, 0.82f), 0.15f), Quaternion.Euler(40f, 0f, 20f));
+                Text("Banner_Text", g, "FELIZ CUMPLE, TÍO", p + Vector3.back * 0.008f, Quaternion.identity, new Color(0.8f, 0.12f, 0.15f), 0.014f, PaintedText("Banner_Ink", FontBold(), 0.85f));
+                foreach (var s in new[] { -1f, 1f }) B("Tape", g, p + new Vector3(s * 1.1f, 0.15f, -0.006f), new Vector3(0.1f, 0.04f, 0.003f), Mat("Tape", new Color(0.85f, 0.8f, 0.6f), 0.4f), Quaternion.Euler(0, 0, s * 20f));
+            }
+
+            // ---- globos atados a la silla de la mesa del rincon derecho (se mecen)
+            {
+                var anchor = new Vector3(8.5f, 0.88f, 4.0f);
+                var balloonCols = new[] { cols[0], cols[2], cols[1] };
+                for (int i = 0; i < 3; i++)
+                {
+                    var top = anchor + new Vector3(-0.15f + i * 0.15f, 1.15f + i * 0.18f, -0.1f + (i % 2) * 0.2f);
+                    var bal = new GameObject("Balloon"); bal.transform.SetParent(g, false); bal.transform.position = top;
+                    var bm = Mat("Balloon_" + i, balloonCols[i], 0.8f);
+                    Ball("Balloon_Skin", bal.transform, top, new Vector3(0.28f, 0.34f, 0.28f), bm);
+                    Cyl("Balloon_Knot", bal.transform, top + Vector3.down * 0.18f, 0.02f, 0.04f, bm);
+                    var pts = new List<Vector3>(); for (int k = 0; k <= 12; k++) { float t = k / 12f; pts.Add(Vector3.Lerp(top + Vector3.down * 0.2f, anchor, t) + new Vector3(Mathf.Sin(t * 9f + i) * 0.03f, 0f, 0f)); }
+                    MeshObj("Balloon_String", g, Tube($"balloon_string_{i}", pts, 0.003f, 4), stringM, Vector3.zero, Quaternion.identity, Vector3.one);
+                    Motion(bal, AmbientMotion.Kind.Bob, 0.035f, 0.8f + i * 0.15f);
+                }
+                // uno desinflado en el piso
+                Ball("Balloon_Flat", g, new Vector3(-1.6f, 0.05f, 8.7f), new Vector3(0.22f, 0.08f, 0.3f), Mat("Balloon_3", cols[4], 0.7f), Quaternion.Euler(0f, 30f, 10f));
+            }
+
+            // ---- torta de cumpleanos con una porcion menos y velas apagadas, en la mesa del rincon de la tarima
+            {
+                var t = new Vector3(-6.8f, 0.83f, 4.4f);
+                var plate = Mat("Plate", new Color(0.92f, 0.92f, 0.9f), 0.8f);
+                Cyl("Cake_Plate", g, t + new Vector3(0.15f, 0.008f, 0f), 0.22f, 0.016f, plate);
+                var cream = Mat("Cake_Cream", new Color(0.96f, 0.9f, 0.8f), 0.35f); var choc = Mat("Cake_Chocolate", new Color(0.3f, 0.14f, 0.06f), 0.3f);
+                Cyl("Cake_Base", g, t + new Vector3(0.15f, 0.07f, 0f), 0.16f, 0.1f, choc);
+                Cyl("Cake_Top", g, t + new Vector3(0.15f, 0.125f, 0f), 0.165f, 0.02f, cream);
+                B("Cake_Cut", g, t + new Vector3(0.24f, 0.075f, 0.06f), new Vector3(0.12f, 0.125f, 0.004f), choc, Quaternion.Euler(0, 30, 0));
+                for (int i = 0; i < 5; i++)
+                {
+                    var d = Quaternion.Euler(0, 60f + i * 50f, 0) * Vector3.forward * 0.1f;
+                    Cyl("Candle", g, t + new Vector3(0.15f, 0.165f, 0f) + d, 0.007f, 0.06f, paper[i]);
+                }
+                // la porcion que falta, en un platito con tenedor
+                Cyl("Slice_Plate", g, t + new Vector3(-0.35f, 0.006f, 0.18f), 0.1f, 0.012f, plate);
+                B("Slice", g, t + new Vector3(-0.35f, 0.05f, 0.18f), new Vector3(0.08f, 0.08f, 0.12f), choc, Quaternion.Euler(0, 20, 0));
+                B("Fork", g, t + new Vector3(-0.22f, 0.014f, 0.2f), new Vector3(0.012f, 0.004f, 0.16f), chrome, Quaternion.Euler(0, 70, 0));
+            }
+
+            // ---- gorritos de cumpleanos olvidados (mesas, piso y barra)
+            var hat = Hat();
+            var hatMats = new[] { Mat("Hat_Pink", Color.white, 0.3f, 0f, Stripes("amb_hat_stripes", new Color(0.95f, 0.25f, 0.55f), new Color(1f, 0.82f, 0.2f), 5)),
+                                  Mat("Hat_Blue", Color.white, 0.3f, 0f, Stripes("amb_hat_stripes_b", new Color(0.25f, 0.55f, 0.95f), new Color(0.95f, 0.95f, 0.95f), 5)) };
+            void HatAt(Vector3 p, Quaternion r, int m) => MeshObj("Party_Hat", g, hat, hatMats[m], p, r, new Vector3(0.14f, 0.2f, 0.14f), true);
+            HatAt(new Vector3(-4.75f, 0.83f, 2.45f), Quaternion.identity, 0);
+            HatAt(new Vector3(7.85f, 0.83f, 4.35f), Quaternion.Euler(0, 0, 0), 1);
+            HatAt(new Vector3(-2.2f, 0.07f, 5.1f), Quaternion.Euler(0, 40, 90), 0);       // tirado en el piso
+            HatAt(new Vector3(-7.2f, 0.31f, 7.9f), Quaternion.Euler(0, 0, 0), 1);         // sobre la tarima
+
+            // ---- serpentinas colgando de las vigas (terminan a 2,3 m)
+            var rs = new System.Random(12);
+            int streamer = 0;
+            foreach (var bz in new[] { 0f, 3f, 6f })
+                for (int i = 0; i < 5; i++)
+                {
+                    float x = -8f + (float)rs.NextDouble() * 16f; if (bz > 5f && x > 2f && x < 7f) x -= 6f; // no cuelgan frente a la barra
+                    var pts = new List<Vector3>(); float len = 0.35f + (float)rs.NextDouble() * 0.2f;
+                    for (int k = 0; k <= 24; k++) { float t = k / 24f, a = t * 14f; pts.Add(new Vector3(x + Mathf.Cos(a) * 0.035f, 2.8f - t * len, bz + 0.12f + Mathf.Sin(a) * 0.035f)); }
+                    MeshObj("Streamer", g, Tube($"streamer_{streamer++}", pts, 0.006f, 4), paper[(i + (int)bz) % paper.Length], Vector3.zero, Quaternion.identity, Vector3.one);
+                }
+
+            // ---- papel picado en el piso: mas cerca de las mesas y la tarima, menos en el centro (se barre al pasar)
+            var flakes = new List<(Vector3, float, float)>[cols.Length]; for (int i = 0; i < cols.Length; i++) flakes[i] = new List<(Vector3, float, float)>();
+            var rf = new System.Random(21);
+            var hot = new[] { new Vector3(-4.5f, 0, 2.6f), new Vector3(-6.8f, 0, 4.4f), new Vector3(7.6f, 0, 4.2f), new Vector3(-7.4f, 0, 7.6f), new Vector3(-4.2f, 0, 6.2f), new Vector3(-2.6f, 0, 8.8f) };
+            for (int i = 0; i < 900; i++)
+            {
+                Vector3 p;
+                if (i % 3 == 0) p = new Vector3(Mathf.Lerp(-hx + 0.2f, hx - 0.2f, (float)rf.NextDouble()), 0f, Mathf.Lerp(doorZ + 0.3f, backZ - 0.2f, (float)rf.NextDouble()));
+                else
+                {
+                    var c = hot[rf.Next(hot.Length)]; float r = Mathf.Sqrt((float)rf.NextDouble()) * 1.8f, a = (float)rf.NextDouble() * 6.283f;
+                    p = c + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                }
+                if (Mathf.Abs(p.x) > hx - 0.1f || p.z < doorZ + 0.15f || p.z > backZ - 0.1f) continue;
+                if (p.x > -6.0f && p.x < -8.9f + 3.0f && p.z > 7.4f) p.y = 0.245f; // sobre la tarima
+                p.y += 0.012f;
+                flakes[i % cols.Length].Add((p, (float)rf.NextDouble() * 360f, 0.03f + (float)rf.NextDouble() * 0.025f));
+            }
+            for (int i = 0; i < cols.Length; i++) MeshObj("Confetti", g, Flakes($"confetti_{i}", flakes[i]), paper[i], Vector3.zero, Quaternion.identity, Vector3.one);
+
+            // ---- botellas y vasos de plastico tirados (lejos de los recorridos)
+            var brown = Mat("Bottle_Brown", new Color(0.32f, 0.15f, 0.04f), 0.85f);
+            var cup = Mat("Cup_Red", new Color(0.8f, 0.1f, 0.1f), 0.5f);
+            Cyl("Bottle_Down", g, new Vector3(-6.2f, 0.035f, 8.0f), 0.035f, 0.24f, brown, Quaternion.Euler(0, 30, 90));
+            Cyl("Bottle_Down", g, new Vector3(-8.4f, 0.035f, 2.0f), 0.035f, 0.24f, brown, Quaternion.Euler(0, -60, 90));
+            Cyl("Cup_Down", g, new Vector3(-3.0f, 0.04f, 7.6f), 0.04f, 0.1f, cup, Quaternion.Euler(0, 10, 90));
+            Cyl("Cup_Down", g, new Vector3(8.1f, 0.04f, 2.6f), 0.04f, 0.1f, cup, Quaternion.Euler(0, 80, 90));
+            Cyl("Cup_Stand", g, new Vector3(-6.0f, 0.295f, 8.9f), 0.04f, 0.1f, cup);
+        }
+
+        // =====================================================================================================  barra y mesas
+        static void CounterClutter()
+        {
+            var g = Group("Clutter");
+            var glass = Mat("Glass_Clear", new Color(0.7f, 0.82f, 0.85f), 0.95f, 0.1f);
+            var beer = Glow("Beer", new Color(0.95f, 0.6f, 0.12f), 0.25f);
+            var brown = Mat("Bottle_Brown", new Color(0.32f, 0.15f, 0.04f), 0.85f);
+            var green = Mat("Bottle_Green", new Color(0.1f, 0.3f, 0.12f), 0.85f);
+            var ash = Mat("Ashtray", new Color(0.5f, 0.52f, 0.55f), 0.7f, 0.6f);
+            // barra (tapa a 1,08 m, de z 8,4 a 9,3): vasos boca abajo, balde con hielo y botellas, mani, servilletero
+            float top = 1.085f, bz = 9.12f;
+            for (int i = 0; i < 4; i++) Cyl("Glass_Upside", g, new Vector3(5.75f + i * 0.13f, top + 0.06f, bz), 0.04f, 0.12f, glass);
+            Cyl("Ice_Bucket", g, new Vector3(6.3f, top + 0.09f, bz - 0.05f), 0.11f, 0.18f, chrome);
+            Cyl("Bucket_Bottle", g, new Vector3(6.27f, top + 0.24f, bz - 0.07f), 0.028f, 0.2f, green, Quaternion.Euler(8, 0, -6));
+            Cyl("Bucket_Bottle", g, new Vector3(6.34f, top + 0.24f, bz - 0.02f), 0.028f, 0.2f, brown, Quaternion.Euler(-6, 0, 8));
+            Ball("Peanut_Bowl", g, new Vector3(2.95f, top + 0.02f, bz - 0.25f), new Vector3(0.18f, 0.06f, 0.18f), Mat("Bowl", new Color(0.6f, 0.15f, 0.1f), 0.5f));
+            Ball("Peanuts", g, new Vector3(2.95f, top + 0.045f, bz - 0.25f), new Vector3(0.14f, 0.03f, 0.14f), Mat("Peanuts", new Color(0.7f, 0.5f, 0.28f), 0.2f));
+            B("Napkin_Holder", g, new Vector3(3.4f, top + 0.06f, bz), new Vector3(0.14f, 0.12f, 0.06f), chrome);
+            B("Napkins", g, new Vector3(3.4f, top + 0.07f, bz), new Vector3(0.12f, 0.12f, 0.04f), Mat("Napkin", new Color(0.95f, 0.95f, 0.92f), 0.1f));
+            Cyl("Ashtray_Bar", g, new Vector3(3.75f, top + 0.012f, bz - 0.2f), 0.06f, 0.025f, ash);
+            // mesas (tapa a 0,82 m; la del vaso senuelo queda limpia para que el vaso se lea)
+            void Bottle(Vector3 p, Material m) { Cyl("Bottle", g, p + Vector3.up * 0.12f, 0.035f, 0.24f, m); Cyl("Bottle_Neck", g, p + Vector3.up * 0.28f, 0.013f, 0.08f, m); }
+            void Pint(Vector3 p, float fill)
+            {
+                Cyl("Pint", g, p + Vector3.up * 0.075f, 0.042f, 0.15f, glass);
+                if (fill > 0f) Cyl("Pint_Beer", g, p + Vector3.up * (0.004f + 0.07f * fill), 0.038f, 0.14f * fill, beer);
+            }
+            float tt = 0.825f;
+            Bottle(new Vector3(-4.3f, tt, 2.45f), brown); Bottle(new Vector3(-4.15f, tt, 2.75f), green); Pint(new Vector3(-4.55f, tt, 2.8f), 0.3f);
+            Cyl("Ashtray", g, new Vector3(-4.9f, tt + 0.012f, 2.75f), 0.06f, 0.025f, ash);
+            Bottle(new Vector3(-7.1f, tt, 4.2f), brown); Pint(new Vector3(-7.25f, tt, 4.6f), 0f);
+            Bottle(new Vector3(7.4f, tt, 4.05f), green); Bottle(new Vector3(7.55f, tt, 4.0f), brown); Pint(new Vector3(7.3f, tt, 4.45f), 0.6f);
+            Cyl("Bottle_Fallen", g, new Vector3(7.75f, tt + 0.035f, 4.35f), 0.035f, 0.24f, brown, Quaternion.Euler(0, 60, 90));
+            Cyl("Ashtray", g, new Vector3(7.95f, tt + 0.012f, 4.05f), 0.06f, 0.025f, ash);
+        }
+
+        // =====================================================================================================  afuera
+        static void Exterior(float hx, float doorZ, float doorX)
+        {
+            var g = Group("Exterior");
+            float outer = doorZ - 0.1f;
+            var iron = Mat("Iron_Dark", new Color(0.08f, 0.08f, 0.09f), 0.4f, 0.6f);
+            var galv = Mat("Galvanized", new Color(0.45f, 0.47f, 0.48f), 0.45f, 0.8f);
+            // ---- mugre bajo las ventanas y en el zocalo (marcas de agua sobre el revoque)
+            var grime = Mat("Facade_Grime", new Color(0.55f, 0.5f, 0.45f), 0.08f, 0f, Grime(), new Vector2(4f, 1f));
+            foreach (var x in new[] { doorX - 4.8f, doorX + 4.8f })
+                B("Stain", g, new Vector3(x, 0.78f, outer - 0.004f), new Vector3(1.6f, 0.55f, 0.002f), grime);
+            // ---- canio de desague y aire acondicionado con su goteo
+            Cyl("Downpipe", g, new Vector3(hx - 0.15f, 1.55f, outer - 0.1f), 0.05f, 3.1f, galv);
+            Cyl("Downpipe_Shoe", g, new Vector3(hx - 0.15f, 0.08f, outer - 0.2f), 0.05f, 0.22f, galv, Quaternion.Euler(-50f, 0f, 0f));
+            foreach (var y in new[] { 0.6f, 1.6f, 2.6f }) B("Pipe_Clamp", g, new Vector3(hx - 0.15f, y, outer - 0.06f), new Vector3(0.14f, 0.03f, 0.1f), iron);
+            var ac = new Vector3(doorX + 7.0f, 2.55f, outer - 0.25f);
+            B("AC_Unit", g, ac, new Vector3(0.8f, 0.5f, 0.4f), Mat("AC_Casing", new Color(0.78f, 0.78f, 0.75f), 0.3f));
+            Cyl("AC_Fan_Grille", g, ac + new Vector3(0.12f, 0f, -0.205f), 0.17f, 0.01f, Mat("AC_Grille", new Color(0.2f, 0.2f, 0.21f), 0.3f), Quaternion.Euler(90f, 0f, 0f));
+            foreach (var s in new[] { -1f, 1f }) B("AC_Bracket", g, ac + new Vector3(s * 0.3f, -0.28f, 0.05f), new Vector3(0.04f, 0.04f, 0.45f), iron);
+            Cyl("AC_Drip", g, ac + new Vector3(-0.3f, -0.4f, 0f), 0.006f, 0.3f, Mat("AC_Drip_Pipe", new Color(0.85f, 0.85f, 0.82f), 0.3f));
+            // ---- afiches pegados (uno encima de otro, torcidos) a la izquierda de la puerta
+            var posters = new[] { PosterCarnival(), PosterBeer(), PosterTango(), PosterFootball() };
+            var rp = new System.Random(31);
+            for (int i = 0; i < 4; i++)
+            {
+                float x = doorX - 7.6f + i * 0.5f, y = 1.35f + (float)rp.NextDouble() * 0.25f, ang = -6f + (float)rp.NextDouble() * 12f;
+                B("Street_Poster", g, new Vector3(x, y, outer - 0.004f - i * 0.002f), new Vector3(0.5f, 0.75f, 0.002f), Mat("Street_Poster_" + i, Color.white * 0.85f, 0.1f, 0f, posters[i]), Quaternion.Euler(0f, 0f, ang));
+            }
+            // ---- arbol de vereda (platano) con su cantero, lejos del recorrido hacia la camioneta
+            {
+                var t = Group("Street_Tree", g); var p = new Vector3(-5.6f, 0f, doorZ - 5.6f);
+                B("Tree_Pit", t, p + Vector3.up * 0.008f, new Vector3(1.1f, 0.016f, 1.1f), Mat("Soil", new Color(0.1f, 0.07f, 0.05f), 0.1f));
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    B("Pit_Edge", t, p + new Vector3(s * 0.55f, 0.03f, 0f), new Vector3(0.08f, 0.06f, 1.18f), Mat("Curb_Stone", new Color(0.5f, 0.48f, 0.45f), 0.15f));
+                    B("Pit_Edge", t, p + new Vector3(0f, 0.03f, s * 0.55f), new Vector3(1.18f, 0.06f, 0.08f), Mat("Curb_Stone", new Color(0.5f, 0.48f, 0.45f), 0.15f));
+                }
+                var bark = Mat("Bark", Color.white, 0.15f, 0f, Bark(), new Vector2(1f, 2f));
+                var trunk = Cyl("Trunk", t, p + new Vector3(0.05f, 1.6f, 0f), 0.15f, 3.2f, bark, Quaternion.Euler(0f, 0f, -3f)); trunk.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.On;
+                Cyl("Branch", t, p + new Vector3(0.5f, 3.3f, 0.2f), 0.08f, 1.4f, bark, Quaternion.Euler(20f, 0f, -40f));
+                Cyl("Branch", t, p + new Vector3(-0.4f, 3.4f, -0.2f), 0.07f, 1.3f, bark, Quaternion.Euler(-25f, 0f, 35f));
+                var leaves = Mat("Tree_Leaves", Color.white, 0.25f, 0f, Foliage(), new Vector2(3f, 3f));
+                var rt = new System.Random(8);
+                var leavesDark = Mat("Tree_Leaves_Dark", new Color(0.7f, 0.75f, 0.7f), 0.2f, 0f, Foliage(), new Vector2(3f, 3f));
+                for (int i = 0; i < 22; i++)
+                {   // copa irregular: muchos bollos chicos en un elipsoide achatado, mas oscuros abajo
+                    var d = RandomIn(rt); d.y *= 0.55f;
+                    var c = p + new Vector3(0.1f, 4.4f, 0f) + Vector3.Scale(d, new Vector3(1.7f, 1.3f, 1.6f));
+                    float s = 0.7f + (float)rt.NextDouble() * 0.7f;
+                    var leafBall = Ball("Canopy", t, c, new Vector3(s, s * 0.8f, s), d.y < 0f ? leavesDark : leaves, Quaternion.Euler(0f, (float)rt.NextDouble() * 360f, 0f));
+                    leafBall.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.On;
+                }
+                var col = new GameObject("Trunk_Collision"); col.transform.SetParent(t, false); col.transform.position = p + Vector3.up * 1f;
+                var cc = col.AddComponent<CapsuleCollider>(); cc.radius = 0.18f; cc.height = 2f;
+            }
+            // ---- bolsas de basura junto al contenedor
+            var bag = Mat("Trash_Bag", new Color(0.03f, 0.03f, 0.035f), 0.75f);
+            Ball("Trash_Bag", g, new Vector3(-9.2f, 0.25f, -4.9f), new Vector3(0.55f, 0.5f, 0.5f), bag);
+            Ball("Trash_Bag", g, new Vector3(-8.8f, 0.22f, -4.4f), new Vector3(0.5f, 0.44f, 0.48f), bag, Quaternion.Euler(0, 30, 10));
+            Ball("Trash_Bag", g, new Vector3(-9.0f, 0.6f, -4.7f), new Vector3(0.42f, 0.38f, 0.4f), bag);
+            // ---- charcos (vidrio mojado: reflejan el farol y los neones)
+            var puddle = Mat("Puddle", new Color(0.02f, 0.02f, 0.025f), 0.97f, 0.2f);
+            Cyl("Puddle", g, new Vector3(2.6f, 0.012f, doorZ - 4.4f), 0.5f, 0.002f, puddle, Quaternion.identity).transform.localScale = new Vector3(1.5f, 0.001f, 0.8f);
+            Cyl("Puddle", g, new Vector3(-2.2f, 0.012f, doorZ - 7.6f), 0.5f, 0.002f, puddle).transform.localScale = new Vector3(1.0f, 0.001f, 0.6f);
+            Cyl("Puddle", g, new Vector3(4.8f, 0.012f, doorZ - 10.5f), 0.5f, 0.002f, puddle).transform.localScale = new Vector3(2.2f, 0.001f, 1.1f);
+            // ---- autos estacionados en la vereda de enfrente
+            void Car(Vector3 p, float yaw, Color paint)
+            {
+                var c = Group("Parked_Car", g); c.position = p; c.rotation = Quaternion.Euler(0f, yaw, 0f);
+                var body = Mat("Car_Paint_" + ColorUtility.ToHtmlStringRGB(paint), paint, 0.7f, 0.3f);
+                var glassC = Mat("Car_Glass", new Color(0.03f, 0.04f, 0.06f), 0.95f, 0.3f);
+                var tire = Mat("Tire", new Color(0.04f, 0.04f, 0.045f), 0.15f);
+                Vector3 P(float x, float y, float z) => c.TransformPoint(new Vector3(x, y, z));
+                var r = c.rotation;
+                B("Body", c, P(0f, 0.55f, 0f), new Vector3(4.1f, 0.6f, 1.72f), body, r);
+                B("Cabin", c, P(-0.25f, 1.1f, 0f), new Vector3(2.1f, 0.52f, 1.56f), body, r);
+                B("Glass_Side", c, P(-0.25f, 1.12f, 0f), new Vector3(1.95f, 0.38f, 1.58f), glassC, r);
+                B("Glass_Front", c, P(0.83f, 1.08f, 0f), new Vector3(0.05f, 0.42f, 1.46f), glassC, r * Quaternion.Euler(0f, 0f, 35f));
+                B("Bumper_F", c, P(2.08f, 0.38f, 0f), new Vector3(0.1f, 0.16f, 1.76f), iron, r);
+                B("Bumper_R", c, P(-2.08f, 0.38f, 0f), new Vector3(0.1f, 0.16f, 1.76f), iron, r);
+                foreach (var sx in new[] { -1.35f, 1.35f }) foreach (var sz in new[] { -0.82f, 0.82f })
+                        Cyl("Wheel", c, P(sx, 0.32f, sz), 0.32f, 0.2f, tire, r * Quaternion.Euler(90f, 0f, 0f));
+                foreach (var sz in new[] { -0.65f, 0.65f })
+                {
+                    B("Tail", c, P(-2.07f, 0.65f, sz), new Vector3(0.04f, 0.12f, 0.25f), Glow("Car_Tail_Off", new Color(0.6f, 0.05f, 0.04f), 0.5f), r);
+                    B("Head", c, P(2.07f, 0.65f, sz), new Vector3(0.04f, 0.12f, 0.28f), Mat("Car_Head_Off", new Color(0.8f, 0.8f, 0.75f), 0.9f), r);
+                }
+                Solid(c, P(0f, 0.75f, 0f), new Vector3(4.2f, 1.5f, 1.8f), r);
+            }
+            Car(new Vector3(-7.5f, 0f, -18.9f), 0f, new Color(0.15f, 0.32f, 0.36f));
+            Car(new Vector3(7.8f, 0f, -18.9f), 180f, new Color(0.42f, 0.1f, 0.1f));
+            Car(new Vector3(14.5f, 0f, -18.9f), 0f, new Color(0.7f, 0.68f, 0.62f));
+            // ---- azotea: tanque de agua y respiraderos (se ven desde lejos y en la vista general)
+            {
+                var roofY = 3.12f; var p = new Vector3(-5.5f, roofY, 6.5f);
+                var tank = Mat("Water_Tank", new Color(0.18f, 0.2f, 0.22f), 0.35f);
+                foreach (var sx in new[] { -0.5f, 0.5f }) foreach (var sz in new[] { -0.5f, 0.5f }) B("Tank_Leg", g, p + new Vector3(sx, 0.3f, sz), new Vector3(0.06f, 0.6f, 0.06f), iron);
+                Cyl("Tank", g, p + Vector3.up * 1.15f, 0.7f, 1.1f, tank);
+                Cyl("Tank_Lid", g, p + Vector3.up * 1.74f, 0.72f, 0.08f, tank);
+                Cyl("Vent", g, new Vector3(3.5f, roofY + 0.4f, 4.0f), 0.12f, 0.8f, galv);
+                Ball("Vent_Cap", g, new Vector3(3.5f, roofY + 0.85f, 4.0f), new Vector3(0.36f, 0.14f, 0.36f), galv);
+                B("Roof_Parapet_Front", g, new Vector3(0f, roofY + 0.25f, outer + 0.05f), new Vector3(hx * 2f + 0.4f, 0.5f, 0.2f), Mat("Parapet", new Color(0.2f, 0.17f, 0.15f), 0.15f));
+            }
+        }
+
+        // =====================================================================================================  bruma
+        static void Haze()
+        {
+            var g = Group("Haze");
+            var cone = OpenCone();
+            void Shaft(string n, Vector3 apex, Vector3 target, float radius, Material m)
+            {
+                var dir = target - apex; float len = dir.magnitude;
+                MeshObj(n, g, cone, m, apex, Quaternion.FromToRotation(Vector3.down, dir.normalized), new Vector3(radius, len, radius));
+            }
+            var warm = HazeMat("Haze_Warm", Tungsten, 0.07f);
+            var warmSoft = HazeMat("Haze_Warm_Soft", Tungsten, 0.045f);
+            var magenta = HazeMat("Haze_Magenta", new Color(0.85f, 0.25f, 1f), 0.08f);
+            var sodium = HazeMat("Haze_Sodium", Sodium, 0.05f);
+            Shaft("Shaft_Bar_A", new Vector3(3.2f, 2.9f, 8.3f), new Vector3(3.2f, 1.08f, 7.6f), 0.9f, warm);
+            Shaft("Shaft_Bar_B", new Vector3(5.8f, 2.9f, 8.3f), new Vector3(5.8f, 1.08f, 7.6f), 0.9f, warm);
+            foreach (var p in new[] { new Vector3(-4.2f, 2.0f, 6.2f), new Vector3(-4.5f, 2.0f, 2.6f), new Vector3(-6.8f, 2.0f, 4.4f), new Vector3(7.6f, 2.0f, 4.2f) })
+                Shaft("Shaft_Pendant", p + Vector3.down * 0.05f, new Vector3(p.x, 0.82f, p.z), 0.95f, warmSoft);
+            Shaft("Shaft_Karaoke", new Vector3(-7f, 2.85f, 6.6f), new Vector3(-7.4f, 0.25f, 8.6f), 1.5f, magenta);
+            Shaft("Shaft_Street", new Vector3(3.45f, 4.15f, -8.3f), new Vector3(2.2f, 0f, -9.8f), 3.0f, sodium);
+            // polvo en suspension que brilla al cruzar la luz de la barra
+            void Dust(string n, Vector3 center, Vector3 size, float rate, Color c)
+            {
+                var go = new GameObject(n); go.transform.SetParent(g, false); go.transform.position = center;
+                var ps = go.AddComponent<ParticleSystem>();
+                var main = ps.main; main.loop = true; main.prewarm = true; main.startLifetime = 9f; main.startSpeed = 0f;
+                main.startSize = new ParticleSystem.MinMaxCurve(0.005f, 0.011f); main.maxParticles = 400; main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.startColor = c; main.playOnAwake = true;
+                var em = ps.emission; em.rateOverTime = rate;
+                var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = size;
+                var noise = ps.noise; noise.enabled = true; noise.strength = 0.06f; noise.frequency = 0.25f; noise.scrollSpeed = 0.05f;
+                var col = ps.colorOverLifetime; col.enabled = true;
+                var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                    new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.25f), new GradientAlphaKey(1f, 0.75f), new GradientAlphaKey(0f, 1f) });
+                col.color = gr;
+                var r = go.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = HazeMat("Dust_Mote", Color.white, 0.9f, SoftDot());
+                r.renderMode = ParticleSystemRenderMode.Billboard; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
+            }
+            Dust("Dust_Bar", new Vector3(4.5f, 1.95f, 8.2f), new Vector3(3.8f, 1.5f, 1.0f), 7f, new Color(1f, 0.8f, 0.55f, 0.55f));
+                    }
+    }
+}

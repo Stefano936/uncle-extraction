@@ -7,6 +7,10 @@ namespace UncleExtraction
 {
     /// Verificacion visual en la build (solo pruebas; sin argumentos no hace nada):
     /// -ueShot archivo.png@s (repetible): captura a los s segundos de cargada la escena de juego;
+    ///   archivo.png@closed+s: s segundos despues de que las puertas de la camioneta quedan cerradas (fase replicada Closed,
+    ///   la misma que dispara el remate: sirve en anfitrion e invitado; sesion 22, UE-13);
+    /// -ueShotFaceVan: en las capturas @closed gira la camara local hacia la parte de atras de la camioneta. No mueve al
+    ///   jugador (en red lo simula el anfitrion) y la ronda ya esta ganada: no cambia el resultado.
     /// -ueShotMenu archivo.png@s: captura del menu (sin escena de juego);
     /// -ueForceAttack slap|push|kick|shake@s (repetible, anfitrion): fuerza ese ataque a los s segundos, para capturar
     ///   la preparacion. No cambia reglas: es lo mismo que el boton «Forzar ataque» del panel de depuracion.
@@ -41,7 +45,8 @@ namespace UncleExtraction
             for (int i = 0; i < a.Length - 1; i++) if (a[i] == "-ueShotMenu") StartCoroutine(Capture(Parse(a[i + 1], 2f), false));
             for (int i = 0; i < a.Length - 1; i++)
             {
-                if (a[i] == "-ueShot") StartCoroutine(Capture(Parse(a[i + 1], 3f), true));
+                if (a[i] == "-ueShot" && a[i + 1].Contains("@closed")) StartCoroutine(CaptureClosed(a[i + 1]));
+                else if (a[i] == "-ueShot") StartCoroutine(Capture(Parse(a[i + 1], 3f), true));
                 if (a[i] == "-ueForceAttack") StartCoroutine(Force(Parse(a[i + 1], 5f)));
                 if (a[i] == "-ueFrames") StartCoroutine(Frames(a[i + 1]));
                 if (a[i] == "-uePose") StartCoroutine(Pose(a[i + 1]));
@@ -64,6 +69,37 @@ namespace UncleExtraction
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(p.file);
             Debug.Log($"[Shot] {p.file} a los {p.at:0.0} s");
+        }
+
+        IEnumerator CaptureClosed(string spec)
+        {
+            int at = spec.LastIndexOf("@closed", StringComparison.Ordinal);
+            string file = spec.Substring(0, at), rest = spec.Substring(at + "@closed".Length).TrimStart('+');
+            float delay = float.TryParse(rest, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0.25f;
+            bool face = QaArgs.Has("-ueShotFaceVan");
+            yield return WaitGame(0f);
+            VanDoors doors = null;
+            while (!doors || doors.CurrentPhase != VanDoors.Phase.Closed) { doors = VanDoors.Instance; yield return null; }
+            float t0 = Time.unscaledTime;
+            Debug.Log($"[Shot] puertas cerradas: {file} en {delay:0.00} s");
+            while (Time.unscaledTime - t0 < delay)
+            {
+                if (face) FaceVan(doors);
+                yield return null;
+            }
+            if (face) FaceVan(doors);
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(file);
+            var pc = PlayerControls.Local;
+            Debug.Log($"[Shot] {file} a {Time.unscaledTime - t0:0.00} s del cierre; jugador local en {(pc ? pc.transform.position.ToString("F2") : "-")}, remate={VanFinale.Playing}");
+        }
+
+        static void FaceVan(VanDoors doors)
+        {
+            var pc = PlayerControls.Local; var motor = pc ? pc.GetComponent<PlayerMotor>() : null;
+            if (!motor) return;
+            Vector3 eye = motor.EyePosition, to = doors.closePoint + Vector3.up * 0.3f - eye, f = new Vector3(to.x, 0f, to.z);
+            motor.SetYawPitch(Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, -Mathf.Atan2(to.y, f.magnitude) * Mathf.Rad2Deg);
         }
 
         /// -ueFaceAngle grados: desde donde mirar (0 = frente logico del tio, 180 = espalda).

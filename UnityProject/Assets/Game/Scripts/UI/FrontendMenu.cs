@@ -60,6 +60,10 @@ namespace UncleExtraction
             var title = Ui.Label(canvas.transform, "Title", "UNCLE EXTRACTION", 112, Ui.Text, TextAnchor.UpperLeft, true);
             title.fontSize = title.resizeTextMaxSize = 112; title.resizeTextMinSize = 72; // logo: no crece con el tamaño de texto
             title.rectTransform.offsetMin = new Vector2(Ui.Margin, 0); title.rectTransform.offsetMax = new Vector2(-Ui.Margin, -Ui.Margin);
+            // sesion 23: logo con eco ambar desplazado (estilo cartel de bar) y sombra profunda; el texto y su caja no cambian
+            foreach (var fx in title.GetComponents<Shadow>()) Destroy(fx);
+            var echo = title.gameObject.AddComponent<Shadow>(); echo.effectColor = new Color(Ui.Focus.r, Ui.Focus.g, Ui.Focus.b, 0.95f); echo.effectDistance = new Vector2(5f, -5f);
+            var depth = title.gameObject.AddComponent<Shadow>(); depth.effectColor = new Color(0.02f, 0.03f, 0.04f, 0.85f); depth.effectDistance = new Vector2(10f, -10f);
             var tag = Ui.Label(canvas.transform, "Tagline", "", Ui.FontSection, Ui.Focus, TextAnchor.UpperLeft);
             var ver = Ui.Label(canvas.transform, "Version", $"v{GameVersion.Number} · protocolo {GameVersion.Protocol}", Ui.FontHud - 4, Ui.Muted, TextAnchor.LowerRight); // diagnostico (sesion 17)
             ver.rectTransform.offsetMin = new Vector2(0, 12); ver.rectTransform.offsetMax = new Vector2(-16, 0);

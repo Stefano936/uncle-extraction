@@ -694,8 +694,8 @@
   },
   {
    "key": "report.summary",
-   "en": "EXTRACTION REPORT  ·  Time {time}  ·  Falls {falls}",
-   "es_UY": "PARTE DE EXTRACCIÓN  ·  Tiempo {time}  ·  Caídas {falls}"
+   "en": "EXTRACTION REPORT  ·  Time {time}  ·  Falls {falls}",
+   "es_UY": "PARTE DE EXTRACCIÓN  ·  Tiempo {time}  ·  Caídas {falls}"
   },
   {
    "key": "report.close_call",

@@ -1,5 +1,27 @@
 # Estado del proyecto
 
+## Sesión 23 · pasada estética · rama `claude/s23-estetica`
+
+Sobre `66b7e1c`. Detalle, criterios y capturas antes/después en [docs/ESTETICA_S23.md](docs/ESTETICA_S23.md) y `docs/capturas/sesion23/`.
+
+- **Ambientación** (`Editor/BarAmbience.cs`, nuevo; se arma desde `BarDressing.Apply`): ventanas a la calle con persianas, toldos y neón ABIERTO; sillas, rockola, perchero, planta, ventiladores; afiches, pizarrón del día, tele con fútbol, reloj a las 4:05, trofeos; restos del cumpleaños (guirnaldas, cartel «FELIZ CUMPLE, TÍO», globos, torta, gorros, serpentinas, papel picado); vajilla sobre barra y mesas (la mesa del vaso señuelo queda limpia); fachada y vereda con árbol, autos estacionados, bolsas, charcos, tanque y equipo de aire; haces de luz (`Haze.shader`) y polvo en suspensión. 519 piezas, 8 colisiones estáticas, 6 luces sin sombra. Movimiento ambiental local (`AmbientMotion`), respeta «reducir movimiento».
+- **Tío**: corregido el sentido de las caras de `Tube` en `UncleHead.cs` (cejas, bigote, labio y peinado se veían huecos); pelo nuevo como casquete continuo (`HairShell`) con mechones y patillas.
+- **Interfaz**: sombra en títulos grandes (`Ui.Label`) y logo del menú con eco ámbar y sombra de profundidad. Medidas sin cambios.
+- **Sin cambios** en física, red, sockets, puertas, rampa, zona ni identificadores.
+
+| Comprobación (build `Builds/UncleExtraction_S23`, Mono release) | Resultado |
+| --- | --- |
+| Regeneración de escenas y build | PASS, 0 errores |
+| EditMode completo | 84 PASS, 0 FAIL, 1 omitida (85) |
+| Ronda solo con autopiloto `drag` / `cart` (localhost, puerto 7795) | PASS / PASS: 34,1 s y 33,5 s, tío asegurado, puertas cerradas, 0 excepciones |
+| PlayMode dirigido (cabeza, ruta, geometría, flujo, UI, puertas; 42 casos) | 41 PASS, 1 FAIL intermitente: `Bot_CartPlan_UncleAtTheDoor_StillUsesTheStrap(-1.2)` en PhysicsLab (sin correa en 90 s; escena sin ambientación nueva). Repetida sola: 6/6 PASS (22,8 s en ese caso). Registros `.local-setup/logs/unity/s23_playmode2` y `s23_playmode3` |
+| Condición del equipo | Autopilotos y capturas con ventana: 15:56–15:58, antes del reposo con pantalla apagada (16:18:57, evento 506). Los dos PlayMode (16:26–16:40) corrieron en batch sin gráficos con el equipo en reposo; la intermitencia puede venir de ahí |
+| Recorrido de cámara, menú y primeros planos del tío | Revisado a ojo (capturas) |
+| Red multi-proceso, `ui_audit.ps1`, `perf_bench.ps1` en Iris Xe, prueba humana | NOT_RUN |
+
+**Próxima acción de esta rama:** PlayMode completo; vigilar la intermitencia del bot de carrito con el tío adentro junto a la puerta en PhysicsLab; correr `ui_audit.ps1` y `perf_bench.ps1`; luego la camisa del tío (marcas de costura) y la escala de baldosas, coordinando con el PR #28 de Mateo.
+
+
 ## `main` final de la sesión 20 · `a793e8c`
 
 `main` = `a793e8c936d166f36ef027c08858e9a08b6216b0`: PR #5 (mando para códigos Relay, Mateo), #6 (auditoría técnica), #7 (entorno) y #8 (cabeza del tío y menú). Stefano aprobó visualmente #7 y #8 tras probar la build S20.

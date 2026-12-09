@@ -456,6 +456,34 @@ namespace UncleExtraction.Tests
             Assert.AreEqual(RoundState.Success, round.State, $"el bot tiene que meterlo y cerrar (motivo '{van.BlockReason()}', jugador {Me})");
         }
 
+        /// Sesion 22 (capturas del cierre, UE-13): la luz de relleno del tio se pone del lado de la camara. Con el tio adentro,
+        /// la cabeza hacia la abertura, quedaba afuera de las puertas cerradas y dejaba una mancha blanca en las hojas justo en
+        /// el remate. Con la abertura libre tiene que seguir encendida; cerradas las puertas, apagarse.
+        [UnityTest]
+        public IEnumerator CharacterFill_DoesNotShineThroughTheClosedVanDoors()
+        {
+            var fill = Object.FindAnyObjectByType<CharacterFill>();
+            if (!fill) Assert.Ignore("sin luz de relleno del tio: solo el bar la tiene");
+            Quaternion lying = Quaternion.LookRotation(Vector3.up, Vector3.forward); // cabeza hacia la abertura
+            Vector3 pelvisLocal = body.transform.InverseTransformPoint(body.pelvis.position);
+            Vector3 pel = new Vector3(L.vanAxisX, zone.transform.position.y - 0.85f + 0.36f, L.vanRearZ - 1.1f);
+            body.TeleportTo(pel - lying * pelvisLocal, lying); body.SetFallen("prueba");
+            Place(L.CloseStand(1f), 180f);
+            for (float t = 0; t < 4f && (t < 0.5f || van.BlockReason() != ""); t += Time.deltaTime) { LookAt(van.closePoint); yield return null; } // hasta que se asiente
+            Assert.AreEqual("", van.BlockReason(), $"armado: el tio entero adentro y la abertura libre (adentro={zone.AllPointsInside}, pecho {body.ChestPosition}, cabeza {body.head.position})");
+            Assert.Greater(fill.transform.position.z, van.closePoint.z + 0.1f, $"armado: la luz cae del lado de afuera de las puertas (luz {fill.transform.position}, pecho {body.ChestPosition})");
+            Assert.IsFalse(fill.Blocked, "con las puertas abiertas la luz llega al tio por la abertura");
+            Assert.AreEqual(1f, fill.Visibility, 1e-3f);
+
+            yield return CloseFromOutside(6f);
+            Assert.IsTrue(zone.Secured, $"no se pudo cerrar (motivo '{van.BlockReason()}')");
+            yield return new WaitForSecondsRealtime(CharacterFill.Fade + 0.2f);
+            Debug.Log($"[Stuck] luz de relleno con las puertas cerradas: luz {fill.transform.position}, tapada={fill.Blocked}, visible={fill.Visibility:0.00}");
+            Assert.IsTrue(fill.Blocked, "las hojas cerradas quedan entre el tio y la luz");
+            Assert.AreEqual(0f, fill.Visibility, 1e-3f, "la luz no tiene que alumbrar la cara de afuera de las puertas");
+            Assert.IsFalse(fill.GetComponent<Light>().enabled);
+        }
+
         /// Medicion (no criterio): par y fuerza en el borde con que la puerta del bar se cierra sola desde 45 grados.
         [UnityTest]
         public IEnumerator Measure_BarDoorClosingForce()
