@@ -369,6 +369,19 @@ namespace UncleExtraction
 
         // ---------- arrastre del tio por una ruta ----------
         int wp;
+        bool besideVanLogged;
+
+        /// El punto a tomar esta dentro de la camioneta y el jugador afuera, al costado de la caja o de una hoja abierta: hay que
+        /// rodear por detras. Devuelve el proximo punto del rodeo (primero alejarse hacia atras, despues ir al eje frente a la rampa).
+        bool BesideVanFor(GrabSocket target, out Vector3 around)
+        {
+            around = Vector3.zero;
+            float off = Me.x - L.vanAxisX;
+            if (target.Position.z > L.vanRearZ + 0.2f || Mathf.Abs(off) < 1.0f || Me.z > L.vanRearZ + 2.4f) return false;
+            around = Me.z < L.vanRearZ + 1.6f ? new Vector3(L.vanAxisX + Mathf.Sign(off) * Mathf.Max(Mathf.Abs(off), 1.7f), 0f, L.vanRearZ + 2.0f)
+                                               : new Vector3(L.vanAxisX, 0f, L.vanRearZ + 2.0f);
+            return true;
+        }
 
         /// Un frame de arrastre. 'path' es la ruta del tio; 'finalStand' donde se para el jugador en el ultimo tramo.
         bool pushingIn;
@@ -391,6 +404,15 @@ namespace UncleExtraction
                 SetHold(1, false);
                 var target = BestFreeUncleSocket(null);
                 if (!target && unreachable.Count > 0) { unreachable.Clear(); target = BestFreeUncleSocket(null); } // todos descartados: volver a intentar, no quedarse quieto
+                if (target && BesideVanFor(target, out Vector3 around))
+                {   // Sesion 22: el tio adentro y el jugador al costado de la caja: lo buscaba a traves de la pared (4 min en la
+                    // Ruta estrecha). Como una persona: volver detras de la camioneta y entrar por la rampa.
+                    if (!besideVanLogged) { besideVanLogged = true; Log($"al costado de la camioneta en {Me} con el tio adentro: vuelve detras de la rampa"); }
+                    SetHold(0, false); LabInput.Simulated[(int)Act.Crouch] = false;
+                    LookAt(around + Vector3.up * 1.5f); MoveWorld(around - Me);
+                    yield return null; yield break;
+                }
+                besideVanLogged = false;
                 if (target) ApproachAndGrab(0, target, LabBalance.GrabReach - 0.35f);
                 yield return null;
                 if (Holding(0)) Log($"agarra {Held(0).socketId} con la izquierda");
@@ -455,7 +477,7 @@ namespace UncleExtraction
         /// Ya esta adentro: soltar (Q), salir por un costado, pararse fuera de la franja de las puertas y mantener E (GDD 03).
         IEnumerator CloseStep()
         {
-            Status = "cerrando la camioneta";
+            Status = "cerrando la camioneta"; pushingIn = false; // ya no lo acomoda: al salir por la abertura su cuerpo vuelve a contar
             if (Holding(0) || Holding(1)) { Log("tio adentro de la camioneta: suelta (Q) y sale a cerrar"); Idle(); yield return Tap(Act.ReleaseAll); yield break; }
             var van = VanDoors.Instance;
             float side = body.pelvis.position.x > L.vanAxisX ? -0.8f : 0.8f;
@@ -484,8 +506,15 @@ namespace UncleExtraction
         {
             var van = VanDoors.Instance; if (!van) return false;
             string why = van.BlockReason();
-            return why.StartsWith("van.part_outside") || why == "van.stuck";
+            if (why.StartsWith("van.part_outside") || why == "van.stuck") return true;
+            // Sesion 22: subiendo a acomodarlo, el propio jugador entra en la abertura y el motivo pasa a ser «hay alguien en la
+            // puerta»: salia a cerrar, volvia el motivo de antes y entraba otra vez (4 min en la Ruta estrecha). Mientras lo
+            // acomoda, su propio cuerpo en la abertura no cuenta.
+            return pushingIn && why == "van.player_in_door" && InVanDoorway(van);
         }
+
+        bool InVanDoorway(VanDoors van) =>
+            Mathf.Abs(Me.z - van.doorwayCenter.z) < van.doorwayHalf.z + 0.45f && Mathf.Abs(Me.x - van.doorwayCenter.x) < van.doorwayHalf.x + 0.45f;
 
         /// Carrera por un mismo punto (especificacion 05): dos jugadores apuntan al cinturon y aprietan en el mismo instante
         /// de reloj (-ueRaceAt, ms Unix). El anfitrion debe crear un solo agarre y responder SocketBusy al otro.
