@@ -423,6 +423,39 @@ namespace UncleExtraction.Tests
             Assert.IsTrue(cart.IsStrapped, "sin soltar al tio");
         }
 
+        /// Sesion 22 (Ruta estrecha, 4 min sin cerrar): el tio entro de pies hacia la cabina y la cabeza quedo en la abertura. El
+        /// bot alternaba entre entrar a acomodarlo y salir a cerrar (su propio cuerpo en la abertura tapaba el motivo) y despues lo
+        /// buscaba desde el costado de la caja, a traves de la pared. Desde la rampa o desde el costado tiene que meterlo y cerrar.
+        [UnityTest]
+        public IEnumerator Bot_UncleInVanWithHeadOut_TucksHimIn_AndCloses([Values(false, true)] bool fromBeside)
+        {
+            if (!body.Articulated) Assert.Ignore("cuerpo central (una capsula): no tiene una cabeza separada que asome");
+            var auto = Object.FindAnyObjectByType<LabAutopilot>();
+            Quaternion lying = Quaternion.LookRotation(Vector3.up, Vector3.forward); // cabeza hacia la abertura
+            Vector3 pelvisLocal = body.transform.InverseTransformPoint(body.pelvis.position);
+            string before = "";
+            foreach (var dz in new[] { 0.69f, 0.68f, 0.67f, 0.7f, 0.66f })
+            {   // tio adentro (torso, pelvis y hombros) con la cabeza en la franja que barren las hojas: la ventana mide pocos cm
+                Vector3 pel = new Vector3(L.vanAxisX - 0.66f, zone.transform.position.y - 0.85f + 0.36f, L.vanRearZ - dz);
+                body.TeleportTo(pel - lying * pelvisLocal, lying); body.SetFallen("prueba");
+                Place(new Vector3(L.vanAxisX + 0.5f, 0.15f, L.vanRearZ + 2.6f), 180f);
+                yield return new WaitForSeconds(1f);
+                before = van.BlockReason();
+                Debug.Log($"[Stuck] armado a {dz:0.00} m: '{before}' adentro={zone.AllPointsInside} cabeza {(body.head ? body.head.position : Vector3.zero)}");
+                if (zone.AllPointsInside && before.StartsWith("van.part_outside")) break;
+            }
+            Assert.IsTrue(zone.AllPointsInside && before.StartsWith("van.part_outside"), $"armado: la cabeza tiene que asomar por la abertura (motivo '{before}', cabeza en {(body.head ? body.head.position : Vector3.zero)})");
+            Debug.Log($"[Stuck] cabeza en la abertura: '{before}', pelvis {body.pelvis.position}, cabeza {(body.head ? body.head.position : Vector3.zero)}");
+            Place(fromBeside ? new Vector3(L.vanAxisX + 1.57f, 0f, L.vanRearZ - 0.8f) : new Vector3(L.vanAxisX + 0.3f, 0.15f, L.vanRearZ + 1.65f), 180f);
+            yield return null;
+            auto.StartRun(AutopilotMode.Drag);
+            float t0 = Time.time;
+            while (Time.time - t0 < 45f && round.State == RoundState.Running) yield return null;
+            auto.DumpIfUnfinished($"cabeza en la abertura, {(fromBeside ? "desde el costado" : "desde la rampa")}");
+            Debug.Log($"[Stuck] bot con la cabeza en la abertura ({(fromBeside ? "costado" : "rampa")}): {round.State} en {Time.time - t0:0.0} s, motivo '{van.BlockReason()}', jugador {Me} [{Fps}]");
+            Assert.AreEqual(RoundState.Success, round.State, $"el bot tiene que meterlo y cerrar (motivo '{van.BlockReason()}', jugador {Me})");
+        }
+
         /// Medicion (no criterio): par y fuerza en el borde con que la puerta del bar se cierra sola desde 45 grados.
         [UnityTest]
         public IEnumerator Measure_BarDoorClosingForce()
