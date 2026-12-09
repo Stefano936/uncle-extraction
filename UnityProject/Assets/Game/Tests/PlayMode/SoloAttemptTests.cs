@@ -109,6 +109,20 @@ namespace UncleExtraction.Tests
             finally { Object.Destroy(go); }
         }
 
+        /// Sesion 22: con el tio en la puerta y el carrito esperando adentro, el bot de carrito lo llevaba a mano a la camioneta.
+        [UnityTest]
+        public IEnumerator Bot_CartPlan_UncleAtTheDoor_StillUsesTheStrap([Values(1.0f, -1.2f)] float fromDoor)
+        {
+            var L = LevelLayout.Current; var crb = cart.GetComponent<Rigidbody>();
+            crb.position = L.cartOpenSpot; cart.transform.position = L.cartOpenSpot;
+            body.TeleportTo(new Vector3(L.doorX, 0f, L.doorZ + fromDoor), Quaternion.Euler(0f, 180f, 0f));
+            yield return new WaitForFixedUpdate();
+            float start = Time.time; auto.StartRun(AutopilotMode.Cart);
+            while (Time.time - start < 90f && cart.StrapCount == 0 && round.State == RoundState.Running) yield return null;
+            Debug.Log($"[Solo] {Scene} tio a {fromDoor:0.0} m de la puerta: correas={cart.StrapCount} ronda={round.State} en {Time.time - start:0.0}s");
+            Assert.Greater(cart.StrapCount, 0, $"con plan de carrito tiene que atarlo (ronda {round.State}, tio en {body.pelvis.position}, '{auto.Status}')");
+        }
+
         [UnityTest] public IEnumerator SoloAttempt_Drag_Normal_Succeeds() => Attempt(AutopilotMode.Drag, Difficulty.Normal);
         [UnityTest] public IEnumerator SoloAttempt_Drag_Hard_Succeeds() => Attempt(AutopilotMode.Drag, Difficulty.Hard);
 
