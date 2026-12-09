@@ -23,6 +23,7 @@ Sobre `main` `14f15f3` (PR #36 fusionado).
 | Build Windows Mono release `Builds/UncleExtraction_S24` | PASS, 0 errores, 0 advertencias de C# |
 | `ui_audit` 720p con la build S23 (antes de los cambios) | 18 pantallas, 0 problemas |
 | `ui_audit` 720p con la build S24 | 18 pantallas, 0 problemas; antes/después en `docs/capturas/sesion24/ventanas_antes_despues.jpg` (arriba antes) |
+| EditMode completo (S24) | PASS 84/85, 1 omitida, 0 fallas |
 | PlayMode, red, `ui_audit` completo (5 aspectos × 3 tamaños) | NOT_RUN: otra sesión verifica `main` y ocupa puertos y CPU; se corre al liberarse |
 
 **Fuera de esta rama:** camisa del tío y baldosas, porque el PR #28 (abierto) cambia el modelo del tío, sus materiales y las texturas del piso.
