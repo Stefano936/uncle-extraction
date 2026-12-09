@@ -40,7 +40,7 @@ El generador de tubos de `UncleHead` armaba los triángulos con el orden inverti
 | Recorrido de cámara `-ueCamTour` y primeros planos del tío | Revisado a ojo; comparaciones en `docs/capturas/sesion23/` |
 | EditMode completo | PASS 84/85, 1 omitida |
 | Autopiloto solo `drag` y `cart` | PASS (34,1 s y 33,5 s, 0 excepciones) |
-| PlayMode dirigido | BLOCKED por puerto 7790 ocupado por otra sesión; repetir |
+| PlayMode dirigido (42 casos) | 41 PASS + 1 FAIL intermitente del bot de carrito en PhysicsLab; repetida sola 6/6 PASS |
 | Prueba humana, rendimiento en Iris Xe, red | NOT_RUN |
 
 ## Pendientes visuales (siguiente pasada)
