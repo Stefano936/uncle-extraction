@@ -77,6 +77,38 @@ namespace UncleExtraction.Tests
             Assert.AreEqual(0, GrabRegistry.Count, "asegurar suelta todos los agarres");
         }
 
+        /// Sesion 22: con la manija de la puerta en la mano en lugar del tio, el bot se quedaba "arrastrando" hasta el final.
+        [UnityTest]
+        public IEnumerator Bot_HoldingSomethingElse_LetsGo_AndTakesTheUncleAgain()
+        {
+            npc.brainEnabled = false;
+            var hands = PlayerControls.Local.GetComponent<PlayerHands>();
+            bool HasUncle() => hands.HeldSocket(0) is GrabSocket a && a && body.Owns(a.body) || hands.HeldSocket(1) is GrabSocket b && b && body.Owns(b.body);
+            var go = new GameObject("OtraCosa"); go.SetActive(false);
+            var rb = go.AddComponent<Rigidbody>(); rb.isKinematic = true;
+            var other = go.AddComponent<GrabSocket>(); other.socketId = "otra_cosa"; other.body = rb;
+            try
+            {
+                auto.StartRun(AutopilotMode.Drag);
+                for (float t = 0; t < 20f && auto.Status != "arrastrando"; t += Time.deltaTime) yield return null;
+                Assert.AreEqual("arrastrando", auto.Status, "el bot deberia haber agarrado al tio");
+                yield return new WaitForFixedUpdate();
+                foreach (int h in new[] { 0, 1 }) { var l = GrabRegistry.Find(hands, h); if (l != null) GrabRegistry.Release(l.id, ReleaseReason.Released); }
+                go.transform.position = hands.HandOrigin(1); go.SetActive(true);
+                Assert.AreEqual(GrabResult.Ok, hands.ForceGrab(1, other));
+                yield return new WaitForFixedUpdate(); yield return null;
+                float since = Time.time, ok = 0f; // medio segundo seguido arrastrando al tio, sin lo otro en la mano
+                while (Time.time - since < 15f && ok < 0.5f)
+                {
+                    ok = hands.HeldSocketId(0) != "otra_cosa" && hands.HeldSocketId(1) != "otra_cosa" && HasUncle() && auto.Status == "arrastrando" ? ok + Time.deltaTime : 0f;
+                    yield return null;
+                }
+                Assert.GreaterOrEqual(ok, 0.5f, $"tiene que soltar lo ajeno y volver a arrastrar al tio (manos {hands.HeldSocketId(0)}/{hands.HeldSocketId(1)}, '{auto.Status}')");
+                Debug.Log($"[Solo] {Scene}: solto lo ajeno y volvio al tio en {Time.time - since:0.0}s");
+            }
+            finally { Object.Destroy(go); }
+        }
+
         [UnityTest] public IEnumerator SoloAttempt_Drag_Normal_Succeeds() => Attempt(AutopilotMode.Drag, Difficulty.Normal);
         [UnityTest] public IEnumerator SoloAttempt_Drag_Hard_Succeeds() => Attempt(AutopilotMode.Drag, Difficulty.Hard);
 
