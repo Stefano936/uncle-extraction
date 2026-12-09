@@ -190,6 +190,13 @@ Se armaron reproducciones controladas (`StuckRecoveryTests`) con un jugador guio
 - **Detección de integrada por tipo de dispositivo** (nombre y fabricante), no solo por fabricante; la memoria informada no decide sola porque en las integradas es compartida.
 - **Guardia de tandas:** el preflight acepta una build si su commit no difiere del actual en `UnityProject/` (los commits de documentación posteriores no la invalidan).
 
+## 2026-12-08 — El tío atado va apoyado en el carrito (sesión 22)
+
+- **Problema:** el resorte de la correa (2500 N/m) no aguantaba los 110 kg. El tío atravesaba la plataforma, arrastraba por el piso y podía engancharse con la rampa y las hojas de la camioneta.
+- **Decisión:** la correa sostiene la pelvis a la altura de la plataforma y el resto del cuerpo se apoya en ella. Las barandas siguen sin chocar con él. [Antes y después](capturas/sesion22/tio_atado_antes_despues.jpg).
+- **Freno con el carrito cargado:** antes lo frenaba el propio tío contra el piso. Ahora, sin nadie en el asa, hay un freno con tope de 700 N: no rueda solo ni se va por la rampa. Empujarlo caminando lo sigue moviendo.
+- **Impacto:** tirando del asa va un poco más rápido (máximo en el bar: de 3,1 a 3,3 m/s en la vereda y de 3,8 a 4,1 m/s hacia la camioneta). `-ueOldStrap` vuelve a lo anterior para comparar. Pruebas: `StrappedUncleTests`.
+
 ## Plantilla para nuevas decisiones
 
 Fecha, problema observado, decisión, alternativas relevantes, impacto y evidencia. Para balance, registrar valores anteriores y nuevos y el resultado de la prueba.
