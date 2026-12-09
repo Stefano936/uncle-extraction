@@ -33,6 +33,7 @@ namespace UncleExtraction.EditorTools
             Street(doorZ);
             Van(env);
             PostFx();
+            BarAmbience.Apply(env, hx, backZ, doorZ, doorX); // sesion 23: mobiliario, restos de la fiesta, ventanas, vereda y bruma
             Debug.Log("[BarDressing] noche, techo, terminaciones, luces, cartel, calle, camioneta y posproceso aplicados");
         }
 
@@ -387,7 +388,9 @@ namespace UncleExtraction.EditorTools
             var p = new Vector3(4.8f, 0f, doorZ - 6.3f);
             V(PrimitiveType.Cylinder, "Lamp_Pole", g, p + Vector3.up * 2.2f, new Vector3(0.12f, 2.2f, 0.12f), pole);
             B("Lamp_Arm", p + new Vector3(-0.7f, 4.35f, 0f), new Vector3(1.5f, 0.07f, 0.07f), pole, g);
-            B("Lamp_Head", p + new Vector3(-1.35f, 4.27f, 0f), new Vector3(0.5f, 0.1f, 0.24f), head, g);
+            // sesion 23: luminaria de brazo (carcasa ovalada oscura y difusor encendido abajo) en lugar del bloque brillante
+            V(PrimitiveType.Sphere, "Lamp_Housing", g, p + new Vector3(-1.35f, 4.3f, 0f), new Vector3(0.62f, 0.16f, 0.32f), pole);
+            B("Lamp_Head", p + new Vector3(-1.35f, 4.235f, 0f), new Vector3(0.42f, 0.02f, 0.2f), head, g);
             L("Street_Light", LightType.Spot, p + new Vector3(-1.35f, 4.2f, 0f), Sodium, 13f, 12f, g, true, p + new Vector3(-2.6f, 0f, -1.5f), 105f);
             var paint = Lit("Road_Paint", new Color(0.85f, 0.72f, 0.25f), 0.3f);
             for (float x = -14f; x < 15f; x += 3f) B("Lane_Dash", new Vector3(x, 0.006f, -16.8f), new Vector3(1.6f, 0.012f, 0.14f), paint, g);

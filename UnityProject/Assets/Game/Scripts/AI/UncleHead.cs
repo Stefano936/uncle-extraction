@@ -161,13 +161,29 @@ namespace UncleExtraction
             mouthT = Part("Mouth_In", Ellipsoid(new Vector3(R * 0.22f, R * 0.12f, R * 0.06f), 14, 8), mouthM, jawT, new Vector3(0f, R * 0.04f, R * 0.04f));
             Part("Lip_Lo", Tube(Curve(new[] { new Vector3(-R * 0.2f, 0.01f, 0f), new Vector3(0f, -R * 0.05f, R * 0.04f), new Vector3(R * 0.2f, 0.01f, 0f) }, 10), new[] { R * 0.035f, R * 0.055f, R * 0.035f }, 6), lipM, jawT, new Vector3(0f, -R * 0.06f, R * 0.07f));
             // pelo: herradura canosa alrededor de la nuca y las sienes; arriba, tres mechones peinados (o boina)
-            // herradura de pelo canoso: mechones mullidos alrededor de la nuca, de oreja a oreja (se lee como pelo, no como banda)
-            for (int i = 0; i < 9; i++)
+            // sesion 23: herradura canosa como una sola masa continua (un tubo hundido a medias en el craneo, grueso en la nuca y
+            // fino junto a las orejas) con mechones mas chicos e irregulares encima. Los nueve bollos iguales de antes se leian
+            // desde atras como un collar de bolas.
+            var greyLightM = Tinted(hairM, Color.Lerp(style.hairGrey, Color.white, 0.12f), "Uncle_HairGreyLight", 0.18f);
+            // capa de pelo que sigue el craneo: cubre la nuca y sube por detras y encima de las orejas hasta las sienes; el grosor se
+            // desvanece hacia los bordes (se funde con la piel) y el borde de arriba es irregular. Mechones sueltos sobre las orejas.
+            Part("Hair_Shell", HairShell(), greyM, root);
+            var hairRnd = new System.Random(7);
+            for (int i = 0; i < 6; i++)
             {
-                float t = Mathf.Lerp(-100f, 100f, i / 8f) * Mathf.Deg2Rad; var hd = new Vector3(Mathf.Sin(t), 0.12f + 0.06f * Mathf.Cos(t * 3f), -Mathf.Cos(t));
-                float big = 1f - 0.35f * Mathf.Abs(i - 4) / 4f;
-                var puff = Part("Hair_Puff", Ellipsoid(new Vector3(R * 0.32f, R * 0.32f * big, R * 0.22f), 10, 8, (d) => 1f + 0.12f * Mathf.Sin(d.x * 9f) * Mathf.Sin(d.y * 7f)), greyM, root, SurfDir(hd) + hd.normalized * R * 0.06f);
-                puff.localRotation = Quaternion.LookRotation(hd.normalized, Vector3.up);
+                float side = i < 3 ? -1f : 1f, k = (i % 3) / 2f;
+                float t = side * Mathf.Lerp(80f, 100f, k) * Mathf.Deg2Rad;
+                var hd = new Vector3(Mathf.Sin(t), Mathf.Lerp(0.18f, 0.26f, k) + ((float)hairRnd.NextDouble() - 0.5f) * 0.05f, -Mathf.Cos(t));
+                float sz = Mathf.Lerp(1f, 0.6f, k);
+                var tuft = Part("Hair_Tuft", Ellipsoid(new Vector3(R * 0.12f, R * 0.06f, R * 0.035f) * sz, 8, 6), i % 2 == 0 ? greyLightM : greyM, root, SurfDir(hd) + hd.normalized * R * 0.06f);
+                tuft.localRotation = Quaternion.LookRotation(hd.normalized, Vector3.up) * Quaternion.Euler(0f, 0f, ((float)hairRnd.NextDouble() - 0.5f) * 70f);
+            }
+            // patillas cortas delante de las orejas
+            for (int s = 0; s < 2; s++)
+            {
+                float sx = s == 0 ? -1f : 1f;
+                var sb = new[] { SurfDir(new Vector3(sx, 0.12f, -0.18f)), SurfDir(new Vector3(sx, -0.08f, -0.02f)), SurfDir(new Vector3(sx * 0.95f, -0.26f, 0.06f)) };
+                Part("Sideburn", Tube(Curve(sb, 6), new[] { R * 0.08f, R * 0.07f, R * 0.035f }, 8), greyM, root);
             }
             if (style.variant == Variant.Boina)
             {
@@ -313,11 +329,38 @@ namespace UncleExtraction
                 for (int k = 0; k < sides; k++)
                 {
                     int a = i * sides + k, b = i * sides + (k + 1) % sides, c = a + sides, d = b + sides;
-                    t.Add(a); t.Add(c); t.Add(b); t.Add(b); t.Add(c); t.Add(d);
+                    t.Add(a); t.Add(b); t.Add(c); t.Add(b); t.Add(d); t.Add(c); // sesion 23: antes quedaba del reves (normales hacia adentro: cejas y bigote huecos)
                 }
             int s0 = v.Count; v.Add(path[0]); int s1 = v.Count; v.Add(path[n - 1]);
             for (int k = 0; k < sides; k++) { t.Add(s0); t.Add((k + 1) % sides); t.Add(k); t.Add(s1); t.Add((n - 1) * sides + k); t.Add((n - 1) * sides + (k + 1) % sides); }
             return Finish(v, t, "Tube");
+        }
+        /// Sesion 23: herradura de pelo canoso como capa sobre el craneo (acimut alrededor de la nuca, altura entre la nuca y las
+        /// sienes). Grosor con ruido y caida suave a cero en los bordes; borde superior irregular.
+        Mesh HairShell()
+        {
+            const int M = 36, N = 14; var v = new List<Vector3>(); var t = new List<int>();
+            for (int i = 0; i <= M; i++)
+            {
+                float u = i / (float)M, az = Mathf.Lerp(-104f, 104f, u) * Mathf.Deg2Rad, side = Mathf.Abs(az) / (104f * Mathf.Deg2Rad);
+                // la franja se angosta hacia las sienes (termina en punta, no en un corte recto) y el borde de arriba ondula suave
+                float lo = Mathf.Lerp(-0.62f, 0.2f, Mathf.Pow(side, 1.3f)), hi = Mathf.Lerp(0.2f, 0.27f, side) + (0.035f * Mathf.Sin(az * 7f) + 0.03f * (Mathf.PerlinNoise(u * 6f, 3.1f) - 0.5f)) * (1f - side);
+                for (int j = 0; j <= N; j++)
+                {
+                    float w = j / (float)N, y = Mathf.Lerp(lo, hi, w), ce = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y));
+                    var d = new Vector3(Mathf.Sin(az) * ce, y, -Mathf.Cos(az) * ce);
+                    float edge = Mathf.Sqrt(Mathf.Max(0f, Mathf.Sin(Mathf.PI * w))) * Mathf.Sqrt(Mathf.Max(0f, Mathf.Sin(Mathf.PI * u))); // sin(pi) < 0 por redondeo: sin Max daba NaN
+                    float fluff = 0.8f + 0.3f * Mathf.PerlinNoise(u * 9f, w * 4f) + 0.06f * Mathf.Sin(u * 70f + w * 5f);
+                    v.Add(SurfDir(d) + d * R * (0.012f + 0.085f * edge * fluff));
+                }
+            }
+            for (int i = 0; i < M; i++)
+                for (int j = 0; j < N; j++)
+                {
+                    int a = i * (N + 1) + j, b = a + 1, c = a + N + 1, e = c + 1;
+                    t.Add(a); t.Add(b); t.Add(c); t.Add(c); t.Add(b); t.Add(e);
+                }
+            return Finish(v, t, "HairShell");
         }
         static float SampleRadius(float[] r, float u) { float x = u * (r.Length - 1); int i = Mathf.Min(r.Length - 2, (int)x); return Mathf.Lerp(r[i], r[i + 1], x - i); }
 
