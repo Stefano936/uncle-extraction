@@ -65,7 +65,31 @@ namespace UncleExtraction
             var img = rt.gameObject.AddComponent<Image>(); img.sprite = danger ? S?.panelDanger : S?.panel; img.type = UnityEngine.UI.Image.Type.Sliced;
             img.color = img.sprite ? Color.white : (danger ? new Color(0.27f, 0.16f, 0.15f, 0.92f) : new Color(0.1f, 0.15f, 0.18f, 0.92f));
             rt.gameObject.AddComponent<UiFade>(); // aparicion breve y consistente de todos los paneles
+            // sesion 24: sombra suave para despegar el panel de la escena (antes quedaba plano sobre el bar iluminado)
+            var sh = rt.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0f, 0f, 0f, 0.45f); sh.effectDistance = new Vector2(6f, -9f);
             return rt;
+        }
+
+        static Sprite vignette;
+        /// Sesion 24: fondo para ventanas modales (pausa, resultados, sala): oscurece la escena, mas en los bordes. Se genera una
+        /// vez en memoria; no recibe clics. Va como primer hijo del lienzo para quedar detras de todos los paneles.
+        public static Image Backdrop(Transform canvas)
+        {
+            if (!vignette)
+            {
+                const int N = 64; var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "UiVignette" };
+                var px = new Color32[N * N];
+                for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+                {
+                    float dx = (x + 0.5f) / N * 2f - 1f, dy = (y + 0.5f) / N * 2f - 1f, d = Mathf.Clamp01(Mathf.Sqrt(dx * dx * 0.8f + dy * dy) / 1.25f);
+                    px[y * N + x] = new Color32(6, 9, 12, (byte)(255f * Mathf.Lerp(0.42f, 0.86f, d * d)));
+                }
+                tex.SetPixels32(px); tex.Apply(false, true);
+                vignette = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f));
+            }
+            var img = Image(canvas, "Backdrop", vignette, Color.white, false); img.transform.SetAsFirstSibling();
+            img.canvasRenderer.SetAlpha(0f); img.enabled = false;
+            return img;
         }
 
         public static Text Label(Transform parent, string name, string text, int size, Color color, TextAnchor align = TextAnchor.MiddleLeft, bool bold = false)

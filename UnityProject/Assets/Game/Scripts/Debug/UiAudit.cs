@@ -20,7 +20,7 @@ namespace UncleExtraction
     /// Usar con -screen-width/-screen-height y -ueTextScale 1.5 para las variantes.
     public class UiAudit : MonoBehaviour
     {
-        string dir, tag;
+        string dir, runTag;
         int total;
         readonly List<string> summary = new List<string>();
 
@@ -44,9 +44,9 @@ namespace UncleExtraction
         {
             GameSettings.Hud = HudProfile.Contextual;
             Directory.CreateDirectory(dir);
-            tag = $"{Screen.width}x{Screen.height}_t{Mathf.RoundToInt(Ui.TextScale * 100)}";
+            runTag = $"{Screen.width}x{Screen.height}_t{Mathf.RoundToInt(Ui.TextScale * 100)}";
             dir = Path.GetFullPath(dir);
-            Debug.Log($"[UiAudit] inicio {tag} pantalla={Screen.width}x{Screen.height} aspecto={(float)Screen.width / Screen.height:0.000} texto={Ui.TextScale:0.##} idioma={Loc.Language}");
+            Debug.Log($"[UiAudit] inicio {runTag} pantalla={Screen.width}x{Screen.height} aspecto={(float)Screen.width / Screen.height:0.000} texto={Ui.TextScale:0.##} idioma={Loc.Language}");
             yield return Seconds(1.5f);
             var menu = FindAnyObjectByType<FrontendMenu>();
             if (menu)
@@ -120,7 +120,7 @@ namespace UncleExtraction
             while (RoundDirector.Instance.State == RoundState.Running && Time.realtimeSinceStartup - t0 < 10f) yield return null;
             yield return Seconds(1.5f);
             yield return Check("results");
-            Debug.Log($"[UiAudit] resumen {tag} problemas={total} :: {string.Join(" | ", summary)}");
+            Debug.Log($"[UiAudit] resumen {runTag} problemas={total} :: {string.Join(" | ", summary)}");
             yield return Seconds(0.5f);
             Application.Quit();
         }
@@ -129,7 +129,7 @@ namespace UncleExtraction
         {
             yield return Seconds(UiFade.Duration + 0.2f);
             yield return new WaitForEndOfFrame();
-            string file = Path.Combine(dir, $"{tag}_{screen}.png");
+            string file = Path.Combine(dir, $"{runTag}_{screen}.png");
             ScreenCapture.CaptureScreenshot(file);
             int n = Audit(screen);
             total += n; summary.Add($"{screen}={n}");

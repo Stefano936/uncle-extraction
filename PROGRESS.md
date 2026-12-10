@@ -1,5 +1,36 @@
 # Estado del proyecto
 
+## Sesión 24 · auditoría de código y pulido de ventanas · rama `claude/s24-auditoria`
+
+Sobre `main` `14f15f3` (PR #36 fusionado).
+
+**Auditoría** (12 600 líneas de juego, 126 archivos con editor y pruebas):
+
+| Revisado | Hallazgo |
+| --- | --- |
+| RPC al anfitrión (intención, listo, nombre, marca, reintento) | Todas validan remitente o estado de ronda; la intención se sanea (no finitos, rangos, máscara de botones). Sin cambios |
+| Excepciones, errores y NaN en registros | 0 en el último PlayMode y en 199 registros de red recientes |
+| Suscripciones a eventos | Sin altas repetidas: las de `NetworkManager` se crean una vez con el administrador |
+| Advertencias del compilador | 3 → 0 (campos sin uso en `LabAutopilot` y `NetSession`; `UiAudit.tag` ocultaba `Component.tag`) |
+| Estado estático con «Enter Play Mode» sin recarga de dominio | En el editor, modo, código Relay y aviso de la sesión anterior seguían vigentes al volver a Play. Corregido con un reinicio de `NetSession` al entrar a Play; las builds no cambian |
+| `GrabRegistry.ReleaseWhere` | Lista estática compartida: un oyente que soltara otros agarres rompía el recorrido. Hoy solo escucha el audio; endurecido igual |
+| Trabajo por cuadro | Búsquedas y textos por cuadro acotados (uGUI no redibuja si el texto no cambia). Sin cambios |
+
+**Interfaz:** en el menú, Opciones, el error y el teclado del código oscurecen el fondo; tarjetas de «Cómo jugar» con el texto bajo su título y franja ámbar; parte de resultados con resumen en negrita y horas de los momentos en ámbar (estilo en la vista: el texto probado de `RoundStats.Render` no cambia). Fondo con viñeta detrás de las ventanas modales (pausa, opciones, confirmación, resultados, sala, conexión) y apagado en la vista limpia de captura; sombra suave en todos los paneles; en la sala, nombres en negrita y estado en color (listo verde, pendiente ámbar), sin depender solo del color.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Build Windows Mono release `Builds/UncleExtraction_S24` | PASS, 0 errores, 0 advertencias de C# |
+| `ui_audit` 720p con la build S23 (antes de los cambios) | 18 pantallas, 0 problemas |
+| `ui_audit` 720p con la build S24 | 18 pantallas, 0 problemas; antes/después en `docs/capturas/sesion24/ventanas_antes_despues.jpg` (arriba antes) |
+| EditMode completo (S24) | PASS 84/85, 1 omitida, 0 fallas |
+| PlayMode completo (S24, batch) | PASS 331/338, 7 omitidas, 0 fallas (27 min). `Cart_CrookedInDoorway("lab_fail_m28")`, que fallaba de forma intermitente en `main` según otra sesión, pasó en las dos escenas (sale en 3,7 y 3,9 s). En `PhysicsLab.unity` la puerta, el carrito y el tío solo cambian de hash de red y de orden en el archivo entre `66b7e1c` y `main` |
+| `ui_audit` 720p tras pulir menú y resultados | 18 pantallas, 0 problemas |
+| Red, `ui_audit` completo (5 aspectos × 3 tamaños) | NOT_RUN: otra sesión verifica `main` y ocupa puertos y CPU; se corre al liberarse |
+
+**Fuera de esta rama:** camisa del tío y baldosas, porque el PR #28 (abierto) cambia el modelo del tío, sus materiales y las texturas del piso.
+
+
 ## Sesión 23 · pasada estética · rama `claude/s23-estetica`
 
 Sobre `66b7e1c`. Detalle, criterios y capturas antes/después en [docs/ESTETICA_S23.md](docs/ESTETICA_S23.md) y `docs/capturas/sesion23/`.

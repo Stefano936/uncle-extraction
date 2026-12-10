@@ -105,8 +105,27 @@ namespace UncleExtraction
         /// Clave base de un mensaje codificado ("error.full|x=y" -> "error.full").
         static string KeyOf(string coded) { int i = coded.IndexOf('|'); return i < 0 ? coded : coded.Substring(0, i); }
 
+        Image backdrop; float backdropA;
+        /// Sesion 24: con Opciones, un error o el teclado del codigo abiertos, el menu de fondo se oscurece y el titulo deja de
+        /// competir con la ventana. El velo va justo debajo de la ventana activa (no del lienzo: el fondo del menu tambien es UI).
+        void UpdateBackdrop()
+        {
+            Transform modal = codeKeyboard ? codeKeyboard : errorBox && errorBox.gameObject.activeSelf ? errorBox : options?.Root;
+            if (!backdrop && modal) backdrop = Ui.Backdrop(canvas.transform);
+            if (!backdrop) return;
+            if (modal)
+            {   // quitar el velo de su lugar corre a la ventana un puesto si el velo estaba antes que ella
+                int m = modal.GetSiblingIndex(), b = backdrop.transform.GetSiblingIndex();
+                if (b != m - 1) backdrop.transform.SetSiblingIndex(b < m ? m - 1 : m);
+            }
+            backdropA = Mathf.MoveTowards(backdropA, modal ? 1f : 0f, Time.unscaledDeltaTime * 6f);
+            if (backdrop.enabled != backdropA > 0f) backdrop.enabled = backdropA > 0f;
+            backdrop.canvasRenderer.SetAlpha(backdropA);
+        }
+
         void Update()
         {
+            UpdateBackdrop();
             if (codeKeyboard)
             {
                 if (LabInput.Pressed(Act.Pause) || GamepadBack()) CloseCodeKeyboard(editCode);
@@ -214,7 +233,11 @@ namespace UncleExtraction
                     {
                         var card = Ui.PanelBox(t, pageRoot, new Vector2(0, 1), new Vector2(0, y), new Vector2(900, 72 + 60 * Ui.TextScale)); card.pivot = new Vector2(0, 1);
                         var tt = Ui.Label(card, "T", Loc.T(t), Ui.FontSection, Ui.Focus, TextAnchor.UpperLeft, true); tt.rectTransform.offsetMin = new Vector2(24, 72 + 60 * Ui.TextScale - 12 - Ui.K(44)); tt.rectTransform.offsetMax = new Vector2(-24, -12);
-                        var dd = Ui.Label(card, "D", Loc.T(d), Ui.FontHud + 2, Ui.Text, TextAnchor.LowerLeft); dd.rectTransform.offsetMin = new Vector2(24, 12); dd.rectTransform.offsetMax = new Vector2(-24, -(12 + Ui.K(44)));
+                        var dd = Ui.Label(card, "D", Loc.T(d), Ui.FontHud + 2, Ui.Text, TextAnchor.UpperLeft); dd.rectTransform.offsetMin = new Vector2(24, 12); dd.rectTransform.offsetMax = new Vector2(-24, -(12 + Ui.K(44)));
+                        // sesion 24: el texto va pegado a su titulo (antes quedaba abajo de la tarjeta, lejos) y una franja ambar a la
+                        // izquierda une las tres tarjetas como pasos
+                        var stripe = Ui.Image(card, "Stripe", null, Ui.Focus, false); stripe.rectTransform.anchorMax = new Vector2(0f, 1f); stripe.rectTransform.offsetMin = new Vector2(6, 10); stripe.rectTransform.offsetMax = new Vector2(10, -10);
+                        tt.rectTransform.offsetMin += new Vector2(6, 0); dd.rectTransform.offsetMin += new Vector2(6, 0);
                         y -= 72 + 60 * Ui.TextScale + 10;
                     }
                     Note($"{InputBindings.MoveDisplay()} / {Loc.T("howto.arrows")}: {Loc.T("howto.move")}  ·  {InputBindings.Display(Act.GrabLeft)} / {InputBindings.Display(Act.GrabRight)}: {Loc.T(GrabIntent.Toggle ? "hud.tap_grab" : "hud.hold_grab")}  ·  {InputBindings.Display(Act.ReleaseAll)}: {Loc.T("action.ReleaseAll")}  ·  {InputBindings.Display(Act.Effort)}: {Loc.T("hud.effort")}  ·  {InputBindings.Display(Act.Interact)}: {Loc.T("action.Interact")}  ·  {InputBindings.Display(Act.Mark)}: {Loc.T("howto.mark")}", 80);

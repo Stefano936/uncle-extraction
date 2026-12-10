@@ -48,6 +48,7 @@ namespace UncleExtraction
         void BuildPanels()
         {
             builtScale = Ui.TextScale;
+            if (!backdrop) backdrop = Ui.Backdrop(canvas.transform);
             BuildPause(); BuildResults(); lobby = new LobbyView(canvas.transform, round);
             // conectando (cliente): con salida controlada (UI_SPEC 3: un spinner tiene cancelacion)
             connecting = Ui.PanelBox("Connecting", canvas.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760, 280));
@@ -144,7 +145,20 @@ namespace UncleExtraction
             bool creating = NetSession.Mode == NetMode.Host && NetSession.Online && (nmc == null || !nmc.IsListening);
             bool conn = (NetSession.Mode == NetMode.Client && PlayerControls.Local == null) || creating;
             if (connecting.gameObject.activeSelf != conn) { connecting.gameObject.SetActive(conn); if (conn) EventSystem.current?.SetSelectedGameObject(connecting.Find("Cancel").gameObject); }
+            UpdateBackdrop(conn);
             if (conn) { connectingText.text = creating ? Loc.T("lobby.creating") : Loc.T("lobby.connecting") + "\n" + (NetSession.Online ? Loc.T("lobby.code") + ": " + NetSession.JoinCode : NetSession.Address + ":" + NetSession.Port); Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+        }
+
+        Image backdrop; float backdropA;
+        /// Sesion 24: con una ventana modal abierta la escena se oscurece (fundido corto, en tiempo real: la pausa detiene el reloj).
+        void UpdateBackdrop(bool connectingShown)
+        {
+            if (!backdrop) return;
+            bool modal = !CleanViewOn && (paused || confirmRoot || options != null || connectingShown
+                || (resultsRoot && resultsRoot.gameObject.activeSelf) || (lobby?.Root && lobby.Root.gameObject.activeSelf));
+            backdropA = Mathf.MoveTowards(backdropA, modal ? 1f : 0f, Time.unscaledDeltaTime * 6f);
+            if (backdrop.enabled != backdropA > 0f) backdrop.enabled = backdropA > 0f;
+            backdrop.canvasRenderer.SetAlpha(backdropA);
         }
 
         void CloseOverlays()
@@ -206,6 +220,23 @@ namespace UncleExtraction
                 || pad?.buttonSouth.wasPressedThisFrame == true;
         }
 
+        static readonly string MutedHex = ColorUtility.ToHtmlStringRGB(Ui.Muted), FocusHex = ColorUtility.ToHtmlStringRGB(Ui.Focus);
+        /// Sesion 24: jerarquia del parte sin tocar su texto (RoundStats.Render esta probado tal cual): resumen en negrita y la hora
+        /// de cada momento en ambar. Los nombres ya llegan sin < ni >, asi que no inyectan etiquetas.
+        static string StyleReport(string rep)
+        {
+            var lines = rep.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string l = lines[i];
+                if (i == 0) { lines[i] = $"<b>{l}</b>"; continue; }
+                if (!l.StartsWith("  ")) continue;
+                string t = l.TrimStart(); int sp = t.IndexOf("  ", System.StringComparison.Ordinal);
+                if (sp > 0) lines[i] = $"  <color=#{FocusHex}>{t.Substring(0, sp)}</color>{t.Substring(sp)}";
+            }
+            return string.Join("\n", lines);
+        }
+
         void UpdateResults(bool ended)
         {
             if (CleanViewOn && (!ended || (Time.frameCount != cleanViewOpenedFrame && CaptureDismissed())))
@@ -232,7 +263,7 @@ namespace UncleExtraction
             var report = RoundStats.Last != null && RoundStats.Last.round == round.Restarts ? RoundStats.Last : null; // solo el parte de ESTA ronda
             string rep = RoundStats.Render(report);
             string feat = RoundStats.Featured(report); if (feat != "") resDetail.text = feat; // destacado de la ronda (hecho real)
-            if (rep != "") resStats.text = rep + "\n" + Loc.T(round.PartySize == 1 ? "lobby.players_one" : "lobby.players_other", ("count", round.PartySize.ToString())) + " · " + Loc.T(round.CurrentDifficulty == Difficulty.Relaxed ? "lobby.relaxed" : round.CurrentDifficulty == Difficulty.Hard ? "lobby.hard" : "lobby.normal") + (win ? "" : "\n" + Loc.T("round.hint"));
+            if (rep != "") resStats.text = StyleReport(rep) + "\n" + Loc.T(round.PartySize == 1 ? "lobby.players_one" : "lobby.players_other", ("count", round.PartySize.ToString())) + " · " + Loc.T(round.CurrentDifficulty == Difficulty.Relaxed ? "lobby.relaxed" : round.CurrentDifficulty == Difficulty.Hard ? "lobby.hard" : "lobby.normal") + (win ? "" : $"\n<color=#{MutedHex}>{Loc.T("round.hint")}</color>");
             else resStats.text = $"{Loc.T("round.time")}:  {time}\n{Loc.T("round.falls")}:  {falls}\n{Loc.T("lobby.difficulty")}:  {Loc.T(round.CurrentDifficulty == Difficulty.Relaxed ? "lobby.relaxed" : round.CurrentDifficulty == Difficulty.Hard ? "lobby.hard" : "lobby.normal")}\n{Loc.T(round.PartySize == 1 ? "lobby.players_one" : "lobby.players_other", ("count", round.PartySize.ToString()))}"
                             + (win ? "" : "\n\n" + Loc.T("round.hint"));
             // reintentar: el anfitrion decide; un invitado espera al anfitrion (o sale)
