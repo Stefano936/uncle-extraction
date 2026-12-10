@@ -179,6 +179,7 @@ namespace UncleExtraction
         /// Colisiones tio-carrito: ignoradas mientras sube y esta asegurado (el prototipo se superpone con las barandas).
         void IgnoreUncle(bool ignore)
         {
+            if (separating != null) { StopCoroutine(separating); separating = null; }
             if (!npc) return;
             var mine = GetComponentsInChildren<Collider>(); var his = npc.GetComponentsInChildren<Collider>();
             foreach (var a in mine) foreach (var b in his) if (a && b) Physics.IgnoreCollision(a, b, ignore);
@@ -187,12 +188,48 @@ namespace UncleExtraction
         /// Mientras se levanta (cinematico) no choca con el carrito. Subiendo o asegurado manda la carga.
         public void IgnoreWhileGettingUp(bool on) { if (!loading && !strap) IgnoreUncle(on); }
 
+        /// Sesion 24: atado, el tio va metido en las barandas (esas colisiones se ignoran). Al desatar se reactivaban todas
+        /// de golpe y PhysX separaba los cuerpos superpuestos de un empujon: el carrito salia a 0,8-2,1 m/s segun cuanto se
+        /// superponian en ese instante. Ahora los pares que se tocan siguen sin chocar hasta separarse; el resto choca ya.
+        /// -ueOldUnstrap: como antes (comparar).
+        public static bool GentleUnstrap = !QaArgs.Has("-ueOldUnstrap");
+        Coroutine separating;
+        public int PendingSeparations { get; private set; }
+
         public void Unstrap(string why)
         {
-            IgnoreUncle(false);
+            if (separating != null) { StopCoroutine(separating); separating = null; }
+            if (GentleUnstrap && npc && !loading) separating = StartCoroutine(CollideOnceApart());
+            else IgnoreUncle(false);
             if (strap) { Destroy(strap); Debug.Log($"[Cart] unstrapped ({why})"); }
             strap = null;
         }
+
+        System.Collections.IEnumerator CollideOnceApart()
+        {
+            var pending = new System.Collections.Generic.List<(Collider a, Collider b)>();
+            foreach (var a in GetComponentsInChildren<Collider>()) foreach (var b in npc.GetComponentsInChildren<Collider>())
+                if (a && b && Physics.GetIgnoreCollision(a, b)) { if (Touching(a, b)) pending.Add((a, b)); else Physics.IgnoreCollision(a, b, false); }
+            PendingSeparations = pending.Count;
+            if (pending.Count > 0) Debug.Log($"[Cart] desatado: {pending.Count} pares superpuestos chocan al separarse");
+            while (pending.Count > 0)
+            {
+                yield return new WaitForFixedUpdate();
+                for (int i = pending.Count - 1; i >= 0; i--)
+                {
+                    var (a, b) = pending[i];
+                    if (a && b && Touching(a, b)) continue;
+                    if (a && b) Physics.IgnoreCollision(a, b, false);
+                    pending.RemoveAt(i);
+                }
+                PendingSeparations = pending.Count;
+            }
+            separating = null;
+        }
+
+        static bool Touching(Collider a, Collider b) =>
+            a.enabled && b.enabled && !a.isTrigger && !b.isTrigger && a.bounds.Intersects(b.bounds) &&
+            Physics.ComputePenetration(a, a.transform.position, a.transform.rotation, b, b.transform.position, b.transform.rotation, out _, out _);
 
         public void ResetState()
         {
