@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -122,6 +123,71 @@ namespace UncleExtraction.Tests
             Debug.Log($"[Solo] {Scene} tio a {fromDoor:0.0} m de la puerta: correas={cart.StrapCount} ronda={round.State} en {Time.time - start:0.0}s");
             Assert.Greater(cart.StrapCount, 0, $"con plan de carrito tiene que atarlo (ronda {round.State}, tio en {body.pelvis.position}, '{auto.Status}')");
         }
+
+        /// Sesion 25: con el tio atado al carrito, el bot paso 263 s yendo y viniendo entre dos puntos sin poder apuntar al asa
+        /// (el cuerpo del tio la tapaba desde los dos extremos del paso al costado) y la tomo 0,2 s antes de vencer el intento.
+        /// Ese cuerpo del tio no se reprodujo a voluntad: con el carrito cargado en cualquiera de las poses del registro (de t=110
+        /// a t=360) y el jugador detras, el bot toma el asa enseguida. Poses del laboratorio: x, z y giro.
+        public static readonly string[] SeenPoses = { "0.74,-1.07,209", "0.41,-1.21,177" };
+
+        /// Carga al tio (cerebro apagado), lleva el carrito a la pose y pone al jugador detras del carrito, a 1,6 m del centro.
+        IEnumerator StrappedCartWithPlayerBehind(string pose)
+        {
+            if (Scene != "PhysicsLab") Assert.Ignore("las poses son del laboratorio");
+            var v = pose.Split(',').Select(s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            npc.brainEnabled = false; // se prueba el bot, no la resistencia
+            var crb = cart.GetComponent<Rigidbody>();
+            body.TeleportTo(Flat(cart.transform.position + cart.transform.right * 0.9f), cart.transform.rotation);
+            yield return new WaitForFixedUpdate();
+            Assert.IsTrue(cart.Strap(), $"deberia poder cargarlo: {cart.LastFailure}");
+            for (float t = 0; t < 1.5f && !cart.IsStrapped; t += Time.deltaTime) yield return null;
+            Assert.IsTrue(cart.IsStrapped);
+            for (int k = 0; k < 18; k++) yield return new WaitForFixedUpdate();
+            Quaternion inv = Quaternion.Inverse(crb.rotation), rot = Quaternion.Euler(0f, v[2], 0f);
+            Vector3 relP = inv * (body.Body.position - crb.position), pos = new Vector3(v[0], 0f, v[1]); Quaternion relR = inv * body.Body.rotation;
+            crb.linearVelocity = Vector3.zero; crb.angularVelocity = Vector3.zero;
+            crb.position = pos; crb.rotation = rot; cart.transform.SetPositionAndRotation(pos, rot);
+            body.TeleportTo(pos + rot * relP, rot * relR);
+            var player = PlayerControls.Local.GetComponent<PlayerMotor>();
+            Vector3 me = Flat(cart.transform.TransformPoint(new Vector3(0f, 0f, -1.6f)));
+            player.Body.position = me; player.transform.position = me; player.Body.linearVelocity = Vector3.zero;
+            for (int k = 0; k < 24; k++) yield return new WaitForFixedUpdate();
+            Assert.IsTrue(cart.IsStrapped, "el tio deberia seguir atado al empezar");
+        }
+
+        bool TookHandle() { var h = PlayerControls.Local.GetComponent<PlayerHands>(); return h.HeldSocketId(0) == "cart_handle" || h.HeldSocketId(1) == "cart_handle"; }
+        string Where() { var h = PlayerControls.Local.GetComponent<PlayerHands>(); return $"jugador {Flat(h.transform.position)}, asa {GrabSocket.ById("cart_handle").Position}, mira {(h.Candidate ? h.Candidate.socketId : "nada")}, '{auto.Status}'"; }
+
+        /// En el registro el bot veia el asa a mitad de camino (QUIETO: apunta=cart_handle) pero, corriendose, no la tomaba.
+        /// Aca un panel tapa el asa hasta que el bot empieza a correrse de costado y ahi se quita: tiene que tomarla en ese
+        /// mismo paso, como una persona que la ve (el paso dura 0,7 s; antes la tomaba recien al terminarlo).
+        [UnityTest]
+        public IEnumerator Bot_StrappedCart_HandleComesIntoView_WhileSidestepping_TakesIt([ValueSource(nameof(SeenPoses))] string pose)
+        {
+            yield return StrappedCartWithPlayerBehind(pose);
+            // panel fijo (sin cuerpo) 0,35 m detras del asa, de 1,6 x 1,6 m: tapa el asa desde atras
+            var handle = GrabSocket.ById("cart_handle");
+            Vector3 hl = cart.transform.InverseTransformPoint(handle.Position);
+            var panel = GameObject.CreatePrimitive(PrimitiveType.Cube); panel.name = "Tapa_Asa";
+            panel.transform.SetPositionAndRotation(cart.transform.TransformPoint(new Vector3(0f, hl.y, hl.z - 0.35f)), cart.transform.rotation);
+            panel.transform.localScale = new Vector3(1.6f, 1.6f, 0.05f);
+            try
+            {
+                float start = Time.time; auto.StartRun(AutopilotMode.Cart);
+                bool Sidestepping() => auto.Timeline.Any(l => l.Contains("se corre de costado"));
+                while (Time.time - start < 20f && !TookHandle() && !Sidestepping()) yield return null;
+                Assert.IsFalse(TookHandle(), "con el panel no deberia poder tomar el asa");
+                Assert.IsTrue(Sidestepping(), $"con el asa tapada tendria que haberse corrido de costado ({Where()})");
+                Object.Destroy(panel); panel = null;
+                float t0 = Time.time;
+                while (Time.time - t0 < 0.6f && !TookHandle()) yield return null;
+                Debug.Log($"[Solo] carrito atado en {pose}: asa {(TookHandle() ? "tomada" : "NO tomada")} a los {Time.time - t0:0.00}s de quitar el panel; la vio corriendose={auto.Timeline.Any(l => l.Contains("mientras se corre"))}; {Where()}");
+                Assert.IsTrue(TookHandle(), $"vista el asa al alcance, tiene que tomarla en el mismo paso al costado ({Where()})");
+            }
+            finally { if (panel) Object.Destroy(panel); }
+        }
+
+        static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
         [UnityTest] public IEnumerator SoloAttempt_Drag_Normal_Succeeds() => Attempt(AutopilotMode.Drag, Difficulty.Normal);
         [UnityTest] public IEnumerator SoloAttempt_Drag_Hard_Succeeds() => Attempt(AutopilotMode.Drag, Difficulty.Hard);
