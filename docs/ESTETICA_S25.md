@@ -58,6 +58,21 @@ Capturas antes/después (izquierda S24, derecha S25), en `capturas/sesion25/ante
 - karaoke
 - fondo del menú
 
+## Camioneta y menú (segunda tanda)
+
+- **Caja de carga** (`BarShell.VanCargo`): era una caja de madera lisa, justo donde termina cada ronda. Ahora es una camioneta de fletes usada:
+  - forro de terciado abajo;
+  - rieles de amarre con ranuras a dos alturas;
+  - arcos en el techo;
+  - mantas de mudanza colgadas (azul y verde);
+  - tres cinchas naranjas con criquet;
+  - matafuego en su soporte y planilla con broche en el tabique;
+  - burletes en la boca.
+
+  Todo va pegado a paredes y techo, sin colisiones ni sombras; piso, zona, rampa y hojas no cambian. Antes/después en `capturas/sesion25/antes_despues_camioneta.jpg`.
+- **Fondo del menú** (`Art/UI/Backgrounds/bar_night.png`): se volvió a renderizar con el bar nuevo. Muestra la tripulación entrando detrás del tío, que mira para otro lado, en la vista de la sesión 21: el tío a la derecha bajo SALIDA y los botones a la izquierda. Ver `capturas/sesion25/menu_nuevo.jpg`.
+- **Globos:** `UpdateScene` ahora reaplica también la ambientación, en el mismo lugar de la jerarquía y con las mismas semillas. Así entran los globos (30 cm por debajo del conducto) y la botella movida, que antes no llegaban a la escena guardada.
+
 ## Verificación
 
 Resumen en `PROGRESS.md` (sesión 25):
@@ -70,5 +85,4 @@ Bot con ventana, `ui_audit` y `perf_bench`: no se pudieron correr con la pantall
 ## Pendiente visual conocido
 
 - **Motas en la piel lisa.** La oclusión ambiental de pantalla (SSAO, intensidad 1,6) deja motas en la piel lisa de la tripulación con poca luz. Se probó quitar las sombras recibidas en la cara y no cambió, así que viene del SSAO. Bajarlo afecta todo el bar; queda para una pasada de luz con prueba de rendimiento.
-- **Fondo del menú** (`Art/UI/Backgrounds/bar_night.png`): sigue siendo la imagen anterior. Conviene volver a renderizarlo con el bar nuevo.
 - **Tío:** no se tocó. El PR #28 (Mateo) cambia su modelo y materiales.

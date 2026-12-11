@@ -667,7 +667,7 @@ namespace UncleExtraction.EditorTools
                 var balloonCols = new[] { cols[0], cols[2], cols[1] };
                 for (int i = 0; i < 3; i++)
                 {
-                    var top = anchor + new Vector3(-0.15f + i * 0.15f, 0.95f + i * 0.18f, -0.1f + (i % 2) * 0.2f);
+                    var top = anchor + new Vector3(-0.2f + i * 0.13f, 0.78f + i * 0.15f, -0.1f + (i % 2) * 0.2f); // sesion 25: bien por debajo del conducto (2,45 m)
                     var bal = new GameObject("Balloon"); bal.transform.SetParent(g, false); bal.transform.position = top;
                     var bm = Mat("Balloon_" + i, balloonCols[i], 0.8f);
                     Ball("Balloon_Skin", bal.transform, top, new Vector3(0.28f, 0.34f, 0.28f), bm);

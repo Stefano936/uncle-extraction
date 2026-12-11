@@ -34,6 +34,7 @@ namespace UncleExtraction.EditorTools
             Services(hx, backZ, front);
             Banquette(hx);
             Taps();
+            VanCargo(env);
             Stains(hx, backZ, front);
             Lights(hx);
             Grade();
@@ -49,7 +50,13 @@ namespace UncleExtraction.EditorTools
             var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(PhysicsLabBuilder.BarScenePath);
             var env = System.Array.Find(scene.GetRootGameObjects(), g => g.name == "Environment").transform;
             var floor = env.Find("Floor_Interior"); var c = floor.position; var s = floor.lossyScale; // mismas medidas con que se construyo
-            Apply(env, s.x * 0.5f, c.z + s.z * 0.5f, c.z - s.z * 0.5f, Object.FindAnyObjectByType<LevelLayout>().doorX);
+            float hx = s.x * 0.5f, backZ = c.z + s.z * 0.5f, doorZ = c.z - s.z * 0.5f, doorX = Object.FindAnyObjectByType<LevelLayout>().doorX;
+            // la ambientacion se rearma tambien (globos y botella movidos en esta sesion), en el mismo lugar de la jerarquia:
+            // asi sus colisiones estaticas se crean en el mismo orden que al regenerar
+            var amb = env.Find("Ambience"); int at = amb ? amb.GetSiblingIndex() : -1;
+            BarAmbience.Apply(env, hx, backZ, doorZ, doorX);
+            if (at >= 0) env.Find("Ambience").SetSiblingIndex(at);
+            Apply(env, hx, backZ, doorZ, doorX);
             AssetDatabase.SaveAssets();
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
             if (!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene)) throw new System.InvalidOperationException("No se pudo guardar Bar_LastRound.");
@@ -312,6 +319,93 @@ namespace UncleExtraction.EditorTools
             { Wood.Box(new Vector3(w + 0.235f, 0.32f, z), new Vector3(0.47f, 0.64f, 0.06f), null, 0.02f); Wood.Box(new Vector3(w + 0.07f, 0.8f, z), new Vector3(0.14f, 0.42f, 0.06f), null, 0.02f); }
             var c = new GameObject("Banquette_Collision"); c.transform.SetParent(root, false); c.transform.position = new Vector3(w + 0.21f, 0.5f, mid);
             c.AddComponent<BoxCollider>().size = new Vector3(0.48f, 1f, len + 0.1f);
+        }
+
+        // ------------------------------------------------------------------ caja de carga de la camioneta (sesion 25)
+        /// Era una caja de madera lisa, justo donde termina cada ronda. Ahora es una camioneta de fletes usada: forro de terciado
+        /// abajo, rieles de amarre, arcos en el techo, mantas de mudanza colgadas, cinchas, matafuego, planilla en el tabique y
+        /// burletes en la boca. Todo pegado a paredes y techo (a menos de 9 cm), sin colisiones ni sombras: el piso, la zona,
+        /// la rampa y las hojas no cambian. Medidas de BarDressing.Van: caja x ±1,16, z -12,35 (cara del tabique; aca se usa -12,33) a -9,25, piso 0,30, techo 2,255.
+        static void VanCargo(Transform env)
+        {
+            if (!env.Find("Passenger_Van")) return;
+            const float wx = 1.16f, zf = -12.33f, zr = -9.27f, fy = 0.30f, ry = 2.255f; float zm = (zf + zr) * 0.5f, zl = zr - zf;
+            var ply = On("ply", () => M("Ply", new Color(1.15f, 0.98f, 0.74f), 0.28f, 0f, Kit("01_wood_basecolor.png"), Kit("Generated/01_wood_basecolor_normal.png"), 0.35f), 1.4f);
+            var rubber = On("rubber", () => M("Rubber", new Color(0.035f, 0.035f, 0.04f), 0.25f));
+            var strap = On("strap", () => M("Strap", new Color(0.86f, 0.38f, 0.08f), 0.3f, 0f, Kit("Generated/rubber_grain.png"), Kit("Generated/rubber_grain_normal.png"), 0.3f), 4f);
+            var quiltA = On("quilt_a", () => M("Quilt_Blue", new Color(0.16f, 0.24f, 0.46f), 0.12f, 0f, Kit("Generated/rubber_grain.png"), Kit("Generated/rubber_grain_normal.png"), 0.6f), 3f);
+            var quiltB = On("quilt_b", () => M("Quilt_Green", new Color(0.20f, 0.33f, 0.24f), 0.12f, 0f, Kit("Generated/rubber_grain.png"), Kit("Generated/rubber_grain_normal.png"), 0.6f), 3f);
+            var red = On("extinguisher", () => M("Extinguisher", new Color(0.62f, 0.06f, 0.05f), 0.55f));
+            var paper = On("paper", () => M("Paper", new Color(0.86f, 0.84f, 0.76f), 0.15f));
+
+            foreach (float s in new[] { -1f, 1f })
+            {
+                float x = s * wx;
+                // forro de terciado (tres paneles con junta) y riel de amarre con ranuras, dos alturas
+                for (int i = 0; i < 3; i++)
+                {
+                    float a = zf + zl * i / 3f, b = zf + zl * (i + 1) / 3f;
+                    ply.Box(new Vector3(x - s * 0.007f, (fy + 1.22f) * 0.5f, (a + b) * 0.5f), new Vector3(0.014f, 1.22f - fy - 0.02f, b - a - 0.008f), null, 0.004f);
+                    for (int k = 0; k < 3; k++) Iron.Cyl(new Vector3(x - s * 0.014f, 0.45f + k * 0.33f, a + 0.05f), new Vector3(x - s * 0.017f, 0.45f + k * 0.33f, a + 0.05f), 0.007f, 8);
+                }
+                foreach (float y in new[] { 1.30f, 1.92f })
+                {
+                    Steel.Box(new Vector3(x - s * 0.009f, y, zm), new Vector3(0.018f, 0.11f, zl - 0.04f), null, 0.004f);
+                    for (float z = zf + 0.08f; z < zr - 0.05f; z += 0.1f) Iron.Box(new Vector3(x - s * 0.0185f, y, z), new Vector3(0.003f, 0.055f, 0.022f), null, 0.001f);
+                }
+                // arco del techo bajando por la pared hasta el riel alto
+                for (int i = 0; i < 4; i++)
+                {
+                    float z = zf + 0.45f + i * (zl - 0.9f) / 3f;
+                    Steel.Box(new Vector3(x - s * 0.02f, (1.99f + ry) * 0.5f, z), new Vector3(0.04f, ry - 1.99f, 0.05f), null, 0.004f);
+                }
+                // burlete de goma en la boca trasera
+                rubber.Box(new Vector3(x - s * 0.02f, (fy + ry) * 0.5f, zr + 0.005f), new Vector3(0.04f, ry - fy, 0.03f), null, 0.008f);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                float z = zf + 0.45f + i * (zl - 0.9f) / 3f;
+                Steel.Box(new Vector3(0f, ry - 0.018f, z), new Vector3(wx * 2f - 0.02f, 0.036f, 0.05f), null, 0.004f);
+            }
+            rubber.Box(new Vector3(0f, ry - 0.02f, zr + 0.005f), new Vector3(wx * 2f, 0.04f, 0.03f), null, 0.008f);
+
+            // tabique: terciado abajo, planilla con broche y matafuego en su soporte
+            ply.Box(new Vector3(0f, (fy + 1.22f) * 0.5f, zf + 0.007f), new Vector3(wx * 2f - 0.03f, 1.22f - fy - 0.02f, 0.014f), null, 0.004f);
+            Wood.Box(new Vector3(-0.62f, 1.55f, zf + 0.008f), new Vector3(0.24f, 0.33f, 0.008f), null, 0.003f);
+            paper.Box(new Vector3(-0.62f, 1.535f, zf + 0.0135f), new Vector3(0.21f, 0.28f, 0.003f), Quaternion.Euler(0f, 0f, 1.5f), 0.0005f);
+            for (int i = 0; i < 9; i++) Iron.Box(new Vector3(-0.64f + (i % 3 == 0 ? 0f : 0.015f), 1.635f - i * 0.026f, zf + 0.0158f), new Vector3(i % 3 == 0 ? 0.15f : 0.12f - (i * 7 % 5) * 0.012f, 0.005f, 0.0008f), null, 0.0002f);
+            Steel.Box(new Vector3(-0.62f, 1.705f, zf + 0.016f), new Vector3(0.09f, 0.035f, 0.014f), null, 0.004f);
+            var e = new Vector3(0.9f, 1.13f, zf + 0.085f);
+            red.Cyl(e, e + Vector3.up * 0.4f, 0.065f, 18); red.Cyl(e + Vector3.up * 0.4f, e + Vector3.up * 0.45f, 0.065f, 18, true, 0.03f);
+            Iron.Cyl(e + Vector3.up * 0.45f, e + Vector3.up * 0.5f, 0.018f, 10);
+            Iron.Box(e + new Vector3(0f, 0.53f, 0.0f), new Vector3(0.11f, 0.018f, 0.03f), Quaternion.Euler(0f, 0f, -12f), 0.004f);
+            rubber.Pipe(0.009f, e + new Vector3(0.03f, 0.5f, 0.02f), e + new Vector3(0.085f, 0.47f, 0.03f), e + new Vector3(0.085f, 0.12f, 0.03f));
+            foreach (float y in new[] { 0.16f, 0.33f }) Iron.Box(e + new Vector3(0f, y, -0.06f), new Vector3(0.15f, 0.025f, 0.03f), null, 0.004f);
+
+            // mantas de mudanza colgadas del riel alto: franjas alternadas hacen los pliegues; costuras horizontales
+            void Blanket(Batch q, float s, float z0, float z1, float drop)
+            {
+                float x = s * (wx - 0.035f); int n = 7; float w = (z1 - z0) / n;
+                for (int i = 0; i < n; i++)
+                {
+                    float off = (i % 2 == 0 ? 0f : 0.014f) + 0.004f * Mathf.Sin(i * 2.3f), z = z0 + (i + 0.5f) * w, d = drop - 0.03f * Mathf.Abs(Mathf.Sin(i * 1.7f));
+                    q.Box(new Vector3(x - s * off, 1.97f - d * 0.5f, z), new Vector3(0.022f, d, w + 0.012f), Quaternion.Euler(0f, 0f, s * (i % 2 == 0 ? 1.5f : -1.5f)), 0.009f);
+                }
+                q.Box(new Vector3(x + s * 0.012f, 1.95f, (z0 + z1) * 0.5f), new Vector3(0.05f, 0.06f, z1 - z0), null, 0.02f); // pliegue sobre el riel
+                for (int k = 1; k < 4; k++) Iron.Box(new Vector3(x - s * 0.03f, 1.97f - drop * k / 4f, (z0 + z1) * 0.5f), new Vector3(0.002f, 0.004f, z1 - z0 - 0.02f), null, 0.0005f);
+            }
+            Blanket(quiltA, -1f, -11.75f, -10.85f, 0.78f);
+            Blanket(quiltB, 1f, -10.55f, -9.95f, 0.62f);
+
+            // cinchas naranjas con criquet, colgando del riel alto
+            foreach (var (s, z) in new[] { (-1f, -10.2f), (1f, -11.85f), (1f, -11.6f) })
+            {
+                float x = s * (wx - 0.03f);
+                Iron.Box(new Vector3(x, 1.9f, z), new Vector3(0.02f, 0.05f, 0.03f), null, 0.004f);
+                strap.Box(new Vector3(x - s * 0.004f, 1.42f, z), new Vector3(0.004f, 0.92f, 0.045f), Quaternion.Euler(0f, 0f, s * 1.2f), 0.001f);
+                Iron.Box(new Vector3(x - s * 0.02f, 1.18f, z), new Vector3(0.05f, 0.11f, 0.07f), null, 0.006f);
+                Steel.Cyl(new Vector3(x - s * 0.02f, 1.18f, z - 0.04f), new Vector3(x - s * 0.02f, 1.18f, z + 0.04f), 0.018f, 10);
+            }
         }
 
         // ------------------------------------------------------------------ canillas de cerveza sobre la barra (lado del cantinero)
