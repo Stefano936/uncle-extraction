@@ -1,5 +1,38 @@
 # Estado del proyecto
 
+## Sesión 25 · arquitectura del bar, luz y cuerpos de la tripulación · rama `claude/s25-estetica`
+
+Sobre `main` `a753067`. Detalle y capturas en [docs/ESTETICA_S25.md](docs/ESTETICA_S25.md) y `docs/capturas/sesion25/`.
+
+- **Tripulación** (`CrewAvatar.cs`, `ToonMesh.cs`, nuevos): los compañeros dejan de ser manos flotantes. Hay cuatro personajes propios (Gorra, Rodete, Barba, Rulos), uno por jugador. Tienen paso, agachado, caída, esfuerzo, mirada, brazos que siguen las manos y expresiones. El cuerpo propio solo proyecta sombra. Son solo visuales: no agregan colisiones, cuerpos rígidos ni datos de red. `PlayerMotor`: en el cliente, el giro de los demás jugadores ahora sigue al transform replicado.
+- **Arquitectura y luz** (`Editor/BarShell.cs`, nuevo; también desde el menú sobre la escena guardada, sin regenerar):
+  - Techo de chapa estampada con vigas.
+  - Friso verde con pilastras.
+  - Conducto, caños y cajas a la vista.
+  - Banco corrido de cuero y canillas.
+  - Manchas de humedad.
+  - Seis apliques.
+  - Ambiente de tres tonos y corrección de color más suave.
+  - Una sola colisión nueva: `Banquette_Collision`, contra la pared izquierda y lejos de la puerta.
+
+| Comprobación (build `Builds/UncleExtraction_S25`, Mono release) | Resultado |
+| --- | --- |
+| Escena (`BarShell.UpdateScene`) y build | PASS, 0 errores de C# |
+| EditMode completo | PASS 84/85, 1 omitida, 0 fallas |
+| PlayMode completo (batch con gráficos, 20:20–20:48 UTC) | PASS 341/348, 7 omitidas, 0 fallas; incluye las 4 nuevas de `CrewAvatarTests` |
+| Bot solo `drag`/`cart`, ventana 1280×720 | FAIL de entorno: la S25 y también la S24 de referencia se congelan o quedan en `van.hold_close`. Sin ventana en primer plano: pantalla bloqueada o apagada, el dibujado se traba (saltos de 0,33 s) |
+| Bot solo sin gráficos (`-batchmode -nographics`), localhost puerto 7795 | PASS 4/4 en S25 (arrastre 22,7 y 19,6 s; carrito 40,1 y 41,8 s); S24 de control, arrastre 30,4 s. 0 excepciones |
+| Red en dos procesos sin gráficos (localhost, puerto 7796, anfitrión con bot `drag`) | PASS: Success en 24,8 s, convergencia 0,00 s. Cada proceso arma el cuerpo visible del otro (Gorra 53 piezas / Rodete 58) y solo la sombra del propio |
+| Capturas antes/después y vitrina de la tripulación | Revisado a ojo; corregidos brazos en jarra, entrepierna, ojos y colores de Rulos |
+| `ui_audit`, `net_smoke` (usa `Builds/UncleExtraction`), `perf_bench`, ver a otro jugador caminando en pantalla, prueba humana | NOT_RUN: la pantalla estaba apagada o bloqueada |
+
+**Próxima acción de esta rama:**
+1. Con la pantalla encendida, correr `ui_audit` y el bot con ventana sobre la S25.
+2. Mirar a un compañero caminando en una partida de dos ventanas.
+3. Correr `perf_bench` (se suman 6 luces puntuales y unas 60 piezas por compañero).
+4. Volver a renderizar el fondo del menú.
+5. Definir qué hacer con las motas del SSAO en la piel.
+
 ## Sesión 24 · auditoría de código y pulido de ventanas · rama `claude/s24-auditoria`
 
 Sobre `main` `14f15f3` (PR #36 fusionado).

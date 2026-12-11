@@ -48,6 +48,17 @@ namespace UncleExtraction
             return list.ToArray();
         }
 
+        /// -ueCrewShow "aspecto:px,py,pz:giro;..." pone personajes de pie para la captura (vitrina, sesion 25).
+        static void ShowCrew(string s)
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            foreach (var item in s.Split(';'))
+            {
+                var f = item.Trim().Split(':'); if (f.Length < 3) continue; var p = f[1].Split(',');
+                CrewAvatar.Showcase(int.Parse(f[0], inv) % CrewAvatar.Looks.Length, null, new Vector3(float.Parse(p[0], inv), float.Parse(p[1], inv), float.Parse(p[2], inv)), Quaternion.Euler(0f, float.Parse(f[2], inv), 0f));
+            }
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Init()
         {
@@ -77,6 +88,7 @@ namespace UncleExtraction
             foreach (var pm in FindObjectsByType<PlayerMotor>(FindObjectsSortMode.None)) foreach (var r in pm.GetComponentsInChildren<Renderer>()) r.enabled = false;
             foreach (var c in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) c.enabled = false;
             var hud = FindAnyObjectByType<LabDebugHud>(); if (hud) hud.enabled = false;
+            int show = Array.IndexOf(QaArgs.All, "-ueCrewShow"); if (show >= 0 && show + 1 < QaArgs.All.Length) ShowCrew(QaArgs.All[show + 1]);
             foreach (var v in custom ?? Views)
             {
                 cam.fieldOfView = v.fov > 0f ? v.fov : 70f;
