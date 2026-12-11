@@ -288,6 +288,38 @@ namespace UncleExtraction.Tests
             Debug.Log($"[Stuck] armado: puerta a {door.angle:0} grados; contactos: {Contacts()}");
         }
 
+        /// Puntos de la vereda desde donde el jugador toma el asa, relativos a ella y en orden: del lado opuesto a la bisagra
+        /// primero (el de siempre), despues detras y del lado de la bisagra. Todos a 0,9-1 m del asa, al alcance.
+        static readonly Vector3[] HandleViewOffsets = { new Vector3(0.5f, 0f, -0.75f), new Vector3(0.75f, 0f, -0.6f), new Vector3(0.15f, 0f, -0.9f), new Vector3(-0.2f, 0f, -0.9f), new Vector3(-0.5f, 0f, -0.75f) };
+
+        /// Toma el asa con las dos manos como una persona: desde el primer punto y, si no la puede apuntar, caminando al
+        /// siguiente hasta tomarla. Desde el bar del PR #36 el carrito a veces queda sin tocar la pared; la hoja de la puerta
+        /// se sigue cerrando (de 29 a 13 grados) y tapa el asa desde el primer punto. Lo que se prueba es el tiron, no desde
+        /// donde se agarra. UE_OLD_DOORWAY_PLACE=1 prueba solo el primer punto, como antes (para comparar).
+        IEnumerator GrabHandleFromSidewalk(GrabSocket handle)
+        {
+            bool old = System.Environment.GetEnvironmentVariable("UE_OLD_DOORWAY_PLACE") == "1";
+            var door = Object.FindAnyObjectByType<HingeJoint>();
+            var tried = new System.Collections.Generic.List<string>();
+            Vector3 h = Flat(handle.Position);
+            int n = old ? 1 : HandleViewOffsets.Length;
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 p = h + HandleViewOffsets[i];
+                if (i == 0) Place(p, 0f); else yield return WalkTo(p, 2.5f, handle.Position);
+                yield return new WaitForSeconds(0.2f);
+                yield return GrabWith(0, handle, 2f); yield return GrabWith(1, handle, 2f);
+                if (hands.HeldSocketId(0) == "cart_handle" && hands.HeldSocketId(1) == "cart_handle")
+                {
+                    Debug.Log($"[Stuck] asa tomada desde el punto {i + 1} de {HandleViewOffsets.Length}{(old ? " (armado anterior)" : "")}, jugador en {Me}{(tried.Count > 0 ? "; antes: " + string.Join(", ", tried) : "")}");
+                    yield break;
+                }
+                tried.Add($"punto {i + 1} en {Me}: tapa {Blocker(handle)}, apunta a {(hands.Candidate ? hands.Candidate.socketId : "nada")}, puerta a {(door ? door.angle : 0f):0} grados");
+                Hold(Act.GrabLeft, false); Hold(Act.GrabRight, false); yield return null;
+            }
+            Debug.Log($"[Stuck] no pudo tomar el asa: {string.Join(", ", tried)}");
+        }
+
         /// Carrito cargado atravesado en la puerta (poses vistas cuando el bot fallaba): el jugador, ya en la vereda, tira del
         /// asa. Resultado medido (2026-11-16): en las dos poses sale tirando recto, la hoja y el marco lo enderezan como a un
         /// remolque; si alguna vez queda trabado, se intenta empujarlo hacia adentro, alinearse y volver a tirar, y como
@@ -304,9 +336,7 @@ namespace UncleExtraction.Tests
             else if (pose == "bar_fail_m38") yield return StrappedCartAt(new Vector3(L.doorX - 0.07f, 0f, L.doorZ + 0.01f), -38f); // pose exacta del FAIL de pt_ba4 (bot 150 s tirando)
             else yield return StrappedCartAt(new Vector3(L.doorX + 0.12f, 0f, L.doorZ + 0.63f), -28f); // pose del FAIL de solo_gap (laboratorio, tio central)
             var handle = GrabSocket.ById("cart_handle");
-            Place(Flat(handle.Position) + new Vector3(0.5f, 0f, -0.75f), 0f); // del lado opuesto a la bisagra: la hoja no tapa el asa
-            yield return new WaitForSeconds(0.2f);
-            yield return GrabWith(0, handle, 2f); yield return GrabWith(1, handle, 2f);
+            yield return GrabHandleFromSidewalk(handle);
             Assert.IsTrue(hands.HeldSocketId(0) == "cart_handle" && hands.HeldSocketId(1) == "cart_handle",
                 $"dos manos en el asa (manos {hands.HeldSocketId(0)}/{hands.HeldSocketId(1)}, asa a {Vector3.Distance(Eye, handle.Position):0.00} m, apunta a {(hands.Candidate ? hands.Candidate.socketId : "nada")}, tapa: {Blocker(handle)}, jugador {Me}, asa {handle.Position})");
             Hold(Act.GrabLeft, true); Hold(Act.GrabRight, true);
