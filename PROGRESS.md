@@ -1,5 +1,23 @@
 # Estado del proyecto
 
+## Sesión 25 · mangas propias en primera persona · rama `claude/s25-mangas` (en pausa)
+
+Sobre `main` `407c90a` (PR #40 fusionado). Cada jugador ve en primera persona las mangas y la piel de su personaje, en lugar del azul marino para todos. El nombre del compañero baja a 1,98 m, sobre la cabeza del cuerpo visible. `CrewAvatarTests.LocalPlayer_OnlyCastsAShadow` ahora también comprueba el color de las mangas.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Compilación Runtime/Editor y build `Builds/UncleExtraction_S25` | PASS, 0 errores |
+| Capturas en primera persona de los 4 aspectos (`-ueCrewLook 0..3`) | Revisado a ojo: azul, mostaza, bordó y verde |
+| EditMode | PASS 84/85 |
+| PlayMode completo | NOT_RUN: cortado a pedido de Stefano a mitad de la tanda |
+
+**Próxima acción exacta:**
+1. Correr PlayMode completo en esta rama (incluye la prueba de mangas, que todavía no corrió).
+2. Correr el bot solo sin gráficos, con `drag` y `cart`.
+3. Abrir el PR desde `claude/s25-mangas` y fusionarlo.
+
+Después quedan los pendientes de la sesión 25, más abajo.
+
 ## Sesión 25 · arquitectura del bar, luz y cuerpos de la tripulación · rama `claude/s25-estetica`
 
 Sobre `main` `a753067`. Detalle y capturas en [docs/ESTETICA_S25.md](docs/ESTETICA_S25.md) y `docs/capturas/sesion25/`.

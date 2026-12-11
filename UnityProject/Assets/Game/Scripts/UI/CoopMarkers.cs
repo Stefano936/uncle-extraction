@@ -129,7 +129,7 @@ namespace UncleExtraction
                     t.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.85f);
                     tag = (rt, t); tags[pm] = tag;
                 }
-                var head = pm.transform.position + Vector3.up * 2.05f;
+                var head = pm.transform.position + Vector3.up * (CrewAvatar.Enabled ? 1.98f : 2.05f); // sesion 25: justo sobre la cabeza del cuerpo visible
                 bool vis = live && cam && Vector3.Dot(cam.transform.forward, head - cam.transform.position) > 0.1f && (head - cam.transform.position).magnitude < 40f;
                 if (tag.rt.gameObject.activeSelf != vis) tag.rt.gameObject.SetActive(vis);
                 if (!vis) continue;
