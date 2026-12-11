@@ -667,7 +667,7 @@ namespace UncleExtraction.EditorTools
                 var balloonCols = new[] { cols[0], cols[2], cols[1] };
                 for (int i = 0; i < 3; i++)
                 {
-                    var top = anchor + new Vector3(-0.15f + i * 0.15f, 1.15f + i * 0.18f, -0.1f + (i % 2) * 0.2f);
+                    var top = anchor + new Vector3(-0.2f + i * 0.13f, 0.78f + i * 0.15f, -0.1f + (i % 2) * 0.2f); // sesion 25: bien por debajo del conducto (2,45 m)
                     var bal = new GameObject("Balloon"); bal.transform.SetParent(g, false); bal.transform.position = top;
                     var bm = Mat("Balloon_" + i, balloonCols[i], 0.8f);
                     Ball("Balloon_Skin", bal.transform, top, new Vector3(0.28f, 0.34f, 0.28f), bm);
@@ -746,7 +746,7 @@ namespace UncleExtraction.EditorTools
             var brown = Mat("Bottle_Brown", new Color(0.32f, 0.15f, 0.04f), 0.85f);
             var cup = Mat("Cup_Red", new Color(0.8f, 0.1f, 0.1f), 0.5f);
             Cyl("Bottle_Down", g, new Vector3(-6.2f, 0.035f, 8.0f), 0.035f, 0.24f, brown, Quaternion.Euler(0, 30, 90));
-            Cyl("Bottle_Down", g, new Vector3(-8.4f, 0.035f, 2.0f), 0.035f, 0.24f, brown, Quaternion.Euler(0, -60, 90));
+            Cyl("Bottle_Down", g, new Vector3(-8.1f, 0.035f, 2.0f), 0.035f, 0.24f, brown, Quaternion.Euler(0, -60, 90));
             Cyl("Cup_Down", g, new Vector3(-3.0f, 0.04f, 7.6f), 0.04f, 0.1f, cup, Quaternion.Euler(0, 10, 90));
             Cyl("Cup_Down", g, new Vector3(8.1f, 0.04f, 2.6f), 0.04f, 0.1f, cup, Quaternion.Euler(0, 80, 90));
             Cyl("Cup_Stand", g, new Vector3(-6.0f, 0.295f, 8.9f), 0.04f, 0.1f, cup);

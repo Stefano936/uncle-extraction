@@ -34,6 +34,7 @@ namespace UncleExtraction.EditorTools
             Van(env);
             PostFx();
             BarAmbience.Apply(env, hx, backZ, doorZ, doorX); // sesion 23: mobiliario, restos de la fiesta, ventanas, vereda y bruma
+            BarShell.Apply(env, hx, backZ, doorZ, doorX);    // sesion 25: techo, friso, instalaciones, apliques y rebote de luz
             Debug.Log("[BarDressing] noche, techo, terminaciones, luces, cartel, calle, camioneta y posproceso aplicados");
         }
 

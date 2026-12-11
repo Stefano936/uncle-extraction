@@ -1,0 +1,88 @@
+# Sesión 25 · arquitectura del bar, luz y cuerpos de la tripulación
+
+Rama `claude/s25-estetica`, desde `main` `a753067`. Pedido de Stefano: hacer «lo mejor posible en cuanto a estética y ambientación del lugar, diseño de personajes». Usó *Meltdown Crew* como referencia de nivel de calidad, no de estilo. No se copió nada: el diseño sigue siendo propio (bar montevideano de madrugada, tripulación de amigos del tío).
+
+## Diagnóstico
+
+1. **Los compañeros eran manos flotantes.** El prefab del jugador tenía cápsula, cámara y manos, pero no cuerpo. En cooperativo, a los otros jugadores solo se les veían dos manos en el aire. Era la mayor falta de diseño de personajes.
+2. **El salón era una caja.** Tenía techo casi negro, paredes lisas de un solo plano, nada a la vista que contara cómo está construido el lugar y poco rebote de luz: todo lo que no tocaba un foco quedaba en negro plástico.
+
+## Tripulación (`Scripts/Gameplay/CrewAvatar.cs`, `ToonMesh.cs`)
+
+Hay cuatro personajes propios, uno por jugador según `OwnerClientId % 4`. Se distinguen por la silueta, sin depender solo del color:
+
+| Aspecto | Cabeza | Torso | Silueta |
+| --- | --- | --- | --- |
+| **Gorra** | Gorra roja con visera | Campera azul abierta sobre remera crema | Base |
+| **Rodete** | Rodete y anteojos redondos | Campera mostaza abierta sobre remera verde petróleo | Más bajo y angosto |
+| **Barba** | Gorro de lana, barba y bigote | Buzo bordó con franjas | Más ancho y alto |
+| **Rulos** | Rulos y auriculares al cuello | Campera verde abierta sobre remera mostaza | Intermedio |
+
+- **Mallas:** todas son procedurales (lofts, elipsoides, miembros, tubos), con normales soldadas y caras hacia afuera; hay una prueba que lo verifica. La tela usa el mismo material con trama que la manga propia. No se importó ningún modelo de terceros.
+- **Animación:** sale de lo que ya se replica y no agrega datos de red. Toma la velocidad de la posición, y el agachado, la caída, el esfuerzo y la mirada (`Yaw`/`Pitch`) del motor y las manos. Hay ciclo de paso con IK de dos huesos en piernas y brazos. Los brazos van a la mano real cuando agarra; suelta, cuelga y acompaña el paso. También hay pose de trastabillar, caída de espaldas, parpadeo, cejas y boca que se abre con el esfuerzo.
+- **Jugador propio:** no ve su cuerpo (primera persona), pero proyecta su sombra (`ShadowsOnly`, solo los volúmenes grandes).
+- **Solo visual:** sin colisionadores ni cuerpos rígidos; física, agarres y red no cambian. `-ueNoCrew` lo apaga y `-ueCrewLook 0..3` fuerza un aspecto.
+- **Corrección en `PlayerMotor`:** en un cliente, el giro de los demás jugadores quedaba fijo en el del aparecer. Ahora el espejo toma el giro del transform replicado.
+
+Primera versión contra la corregida en `capturas/sesion25/tripulacion_primera_vs_corregida.jpg`:
+- Los brazos quedaban en jarra; ahora cuelgan con el codo atrás.
+- La entrepierna colgaba como un pañal; se subió.
+- Los ojos salían de perfil; ahora están hundidos en la cara.
+- La remera salmón y el pantalón marrón de Rulos se leían como piel desnuda; ahora lleva remera mostaza y jean gris oscuro.
+
+## Arquitectura y luz (`Editor/BarShell.cs`)
+
+Se arma desde `BarDressing.Apply`, o sobre la escena guardada desde el menú *Uncle Extraction › Actualizar arquitectura y luz del bar* (sin regenerar ni cambiar el orden de los cuerpos físicos).
+
+- **Techo:** chapa estampada (textura y normal propias) con vigas cada 3 m, ménsulas y losa.
+- **Paredes:**
+  - Friso de tablas verdes gastadas hasta 1 m, con zócalo, guardasillas, montantes y cornisa.
+  - Pilastras que ritman los cuatro muros.
+  - Manchas de humedad y mugre arriba (calcomanías transparentes).
+- **Instalaciones a la vista:** conducto galvanizado con rejillas por la pared derecha, caños de cobre con llave roja detrás de la barra, cajas, tablero, enchufes y caños eléctricos.
+- **Muebles:** banco corrido de cuero rojo contra la pared izquierda y torre de canillas de cerveza sobre la barra.
+- **Luz:**
+  - Ambiente de tres tonos (rebote cálido del piso y las paredes, frío arriba) y niebla 0,014.
+  - Seis apliques de bronce con luz puntual, sin sombras.
+  - `PostFX_Bar`: exposición +0,5, contraste 12, saturación 6, y sombras, medios y altos con un leve tono frío en sombras y cálido en altos.
+- **Texturas:** generadas por `tools/art/make_shell_textures_s25.py` (semilla 25) en `Art/Materials/Textures/S25/`.
+
+Ajustes en `BarAmbience`: los globos bajan 20 cm para no tocar el conducto, y la botella caída se corre fuera del banco.
+
+**Colisión nueva:** solo `Banquette_Collision`, una caja estática contra la pared izquierda (z 0,35–5,75), lejos de la puerta, las rutas y la zona. Todo lo demás es visual.
+
+Capturas antes/después (izquierda S24, derecha S25), en `capturas/sesion25/antes_despues_*.jpg`:
+- salón
+- barra
+- techo
+- karaoke
+- fondo del menú
+
+## Camioneta y menú (segunda tanda)
+
+- **Caja de carga** (`BarShell.VanCargo`): era una caja de madera lisa, justo donde termina cada ronda. Ahora es una camioneta de fletes usada:
+  - forro de terciado abajo;
+  - rieles de amarre con ranuras a dos alturas;
+  - arcos en el techo;
+  - mantas de mudanza colgadas (azul y verde);
+  - tres cinchas naranjas con criquet;
+  - matafuego en su soporte y planilla con broche en el tabique;
+  - burletes en la boca.
+
+  Todo va pegado a paredes y techo, sin colisiones ni sombras; piso, zona, rampa y hojas no cambian. Antes/después en `capturas/sesion25/antes_despues_camioneta.jpg`.
+- **Fondo del menú** (`Art/UI/Backgrounds/bar_night.png`): se volvió a renderizar con el bar nuevo. Muestra la tripulación entrando detrás del tío, que mira para otro lado, en la vista de la sesión 21: el tío a la derecha bajo SALIDA y los botones a la izquierda. Ver `capturas/sesion25/menu_nuevo.jpg`.
+- **Globos:** `UpdateScene` ahora reaplica también la ambientación, en el mismo lugar de la jerarquía y con las mismas semillas. Así entran los globos (30 cm por debajo del conducto) y la botella movida, que antes no llegaban a la escena guardada.
+
+## Verificación
+
+Resumen en `PROGRESS.md` (sesión 25):
+- EditMode 84/85 y PlayMode 341/348, sin fallas.
+- Bot solo sin gráficos: 4/4 PASS.
+- Red en dos procesos (localhost): PASS. Cada proceso arma el cuerpo visible del otro.
+
+Bot con ventana, `ui_audit` y `perf_bench`: no se pudieron correr con la pantalla apagada.
+
+## Pendiente visual conocido
+
+- **Motas en la piel lisa.** La oclusión ambiental de pantalla (SSAO, intensidad 1,6) deja motas en la piel lisa de la tripulación con poca luz. Se probó quitar las sombras recibidas en la cara y no cambió, así que viene del SSAO. Bajarlo afecta todo el bar; queda para una pasada de luz con prueba de rendimiento.
+- **Tío:** no se tocó. El PR #28 (Mateo) cambia su modelo y materiales.

@@ -118,6 +118,7 @@ namespace UncleExtraction
                 var al = GetComponentInChildren<AudioListener>(); if (al) al.enabled = false;
             }
             Debug.Log($"[Player] spawn {playerName} owner={OwnerClientId} local={IsOwner} server={IsServer}");
+            CrewAvatar.Attach(this); // sesion 25: cuerpo visible para los demas (solo presentacion)
         }
 
         void Update()
@@ -135,6 +136,9 @@ namespace UncleExtraction
                 }
             }
             else if (controls.HasRemoteLook(out float ry, out float rp)) { yaw = ry; pitch = rp; }
+            // sesion 25: en un invitado, los OTROS jugadores no tienen mirada (su intencion solo llega al anfitrion) y sus manos
+            // quedaban apuntando para siempre hacia donde aparecieron. El giro del cuerpo si esta replicado.
+            else if (Mirror) { yaw = transform.eulerAngles.y; pitch = 0f; }
 
             if (Auth)
             {
