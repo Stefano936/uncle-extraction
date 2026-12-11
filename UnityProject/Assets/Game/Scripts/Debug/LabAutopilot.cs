@@ -580,7 +580,8 @@ namespace UncleExtraction
         // ---------- modo carrito ----------
         float unjamUntil;
         float handleBestDist = 99f, handleProgressAt, handleAroundUntil, handleLastSeen = -99f; Vector3 handleAround;
-        bool realignLogged; float cartBestDist = 99f, cartProgressAt; float handleAimFailSince, handleSidestepUntil, handlePhaseSeen = -99f, handleSide = 1f; bool handleOccludedLogged; float emptyAimFailSince, emptyApproachUntil = -1f, emptyPhaseSeen = -99f; float emptySide = 1f; Vector3 emptyGoal;
+        bool realignLogged; float cartBestDist = 99f, cartProgressAt; float handleAimFailSince, handleSidestepUntil, handlePhaseSeen = -99f, handleSide = 1f; int handleBlindSteps; bool handleOccludedLogged; float emptyAimFailSince, emptyApproachUntil = -1f, emptyPhaseSeen = -99f; float emptySide = 1f; Vector3 emptyGoal;
+        static readonly bool OldHandleApproach = QaArgs.Has("-ueOldHandleApproach");
         /// Punto libre a ~0,9 m del asa (a un costado del carrito o frente al asa), del mismo lado de la puerta del bar que el
         /// carrito; prefiere el lado pedido y, si no esta libre, cualquiera de los otros.
         Vector3 HandleSideSpot(GrabSocket h, float side)
@@ -902,6 +903,15 @@ namespace UncleExtraction
         void ApproachHandle(GrabSocket handle)
         {
             Vector3 behind = cart.transform.TransformPoint(new Vector3(0, 0, -1.5f));
+            // Sesion 25: corriendose de costado o rodeando no la tomaba aunque la viera. Con el tio atado tapando el asa desde
+            // los dos extremos del paso al costado fue y vino 263 s, viendola a mitad de camino (QUIETO: apunta=cart_handle).
+            // Como una persona: si la ve al alcance, se frena y la toma. -ueOldHandleApproach para comparar.
+            if (!OldHandleApproach && (Time.time < handleSidestepUntil || Time.time < handleAroundUntil)
+                && hands.Candidate == handle && Vector3.Distance(Eye, handle.Position) <= LabBalance.GrabReach - 0.2f)
+            {
+                handleSidestepUntil = handleAroundUntil = Time.time;
+                Log($"ve el asa desde {Me} mientras se corre: se frena y la toma");
+            }
             if (Time.time < handleSidestepUntil)
             {
                 Vector3 toH = Flat(handle.Position) - Me; Vector3 sideDir = Vector3.Cross(Vector3.up, toH.sqrMagnitude > 1e-4f ? toH.normalized : Vector3.forward) * handleSide;
@@ -934,14 +944,15 @@ namespace UncleExtraction
                 if (!occluded) handleAimFailSince = Time.time; // todavia lejos: el plazo cuenta desde que llega al alcance
                 else if (Vector3.Distance(Me, Flat(behind)) < 0.6f || !behindFree)
                 {   // ya rodeo (o no se puede) y sigue sin verla: correrse de costado, alternando, y volver a apuntar
-                    handleAimFailSince = Time.time; handleSide = -handleSide; handleSidestepUntil = Time.time + 0.7f;
+                    // cada paso al costado sin verla es un poco mas largo (0,7 s a 2,1 s): con pasos iguales volvia a los dos mismos puntos
+                    handleAimFailSince = Time.time; handleSide = -handleSide; handleSidestepUntil = Time.time + (OldHandleApproach ? 0.7f : Mathf.Min(0.7f + 0.35f * handleBlindSteps++, 2.1f));
                     Log($"asa sin linea de vision desde {Me} (mira: {(hands.Candidate ? hands.Candidate.socketId : "nada")}): se corre de costado");
                 }
                 else if (!handleOccludedLogged) { handleOccludedLogged = true; Log($"asa tapada desde {Me}: rodea hasta {Flat(dest)}"); }
                 LookAt(handle.Position); MoveWorld(Via(dest) - player.transform.position); SetHold(0, false); SetHold(1, false); return; }
             LookAt(handle.Position); LabInput.SimulatedMove = Vector2.zero;
             bool aimed = hands.Candidate == handle;
-            if (aimed) { handleAimFailSince = Time.time; handleOccludedLogged = false; }
+            if (aimed) { handleAimFailSince = Time.time; handleOccludedLogged = false; handleBlindSteps = 0; }
             SetHold(0, aimed); SetHold(1, aimed);
         }
 
