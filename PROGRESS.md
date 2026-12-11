@@ -23,6 +23,12 @@ Sobre `main` `a753067`. Detalle y capturas en [docs/ESTETICA_S25.md](docs/ESTETI
 | Bot solo `drag`/`cart`, ventana 1280×720 | FAIL de entorno: la S25 y también la S24 de referencia se congelan o quedan en `van.hold_close`. Sin ventana en primer plano: pantalla bloqueada o apagada, el dibujado se traba (saltos de 0,33 s) |
 | Bot solo sin gráficos (`-batchmode -nographics`), localhost puerto 7795 | PASS 4/4 en S25 (arrastre 22,7 y 19,6 s; carrito 40,1 y 41,8 s); S24 de control, arrastre 30,4 s. 0 excepciones |
 | Red en dos procesos sin gráficos (localhost, puerto 7796, anfitrión con bot `drag`) | PASS: Success en 24,8 s, convergencia 0,00 s. Cada proceso arma el cuerpo visible del otro (Gorra 53 piezas / Rodete 58) y solo la sombra del propio |
+| **Segunda tanda** (camioneta vestida, fondo del menú, globos; rama con `main` `b4ab409` fusionado: #39 y #41) | |
+| PlayMode completo antes de fusionar `main` | 340/348, 7 omitidas, 1 FAIL: `StuckRecoveryTests.Cart_CrookedInDoorway("lab_fail_m28")` en Bar_LastRound, la intermitencia que corrige el #39 |
+| `StuckRecoveryTests` tras fusionar `main`, 3 veces | PASS 19/26 cada vez, 7 omitidas, 0 fallas |
+| EditMode | PASS 84/85 |
+| Bot solo sin gráficos, build `1760a39` | PASS: arrastre 22,1 s y carrito 31,3 s, 0 excepciones |
+| Dos procesos sin gráficos (anfitrión con bot `cart`) | PASS: Success en 70,8 s, convergencia 0,00 s; cuerpos visibles cruzados |
 | Capturas antes/después y vitrina de la tripulación | Revisado a ojo; corregidos brazos en jarra, entrepierna, ojos y colores de Rulos |
 | `ui_audit`, `net_smoke` (usa `Builds/UncleExtraction`), `perf_bench`, ver a otro jugador caminando en pantalla, prueba humana | NOT_RUN: la pantalla estaba apagada o bloqueada |
 
@@ -30,8 +36,7 @@ Sobre `main` `a753067`. Detalle y capturas en [docs/ESTETICA_S25.md](docs/ESTETI
 1. Con la pantalla encendida, correr `ui_audit` y el bot con ventana sobre la S25.
 2. Mirar a un compañero caminando en una partida de dos ventanas.
 3. Correr `perf_bench` (se suman 6 luces puntuales y unas 60 piezas por compañero).
-4. Volver a renderizar el fondo del menú.
-5. Definir qué hacer con las motas del SSAO en la piel.
+4. Definir qué hacer con las motas del SSAO en la piel.
 
 ## Sesión 24 · auditoría de código y pulido de ventanas · rama `claude/s24-auditoria`
 
