@@ -73,6 +73,12 @@ Capturas antes/después (izquierda S24, derecha S25), en `capturas/sesion25/ante
 - **Fondo del menú** (`Art/UI/Backgrounds/bar_night.png`): se volvió a renderizar con el bar nuevo. Muestra la tripulación entrando detrás del tío, que mira para otro lado, en la vista de la sesión 21: el tío a la derecha bajo SALIDA y los botones a la izquierda. Ver `capturas/sesion25/menu_nuevo.jpg`.
 - **Globos:** `UpdateScene` ahora reaplica también la ambientación, en el mismo lugar de la jerarquía y con las mismas semillas. Así entran los globos (30 cm por debajo del conducto) y la botella movida, que antes no llegaban a la escena guardada.
 
+## Mangas propias (tercera tanda)
+
+- En primera persona, cada jugador ve las mangas y la piel de su personaje: campera azul (Gorra), mostaza (Rodete), buzo bordó (Barba) y campera verde (Rulos). Antes, los brazos eran azul marino para todos. El puño (`Cuff`), que da el aviso del agarre, no cambia. Ver `capturas/sesion25/mangas_primera_persona.jpg`.
+- El nombre del compañero baja de 2,05 a 1,98 m: con el cuerpo visible, queda justo sobre la cabeza y no flotando.
+- Revisado desde un cliente con ventana mientras el anfitrión arrastra al tío: el compañero aparece de espaldas tirando del tío, con gorra y campera.
+
 ## Verificación
 
 Resumen en `PROGRESS.md` (sesión 25):

@@ -160,7 +160,7 @@ namespace UncleExtraction
             BuildHead(k, skin, blush, hairM, accent, dark, white, sole);
             // la cara no recibe sombras: con la sombra suave de la escena la piel lisa se llenaba de motas (acne de sombra)
             if (!local) foreach (var r in head.GetComponentsInChildren<MeshRenderer>(true)) r.receiveShadows = false;
-            if (!local && hands) DressHands(skin);
+            if (hands) { if (local) DressOwnArms(skin, top); else DressHands(skin); }
             if (!motor) for (int s = 0; s < 2; s++) showHand[s] = SimpleHand(s, skin);
             lastPos = transform.position; Built = true;
             if (motor) Debug.Log($"[Crew] {motor.playerName}: {k.name} ({(local ? "solo sombra" : "visible")}) piezas={root.GetComponentsInChildren<Renderer>().Length}");
@@ -339,6 +339,17 @@ namespace UncleExtraction
                     if (r.name.StartsWith("Sleeve")) r.enabled = false;
                     else if (r != rig.Cuff) r.sharedMaterial = skin;
                 }
+            }
+        }
+        /// Primera persona: las mangas y la piel que ve cada uno son las de su personaje (antes, azul marino para todos).
+        void DressOwnArms(Material skin, Material sleeve)
+        {
+            for (int h = 0; h < 2; h++)
+            {
+                var rig = hands.Rig(h); if (!rig) continue;
+                foreach (var r in rig.GetComponentsInChildren<Renderer>(true))
+                    if (r == rig.Cuff) continue;
+                    else r.sharedMaterial = r.name.StartsWith("Sleeve") ? sleeve : skin;
             }
         }
         /// Mano relajada de la vitrina (sin PlayerHands): palma, dedos juntos a medio cerrar y pulgar.

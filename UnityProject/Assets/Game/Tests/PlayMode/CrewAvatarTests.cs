@@ -70,6 +70,13 @@ namespace UncleExtraction.Tests
             Assert.IsTrue(av && av.Built, "el jugador local tiene cuerpo"); Assert.IsFalse(av.Visible);
             foreach (var r in av.Root.GetComponentsInChildren<Renderer>()) Assert.AreEqual(ShadowCastingMode.ShadowsOnly, r.shadowCastingMode, r.name);
             Assert.IsEmpty(av.Root.GetComponentsInChildren<Collider>(true));
+            // primera persona: las mangas propias llevan el color de la prenda del personaje
+            var hands = av.GetComponent<PlayerHands>(); Assert.IsNotNull(hands);
+            int sleeves = 0;
+            for (int h = 0; h < 2; h++)
+                foreach (var r in hands.Rig(h).GetComponentsInChildren<Renderer>(true))
+                    if (r.name.StartsWith("Sleeve")) { sleeves++; Assert.AreEqual(av.Current.top, r.sharedMaterial.GetColor("_BaseColor"), r.name); }
+            Assert.Greater(sleeves, 0);
         }
     }
 }
