@@ -39,6 +39,7 @@ namespace UncleExtraction.EditorTools
             StreetBlock();
             City(hx);
             NightSky();
+            Puddles();
             Stains(hx, backZ, front);
             Lights(hx);
             Grade();
@@ -179,7 +180,7 @@ namespace UncleExtraction.EditorTools
             if (!ti) { AssetDatabase.ImportAsset(p); ti = AssetImporter.GetAtPath(p) as TextureImporter; }
             if (!ti) throw new System.InvalidOperationException($"Falta {p} (tools/art/make_shell_textures_s25.py)");
             var kind = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            var wrap = file == "s25_damp" ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+            var wrap = file == "s25_damp" || file.StartsWith("s25_puddles") ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
             if (ti.textureType != kind || ti.wrapMode != wrap || ti.anisoLevel != 8 || ti.alphaIsTransparency != alpha)
             { ti.textureType = kind; ti.wrapMode = wrap; ti.anisoLevel = 8; ti.alphaIsTransparency = alpha; ti.mipmapEnabled = true; ti.SaveAndReimport(); }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(p);
@@ -697,6 +698,50 @@ namespace UncleExtraction.EditorTools
             }
         }
 
+        // ------------------------------------------------------------------ charcos (sesion 25)
+        /// Llovio hace un rato: charcos en el cordon, en la calle y algunos en la vereda. Antes habia tres discos opacos de
+        /// borde duro (BarAmbience); ahora cada charco es un quad transparente con forma irregular (atlas s25_puddles) y una
+        /// aureola de asfalto mojado. El agua es casi negra y muy lisa: lo que se ve es el reflejo de la sonda de la calle y el
+        /// brillo de faroles, neon y luces de la camioneta. Solo presentacion: sin colisiones, sin sombras, no se resbala.
+        /// (x, z, medio ancho, medio largo, giro, celda del atlas); los del cordon y la calle van a ras del asfalto y los de
+        /// la vereda sobre la losa (y = 0,02). Lejos de la camioneta (x +-1,25, z -9,25..-14,65) y de los autos de enfrente.
+        public static readonly (float x, float z, float hx, float hz, float yaw, int cell)[] PuddleSpots =
+        {
+            (3.7f, -9.3f, 1.45f, 0.55f, 0f, 0), (-4.9f, -9.35f, 1.75f, 0.55f, 0f, 2), (-11.6f, -9.3f, 1.35f, 0.5f, 180f, 1), (11.2f, -9.3f, 1.5f, 0.5f, 0f, 3),
+            (19.8f, -9.3f, 1.4f, 0.5f, 180f, 2), (-26f, -9.3f, 1.6f, 0.5f, 0f, 0), (-33.6f, -9.35f, 1.4f, 0.5f, 180f, 3), (34.2f, -9.3f, 1.3f, 0.5f, 0f, 1),
+            (-5.3f, -12.9f, 1.7f, 1.1f, 25f, 1), (5.6f, -13.4f, 1.5f, 1f, -15f, 2), (-2.6f, -14.6f, 1.6f, 0.9f, 80f, 0), (10.5f, -15f, 1.6f, 1f, 10f, 0),
+            (-13f, -14.8f, 1.5f, 0.9f, -30f, 3), (17.5f, -12.2f, 1.6f, 1f, 40f, 1), (-21.5f, -13.8f, 1.8f, 1.1f, 5f, 2), (27.5f, -14.5f, 1.7f, 1f, -20f, 3),
+            (-36f, -12.5f, 1.6f, 1f, 15f, 0), (41f, -13.5f, 1.5f, 0.9f, 60f, 2), (0.5f, -18.5f, 1.4f, 0.8f, 0f, 1),
+            (2.6f, -6.4f, 1.1f, 0.7f, 10f, 3), (12.5f, -6.2f, 1f, 0.6f, 0f, 0), (-16.5f, -7.6f, 1.1f, 0.6f, 0f, 2),
+        };
+        public const float PuddleRoadY = 0.004f, PuddleWalkY = 0.023f;
+        static void Puddles()
+        {
+            var w = On("puddles", () => PuddleMat("Puddle", Tex("s25_puddles", false, true), Tex("s25_puddles_spec")));
+            foreach (var (x, z, phx, phz, yaw, cell) in PuddleSpots)
+            {
+                bool walk = z > -8.5f; // la vereda va de z -8,5 a -2,5
+                var c = new Vector3(x, walk ? PuddleWalkY : PuddleRoadY, z); var q = Quaternion.Euler(0f, yaw, 0f);
+                Vector3 P(float i, float j) => c + q * new Vector3(i * phx, 0f, j * phz);
+                float u0 = cell % 2 * 0.5f, v0 = cell / 2 * 0.5f;
+                w.Quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), Vector3.up, new Vector2(u0, v0), new Vector2(u0 + 0.5f, v0), new Vector2(u0 + 0.5f, v0 + 0.5f), new Vector2(u0, v0 + 0.5f));
+            }
+        }
+        static Material PuddleMat(string n, Texture2D tex, Texture2D spec)
+        {   // agua sobre asfalto: el alfa solo oscurece lo de abajo (que se sigue viendo, mojado) y el reflejo se suma entero
+            // (mezcla premultiplicada, «conservar especular»). Flujo especular con mapa: reflectancia y lisura salen de la
+            // textura y valen cero fuera de la forma, asi el quad no brilla donde no hay agua.
+            var m = M(n, new Color(0.02f, 0.022f, 0.026f, 1f), 1f, 0f, tex);
+            m.SetFloat("_WorkflowMode", 0f); m.SetTexture("_SpecGlossMap", spec); m.SetColor("_SpecColor", Color.white); m.SetFloat("_SmoothnessTextureChannel", 0f);
+            m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 0f); m.SetFloat("_BlendModePreserveSpecular", 1f); m.SetFloat("_ZWrite", 0f);
+            // sin brillos directos: donde la lisura pasa del agua a la aureola (y el filtrado deja valores intermedios) la luna
+            // dibujaba un contorno brillante. Lo que se ve en el agua es el reflejo de las sondas: farol, neon, luces de la
+            // camioneta, vidrieras y la luna del cielo, en su lugar.
+            m.SetFloat("_SpecularHighlights", 0f); m.SetFloat("_EnvironmentReflections", 1f);
+            MaterialHygiene.Validate(m); // claves y factores de mezcla como los deja URP (si no, el editor reescribe el .mat)
+            m.renderQueue = (int)RenderQueue.Transparent; EditorUtility.SetDirty(m); return m;
+        }
+
         // ------------------------------------------------------------------ luz
         static readonly Color Warm = new Color(1f, 0.70f, 0.40f);
         static void Lights(float hx)
@@ -758,17 +803,23 @@ namespace UncleExtraction.EditorTools
         static void Reflections(Transform env, float hx, float backZ, float doorZ)
         {
             var g = new GameObject("Reflections").transform; g.SetParent(root, false);
-            void Probe(string n, Vector3 c, Vector3 size, int res, bool box, int importance, float intensity)
+            void Probe(string n, Vector3 c, Vector3 size, int res, bool box, int importance, float intensity, Vector3? boxCenter = null)
             {
                 var go = new GameObject(n); go.transform.SetParent(g, false); go.transform.position = c;
                 var p = go.AddComponent<ReflectionProbe>();
                 p.mode = ReflectionProbeMode.Realtime; p.refreshMode = ReflectionProbeRefreshMode.OnAwake; p.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
-                p.size = size; p.center = Vector3.zero; p.boxProjection = box; p.importance = importance; p.intensity = intensity;
+                p.size = size; p.center = (boxCenter ?? c) - c; p.boxProjection = box; p.importance = importance; p.intensity = intensity;
                 p.resolution = res; p.hdr = true; p.blendDistance = 0.5f; p.nearClipPlane = 0.05f; p.farClipPlane = 60f; p.shadowDistance = 25f;
                 p.clearFlags = ReflectionProbeClearFlags.Skybox;
             }
             Probe("Probe_Bar", new Vector3(0f, 1.5f, (backZ + doorZ) * 0.5f), new Vector3(hx * 2f, 3.1f, backZ - doorZ), 256, true, 1, 0.8f);
-            Probe("Probe_Street", new Vector3(0f, 3f, doorZ - 8f), new Vector3(40f, 8f, 16f), 128, false, 0, 0.7f);
+            // la calle como dos cajas (de la fachada del bar a la cuadra de enfrente, z -20,2), una a cada lado del eje de la
+            // camioneta, capturadas en el carril a la altura de los ojos. Antes era una sola sonda sin proyeccion 0,7 m arriba del
+            // techo de la camioneta: media esfera veia chapa y los charcos y la chapa reflejaban cielo o techo. Con la caja, el
+            // neon, el farol y las vidrieras de enfrente caen donde corresponde.
+            foreach (float s in new[] { -1f, 1f })
+                Probe(s < 0f ? "Probe_Street_W" : "Probe_Street_E", new Vector3(s * 5f, 1.9f, doorZ - 9.5f), new Vector3(25f, 10.5f, doorZ + 20.2f), 256, true, 0, 0.7f,
+                      new Vector3(s * 12.5f, 4.75f, (doorZ - 20.2f) * 0.5f));
             if (env.Find("Passenger_Van")) Probe("Probe_VanCargo", new Vector3(0f, 1.28f, -10.8f), new Vector3(2.32f, 1.96f, 3.1f), 128, true, 2, 0.8f);
         }
 

@@ -11,7 +11,7 @@ namespace UncleExtraction.EditorTools
     ///   planta, sillas junto a las mesas, carteles con imagen, restos de la fiesta (guirnaldas, cartel FELIZ CUMPLE, globos,
     ///   torta, gorritos, serpentinas y papel picado) y cosas sobre la barra.
     /// - Afuera: ventanas iluminadas, toldos, neon ABIERTO que falla, afiches pegados, canio de desague, aire acondicionado,
-    ///   banco, arbol de vereda, bolsas de basura, charcos, autos estacionados enfrente y tanque de agua en la azotea.
+    ///   banco, arbol de vereda, bolsas de basura, autos estacionados enfrente y tanque de agua en la azotea.
     /// - Aire: haces de luz bajo focos y colgantes, y polvo en suspension cerca de la barra (shader aditivo Haze).
     /// Reglas: nada sobre las rutas de arrastre, carrito, puerta ni camioneta; solo los muebles grandes apoyados contra muros
     /// (rockola, planta, perchero, banco) y lo que queda fuera del area de juego llevan colision estatica, para que el tio
@@ -848,11 +848,8 @@ namespace UncleExtraction.EditorTools
             Ball("Trash_Bag", g, new Vector3(-9.2f, 0.25f, -4.9f), new Vector3(0.55f, 0.5f, 0.5f), bag);
             Ball("Trash_Bag", g, new Vector3(-8.8f, 0.22f, -4.4f), new Vector3(0.5f, 0.44f, 0.48f), bag, Quaternion.Euler(0, 30, 10));
             Ball("Trash_Bag", g, new Vector3(-9.0f, 0.6f, -4.7f), new Vector3(0.42f, 0.38f, 0.4f), bag);
-            // ---- charcos (vidrio mojado: reflejan el farol y los neones)
-            var puddle = Mat("Puddle", new Color(0.02f, 0.02f, 0.025f), 0.97f, 0.2f);
-            Cyl("Puddle", g, new Vector3(2.6f, 0.012f, doorZ - 4.4f), 0.5f, 0.002f, puddle, Quaternion.identity).transform.localScale = new Vector3(1.5f, 0.001f, 0.8f);
-            Cyl("Puddle", g, new Vector3(-2.2f, 0.012f, doorZ - 7.6f), 0.5f, 0.002f, puddle).transform.localScale = new Vector3(1.0f, 0.001f, 0.6f);
-            Cyl("Puddle", g, new Vector3(4.8f, 0.012f, doorZ - 10.5f), 0.5f, 0.002f, puddle).transform.localScale = new Vector3(2.2f, 0.001f, 1.1f);
+            // ---- charcos: sesion 25, los hace BarShell.Puddles (forma irregular, borde mojado, reflejo recortado); antes eran
+            //      tres discos opacos de borde duro aca
             // ---- autos estacionados en la vereda de enfrente
             void Car(Vector3 p, float yaw, Color paint)
             {
