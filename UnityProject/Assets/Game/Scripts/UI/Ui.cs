@@ -144,7 +144,9 @@ namespace UncleExtraction
 
         public static Image Icon(Transform parent, string name, string icon, Vector2 anchor, Vector2 pos, float size, Color color)
         {
-            var rt = Rect(name, parent, anchor, anchor, anchor, pos, new Vector2(size, size));
+            // pos es el centro del icono (sesion 25): con el pivote en el ancla, el borde izquierdo quedaba en pos y los cuatro
+            // iconos del HUD se corrian medio ancho a la derecha, encima del texto de su caja.
+            var rt = Rect(name, parent, anchor, anchor, new Vector2(0.5f, 0.5f), pos, new Vector2(size, size));
             var img = rt.gameObject.AddComponent<Image>(); img.sprite = S?.Icon(icon); img.color = color; img.preserveAspect = true; img.raycastTarget = false;
             img.enabled = img.sprite; return img;
         }

@@ -48,6 +48,31 @@ namespace UncleExtraction.Tests
             finally { GameSettings.Hud = profile0; }
         }
 
+        /// Sesion 25: los cuatro iconos del HUD (manos, energia, compostura, ataque) se corrian medio ancho a la derecha y
+        /// tapaban el texto de su caja («LIBRE», «ENERGÍA», «Hacete a un lado»). Cada icono queda dentro de su caja y no
+        /// pisa ningun texto ni barra hermana. La auditoria de interfaz compara textos entre si, no iconos.
+        [UnityTest]
+        public IEnumerator Hud_IconsStayClearOfTheirText()
+        {
+            yield return LoadGame("Bar_LastRound");
+            var hud = GameHud.Instance; Assert.IsNotNull(hud);
+            static Rect Local(RectTransform r) => new Rect((Vector2)r.localPosition + r.rect.position, r.rect.size);
+            var canvas = Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None).Single(c => c.name == "HUD");
+            var icons = canvas.GetComponentsInChildren<Image>(true).Where(i => i.name == "Icon" && i.transform.parent.GetComponent<Image>()).ToList();
+            Assert.AreEqual(5, icons.Count, "dos manos, energia, compostura y ataque: " + string.Join(", ", icons.Select(i => i.transform.parent.name)));
+            foreach (var icon in icons)
+            {
+                var box = (RectTransform)icon.transform.parent; var ir = Local(icon.rectTransform);
+                Assert.IsTrue(box.rect.Contains(ir.min) && box.rect.Contains(ir.max), $"{box.name}: el icono {ir} sale de la caja {box.rect}");
+                foreach (RectTransform other in box)
+                {
+                    if (other == icon.transform || !(other.GetComponent<Text>() || other.GetComponent<Image>())) continue;
+                    var or = Local(other);
+                    Assert.IsFalse(ir.Overlaps(or), $"{box.name}: el icono {ir} pisa {other.name} {or}");
+                }
+            }
+        }
+
         [UnityTest]
         public IEnumerator Hud_ShowsRealHandsAttackLanguageAndResults()
         {
