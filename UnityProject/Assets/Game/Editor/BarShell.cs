@@ -532,6 +532,9 @@ namespace UncleExtraction.EditorTools
         /// en cada punta y detras asoma una silueta de edificios altos con algunas ventanas encendidas y balizas rojas.
         /// Todo esta lejos del area jugable: sin colisiones, sin sombras ni luces, en pocas mallas (una por material). La niebla
         /// lo apaga con la distancia.
+        /// Igual que el farol de la vereda del bar (BarDressing: Street_Light, sodio, 13, 12 m, 105°), pero sin sombra.
+        public const float CityLampIntensity = 13f, CityLampRange = 11f;
+
         static void City(float hx)
         {
             var rnd = new System.Random(25);
@@ -567,7 +570,9 @@ namespace UncleExtraction.EditorTools
                 curb.Box(new Vector3(s * 32.5f, 0.012f, -8.62f), new Vector3(51f, 0.026f, 0.25f), null, 0.004f);
             }
             for (float x = 16f; x < 58f; x += 3f) foreach (float s in new[] { -1f, 1f }) paint.Box(new Vector3(s > 0 ? x : -x - 1f, 0.006f, -16.8f), new Vector3(1.6f, 0.012f, 0.14f), null, 0.002f);
-            // faroles sobre el cordon, cada 14 m: solo la luminaria encendida (sin luz real), para que la calle tenga ritmo
+            // faroles sobre el cordon, cada 14 m, para que la calle tenga ritmo. Sesion 25: cada uno con un foco real hacia
+            // abajo (sin sombra: en Forward+ seis luces sin sombra cuestan poco) que deja su charco calido en la vereda y la calle;
+            // antes solo brillaba la luminaria y la calle seguia oscura debajo.
             var lamp = Glow("lamp", new Color(1f, 0.62f, 0.3f), 4f);
             foreach (float s in new[] { -1f, 1f })
                 foreach (float x in new[] { 19f, 33f, 47f })
@@ -577,6 +582,10 @@ namespace UncleExtraction.EditorTools
                     Iron.Box(p + new Vector3(0f, 4.35f, -0.7f), new Vector3(0.07f, 0.07f, 1.5f), null, 0.004f);
                     Iron.Box(p + new Vector3(0f, 4.31f, -1.35f), new Vector3(0.32f, 0.12f, 0.6f), null, 0.02f);
                     lamp.Box(p + new Vector3(0f, 4.245f, -1.35f), new Vector3(0.2f, 0.02f, 0.42f), null, 0.004f);
+                    var go = new GameObject("City_Lamp_Light"); go.transform.SetParent(root, false);
+                    go.transform.SetPositionAndRotation(p + new Vector3(0f, 4.15f, -1.35f), Quaternion.LookRotation(Vector3.down, Vector3.forward));
+                    var l = go.AddComponent<Light>(); l.type = LightType.Spot; l.color = new Color(1f, 0.62f, 0.28f);
+                    l.intensity = CityLampIntensity; l.range = CityLampRange; l.spotAngle = 105f; l.innerSpotAngle = 55f; l.shadows = LightShadows.None;
                 }
 
             // un edificio: pie del frente en 'foot', frente hacia 'n'; ventanas por piso, y abajo persiana o vidriera si da a la calle

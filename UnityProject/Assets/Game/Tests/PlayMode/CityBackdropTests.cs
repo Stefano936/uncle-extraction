@@ -42,5 +42,32 @@ namespace UncleExtraction.Tests
             var lamp = parts.FirstOrDefault(r => r.name == "shell_city_lamp"); Assert.IsNotNull(lamp, "faroles");
             foreach (var lp in lamp.GetComponent<MeshFilter>().sharedMesh.vertices) Assert.GreaterOrEqual(Mathf.Abs(lamp.transform.TransformPoint(lp).x), 18f, "los faroles nuevos estan fuera de la cuadra del bar");
         }
+
+        /// Sesion 25: cada farol de la ciudad alumbra la vereda con un foco hacia abajo, igual que el farol de la vereda del bar
+        /// (mismo color, intensidad y apertura) pero sin sombra, sobre el cordon y fuera de la calle jugable.
+        [UnityTest]
+        public IEnumerator CityLamps_LightTheSidewalk_LikeTheBarLamp_WithoutShadows()
+        {
+            SceneManager.LoadScene("Bar_LastRound");
+            yield return null;
+            var lights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+            var bar = lights.FirstOrDefault(l => l.name == "Street_Light"); Assert.IsNotNull(bar, "farol de la vereda del bar");
+            var lamps = lights.Where(l => l.name == "City_Lamp_Light").OrderBy(l => l.transform.position.x).ToArray();
+            Assert.AreEqual(6, lamps.Length, "uno por farol");
+            CollectionAssert.AreEqual(new[] { -47f, -33f, -19f, 19f, 33f, 47f }, lamps.Select(l => Mathf.Round(l.transform.position.x)).ToArray());
+            foreach (var l in lamps)
+            {
+                Vector3 p = l.transform.position;
+                Assert.AreEqual(LightType.Spot, l.type, "foco");
+                Assert.AreEqual(LightShadows.None, l.shadows, "sin sombra: seis luces mas no deben pesar");
+                Assert.Less(l.transform.forward.y, -0.99f, "apunta hacia abajo");
+                Assert.That(p.y, Is.InRange(3.8f, 4.4f), "a la altura de la luminaria");
+                Assert.That(p.z, Is.InRange(-10f, -9f), "sobre el borde de la calle");
+                Assert.AreEqual(bar.color, l.color, "mismo sodio que el farol del bar");
+                Assert.AreEqual(bar.intensity, l.intensity, 0.01f, "misma intensidad");
+                Assert.LessOrEqual(l.range, bar.range, "no llega mas lejos que el del bar");
+                Assert.IsTrue(l.enabled && l.gameObject.activeInHierarchy, "encendido");
+            }
+        }
     }
 }
