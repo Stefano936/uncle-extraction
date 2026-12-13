@@ -1,5 +1,32 @@
 # Estado del proyecto
 
+## Sesión 25 · las vistas fijas vuelven a ser las pedidas: recorrido de capturas y banco de rendimiento · rama `claude/s25-herramientas-camara`
+
+Sobre `main` `4d0de87` (PR #54 fusionado).
+
+- **Defecto en las herramientas, no en el juego.** El recorrido de capturas (`CamTour`) y el banco (`Bench`) sueltan la cámara del jugador para ponerla en vistas fijas. La sacudida de la sesión 25 (`CameraFeel`) escribe la rotación local de esa cámara en cada cuadro. Con la cámara suelta, esa rotación es la del mundo y pisaba la vista pedida: todo miraba hacia el fondo del bar.
+  - Las vistas de la camioneta, la vereda y el tío desde atrás de la barra mostraban la fachada o la pared de las botellas.
+  - Varias capturas «de la camioneta» de esta sesión eran en realidad de la puerta.
+  - En partida no pasa nada: la cámara sigue unida al cuerpo.
+- **Arreglo.** Ahora las dos herramientas usan `CameraFeel.FreeCamera(cam)`, que apaga la sacudida de esa cámara antes de soltarla. La prueba `CameraFeelTests.FreeCamera_KeepsTheRequestedView` comprueba tres vistas, una hacia la calle.
+- **Medición correcta contra la referencia** (`perf_bench.ps1`, 1920×1080, sin vsync, 2 repeticiones, las mismas vistas en las dos):
+
+| Build | GPU automática, calidad alta: fps · GPU ms · CPU ms | Iris Xe, calidad baja: fps · GPU ms · CPU ms |
+| --- | --- | --- |
+| Referencia `UncleExtraction` (0.17.0) | 289–301 · 2,9–3,2 · 2,0 | 168–172 · 5,1–5,3 · 2,6 |
+| `main` + este arreglo (`S25H`) | **306–310 · 2,4–2,6 · 1,5** | **247–249 · 3,4 · 1,8** |
+
+  Con todo lo de la sesión 25 (bar, luz, tripulación, barman, calle) la build va más rápido que la referencia. La referencia también dibujaba la cámara general por debajo, desde el techo y más barata; apagarla compensa con margen.
+
+| Comprobación | Resultado |
+| --- | --- |
+| EditMode | PASS 94/95 |
+| PlayMode completo | PASS 354/365 (11 omitidas, 0 fallas), con la prueba nueva |
+| Materiales tras PlayMode | 0 reescritos |
+| Recorrido de 16 vistas (build `UncleExtraction_S25H`) | 0 excepciones; camioneta abierta, su interior, vereda con la camioneta y el tío de frente desde atrás de la barra |
+
+Captura: `docs/capturas/sesion25/recorrido_vistas_corregidas.jpg`. Arriba, la vista «camioneta» antes y después; abajo, la vista del tío desde atrás de la barra antes y después.
+
 ## Sesión 25 · sin «+» de depuración sobre los paneles y el parte final con título propio · rama `claude/s25-mira-paneles`
 
 Sobre `main` `5183dae` (PR #53 fusionado). Dos detalles vistos en las capturas reales de la pantalla de conexión y del parte final.
@@ -43,7 +70,7 @@ Sobre `main` `b4966a9` (PR #52 fusionado).
   - La vista «general» del recorrido de capturas es la misma.
 - **Costo oculto corregido.** Nadie apagaba la cámara general. Con profundidad −10, seguía dibujando la escena entera cada cuadro por debajo de la del jugador, sin que nadie la viera. Ahora `PlayerMotor` la apaga cuando aparece el jugador local y la vuelve a encender si se despawnea con la escena abierta.
 
-Banco de vistas fijas (`perf_bench.ps1`, 1920×1080, sin vsync, 2 repeticiones):
+Banco de vistas fijas (`perf_bench.ps1`, 1920×1080, sin vsync, 2 repeticiones). **Corrección posterior:** en las builds de la sesión 25 estas vistas salían giradas, porque la sacudida de cámara pisaba la vista pedida. La diferencia entre `S25BM` y `S25V` vale, porque las dos tenían el mismo defecto. La comparación con la referencia no valía: mirá la sección «las vistas fijas vuelven a ser las pedidas», más arriba, para la medición correcta.
 
 | Build | GPU automática, calidad alta: fps · GPU ms · CPU ms | Iris Xe (`-Device 1`), calidad baja: fps · GPU ms · CPU ms |
 | --- | --- | --- |
@@ -370,7 +397,7 @@ Sobre `main` `407c90a` (PR #40 fusionado). Cada jugador ve en primera persona la
 | PlayMode completo (00:26–00:54 UTC) | PASS 343/354, 11 omitidas, 0 fallas; las 4 de `CrewAvatarTests` pasan, incluida la de mangas |
 | Bot solo sin gráficos (build con estos cambios, `6882398` + mangas) | PASS: arrastre 25,6 s y carrito 44,2 s, 0 excepciones |
 
-**Próxima acción:** los pendientes de la sesión 25, más abajo: bot con ventana, `ui_audit` y `perf_bench` con la pantalla encendida, y las motas del SSAO en la piel.
+**Próxima acción:** los pendientes de la sesión 25, más abajo: bot con ventana, y `ui_audit` y `perf_bench` con la pantalla encendida. Las motas del SSAO en la piel ya se corrigieron con 12 muestras.
 
 ## Sesión 25 · arquitectura del bar, luz y cuerpos de la tripulación · rama `claude/s25-estetica`
 
@@ -408,7 +435,7 @@ Sobre `main` `a753067`. Detalle y capturas en [docs/ESTETICA_S25.md](docs/ESTETI
 1. Con la pantalla encendida, correr `ui_audit` y el bot con ventana sobre la S25.
 2. Mirar a un compañero caminando en una partida de dos ventanas.
 3. Correr `perf_bench` (se suman 6 luces puntuales y unas 60 piezas por compañero).
-4. Definir qué hacer con las motas del SSAO en la piel.
+4. ~~Definir qué hacer con las motas del SSAO en la piel.~~ Hecho: SSAO a 12 muestras.
 
 ## Sesión 24 · auditoría de código y pulido de ventanas · rama `claude/s24-auditoria`
 

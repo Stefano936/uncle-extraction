@@ -30,6 +30,17 @@ namespace UncleExtraction
             m.gameObject.AddComponent<CameraFeel>();
         }
 
+        /// Herramientas que ponen la camara del jugador en vistas fijas (recorrido de capturas, banco de rendimiento): la sueltan
+        /// del cuerpo y apagan antes la sacudida. La sacudida escribe la rotacion local en cada cuadro; con la camara suelta, esa
+        /// rotacion es la del mundo y pisaba la vista pedida (desde la sesion 25 las vistas mirando a la calle salian giradas).
+        public static Transform FreeCamera(Camera c)
+        {
+            foreach (var f in FindObjectsByType<CameraFeel>(FindObjectsSortMode.None))
+                if (f.cam == c || f.GetComponentInChildren<Camera>(true) == c) f.enabled = false;
+            c.transform.SetParent(null, true);
+            return c.transform;
+        }
+
         void Start()
         {
             motor = GetComponent<PlayerMotor>(); cam = GetComponentInChildren<Camera>(true); seed = Random.value * 100f;
