@@ -26,6 +26,28 @@ namespace UncleExtraction.Tests
             yield return new WaitForSeconds(0.3f);
         }
 
+        /// Sesion 25: en el HUD contextual (el de fabrica) el reloj va sin caja y en gris; sobre el techo claro no se leia.
+        /// Sin caja lleva un borde oscuro; con caja (HUD detallado) no hace falta.
+        [UnityTest]
+        public IEnumerator Hud_BareTimer_HasADarkEdge()
+        {
+            var profile0 = GameSettings.Hud;
+            try
+            {
+                yield return LoadGame("Bar_LastRound");
+                var rd = RoundDirector.Instance; Assert.Greater(rd.TimeLimit, 60f, "ronda con reloj");
+                var timer = Object.FindObjectsByType<Text>(FindObjectsSortMode.None).Single(t => t.name == "Text" && t.transform.parent && t.transform.parent.name == "Timer");
+                var panel = timer.transform.parent.GetComponent<Image>(); var edge = timer.GetComponent<Outline>();
+                Assert.IsNotNull(edge, "el reloj tiene borde");
+                GameSettings.Hud = HudProfile.Contextual; yield return null; yield return null;
+                Assert.IsFalse(panel.enabled, "contextual: sin caja"); Assert.IsTrue(edge.enabled, "contextual: con borde oscuro");
+                Assert.Greater(edge.effectColor.a, 0.6f); Assert.Less(edge.effectColor.maxColorComponent, 0.2f, "borde oscuro");
+                GameSettings.Hud = HudProfile.Detailed; yield return null; yield return null;
+                Assert.IsTrue(panel.enabled, "detallado: con caja"); Assert.IsFalse(edge.enabled, "detallado: la caja ya lo separa");
+            }
+            finally { GameSettings.Hud = profile0; }
+        }
+
         [UnityTest]
         public IEnumerator Hud_ShowsRealHandsAttackLanguageAndResults()
         {
