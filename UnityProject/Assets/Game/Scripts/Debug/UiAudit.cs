@@ -67,6 +67,11 @@ namespace UncleExtraction
             while (RoundDirector.Instance == null || PlayerControls.Local == null) yield return null;
             yield return Seconds(2f);
             yield return Check("lobby");
+            // sesion 25: la sala de una partida por internet muestra el codigo debajo del desafio; se audita con un codigo de muestra
+            // (la sesion sigue en loopback). Antes el rotulo del codigo tapaba el boton de desafio y ninguna captura lo mostraba.
+            NetSession.Online = true; NetSession.JoinCode = "K7M2QX"; yield return Frames(4);
+            yield return Check("lobby_code");
+            NetSession.Online = false; NetSession.JoinCode = ""; yield return Frames(2);
             PlayerControls.Local.SetReady(true); yield return Frames(3);
             RoundDirector.Instance.StartFromLobby();
             yield return Seconds(3f);

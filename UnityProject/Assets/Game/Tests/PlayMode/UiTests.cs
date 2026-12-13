@@ -164,6 +164,60 @@ namespace UncleExtraction.Tests
             Assert.AreEqual("<Keyboard>/q", InputBindings.Path(Act.ReleaseAll));
         }
     
+        static Rect WorldRect(Transform t) { var c = new Vector3[4]; ((RectTransform)t).GetWorldCorners(c); return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y); }
+
+        /// Sesion 25: la columna derecha de la sala, con el codigo de sala a la vista (partida por internet). Antes el rotulo del
+        /// codigo empezaba 16 unidades por debajo del borde superior del boton de desafio y lo tapaba, y el desafio iba entero
+        /// dentro del boton («Desafío: Ronda estándar ▸») partido en dos lineas chicas.
+        [UnityTest]
+        public IEnumerator Lobby_RightColumn_StacksWithoutOverlap_EvenWithTheRoomCode()
+        {
+            NetSession.Mode = NetMode.Host; NetSession.Port = 7794; NetSession.ListenAddress = "127.0.0.1";
+            float ts0 = Ui.TextScale, gs0 = GameSettings.TextScale;
+            try
+            {
+                yield return LoadGame("Bar_LastRound");
+                Assert.IsTrue(RoundDirector.Instance.InLobby, "en red la ronda empieza en la sala");
+                NetSession.Online = true; NetSession.JoinCode = "K7M2QX"; // solo para mostrar el codigo: la sesion sigue en loopback
+                foreach (var (lang, ts) in new[] { ("es_UY", 1f), ("en", 1f), ("es_UY", 1.5f), ("en", 1.5f) })
+                {
+                    Loc.SetLanguage(lang); Ui.TextScale = ts; GameSettings.TextScale = ts;
+                    for (int f = 0; f < 4; f++) yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    var root = GameObject.Find("Lobby"); Assert.IsNotNull(root, $"{lang} {ts}: sala visible");
+                    Rect box = WorldRect(root.transform);
+                    var names = new[] { "DiffBtn", "ChallengeBtn", "CodeLabel", "Code", "Copy", "Leave" };
+                    var rects = names.Select(n =>
+                    {
+                        var t = root.transform.Find(n); Assert.IsNotNull(t, n); Assert.IsTrue(t.gameObject.activeInHierarchy, $"{lang} {ts}: {n} visible");
+                        return WorldRect(t);
+                    }).ToArray();
+                    for (int i = 0; i < rects.Length; i++)
+                    {
+                        Assert.IsTrue(box.Contains(rects[i].min) && box.Contains(rects[i].max), $"{lang} {ts}: {names[i]} dentro de la sala");
+                        for (int j = i + 1; j < rects.Length; j++)
+                            Assert.IsFalse(rects[i].Overlaps(rects[j]), $"{lang} {ts}: {names[i]} {rects[i]} pisa a {names[j]} {rects[j]}");
+                    }
+                    var ch = root.transform.Find("ChallengeBtn").GetComponentInChildren<Text>();
+                    Assert.AreEqual(1, ch.cachedTextGenerator.lineCount, $"{lang} {ts}: «{ch.text}» en una linea");
+                    Assert.LessOrEqual(ch.preferredWidth, ch.rectTransform.rect.width, $"{lang} {ts}: «{ch.text}» entra en su boton");
+                    foreach (var (header, button, key) in new[] { ("Difficulty", "DiffBtn", "lobby.difficulty"), ("ChallengeLabel", "ChallengeBtn", "challenge.title") })
+                    {
+                        var h = root.transform.Find(header); Assert.IsNotNull(h, $"{lang} {ts}: rotulo {header}");
+                        Assert.AreEqual(Loc.T(key).ToUpperInvariant(), h.GetComponent<Text>().text);
+                        Rect hr = WorldRect(h), br = WorldRect(root.transform.Find(button));
+                        Assert.IsFalse(hr.Overlaps(br), $"{lang} {ts}: el rotulo {header} no pisa su boton");
+                        Assert.GreaterOrEqual(hr.yMin, br.yMax, $"{lang} {ts}: {header} va arriba de {button}");
+                    }
+                }
+            }
+            finally
+            {
+                NetSession.Online = false; NetSession.JoinCode = ""; Ui.TextScale = ts0; GameSettings.TextScale = gs0;
+                NetSession.Mode = NetMode.Solo; NetSession.Port = 7777; NetSession.ListenAddress = "0.0.0.0";
+            }
+        }
+
         [UnityTest]
         public IEnumerator Lobby_HostStartsOnlyWhenReady_AndRetryReturnsToLobby()
         {

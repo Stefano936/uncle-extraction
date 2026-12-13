@@ -17,7 +17,7 @@ namespace UncleExtraction
         readonly Button copyBtn;
         float copiedUntil;
         public string CodeText => codeText && codeText.gameObject.activeInHierarchy ? codeText.text : "";
-        readonly Button readyBtn, startBtn, diffBtn, leaveBtn; Button chBtn;
+        readonly Button readyBtn, startBtn, diffBtn, leaveBtn; Button chBtn; Text chLabel;
         bool wasVisible;
 
         public string MembersText => members ? members.text : "";
@@ -36,17 +36,24 @@ namespace UncleExtraction
             mode = Ui.Label(Root, "Mode", "", Ui.FontHud + 2, Ui.Muted, TextAnchor.UpperCenter); Inset(mode, 40, modeTop, 40, 0);
             var crew = Ui.PanelBox("Crew", Root, new Vector2(0f, 1f), new Vector2(48, -160 - d), new Vector2(560, crewH)); crew.pivot = new Vector2(0, 1);
             members = Ui.Label(crew, "Members", "", Ui.FontBody, Ui.Text, TextAnchor.UpperLeft); Inset(members, 24, 20, 24, 20);
-            difficulty = Ui.Label(Root, "Difficulty", "", Ui.FontBody, Ui.Text, TextAnchor.UpperLeft, true);
-            var drt = difficulty.rectTransform; drt.anchorMin = drt.anchorMax = new Vector2(1, 1); drt.pivot = new Vector2(1, 1); drt.anchoredPosition = new Vector2(-48, -170 - d); drt.sizeDelta = new Vector2(400, 40);
-            diffBtn = Ui.Button(Root, "DiffBtn", "", new Vector2(1, 1), new Vector2(-48, -220 - d), new Vector2(400, 64), () => { var d = round.CurrentDifficulty; round.SetDifficulty((Difficulty)(((int)d + 1) % 3)); });
-            chBtn = Ui.Button(Root, "ChallengeBtn", "", new Vector2(1, 1), new Vector2(-48, -294 - d), new Vector2(400, 64), () => round.SetChallenge((ChallengeMode)(((int)round.CurrentChallenge + 1) % Challenges.ModeCount)));
-            diffBtn.GetComponent<RectTransform>().pivot = new Vector2(1, 1);
+            // sesion 25: columna derecha apilada de arriba abajo con alturas que crecen con el texto. Antes el desafio iba dentro de
+            // su boton («Desafío: Ronda estándar ▸», partido en dos lineas chicas) y el codigo de sala (solo por internet) empezaba
+            // a 16 unidades del borde superior de ese boton y lo tapaba. Ahora el desafio tiene su rotulo, como la dificultad.
+            float y = -170 - d, row = Ui.K(56), head = Ui.K(40);
+            difficulty = Header("Difficulty", ref y, head);
+            diffBtn = Ui.Button(Root, "DiffBtn", "", new Vector2(1, 1), new Vector2(-48, y), new Vector2(400, row), () => { var d = round.CurrentDifficulty; round.SetDifficulty((Difficulty)(((int)d + 1) % 3)); });
+            y -= row + 12;
+            chLabel = Header("ChallengeLabel", ref y, head);
+            chBtn = Ui.Button(Root, "ChallengeBtn", "", new Vector2(1, 1), new Vector2(-48, y), new Vector2(400, row), () => round.SetChallenge((ChallengeMode)(((int)round.CurrentChallenge + 1) % Challenges.ModeCount)));
+            y -= row + 14;
             // codigo de sala (internet): visible para todos, con copiar (UI_SPEC 3: lobby.code, button.copy_code)
             codeLabel = Ui.Label(Root, "CodeLabel", "", Ui.FontHud + 2, Ui.Muted, TextAnchor.UpperLeft);
-            var crt = codeLabel.rectTransform; crt.anchorMin = crt.anchorMax = new Vector2(1, 1); crt.pivot = new Vector2(1, 1); crt.anchoredPosition = new Vector2(-48, -310 - d); crt.sizeDelta = new Vector2(400, Ui.K(36));
+            var crt = codeLabel.rectTransform; crt.anchorMin = crt.anchorMax = new Vector2(1, 1); crt.pivot = new Vector2(1, 1); crt.anchoredPosition = new Vector2(-48, y); crt.sizeDelta = new Vector2(400, Ui.K(32));
+            y -= Ui.K(32);
             codeText = Ui.Label(Root, "Code", "", Ui.FontTitle, Ui.Focus, TextAnchor.UpperLeft); codeText.supportRichText = false;
-            var ctr = codeText.rectTransform; ctr.anchorMin = ctr.anchorMax = new Vector2(1, 1); ctr.pivot = new Vector2(1, 1); ctr.anchoredPosition = new Vector2(-48, -310 - d - Ui.K(36)); ctr.sizeDelta = new Vector2(400, Ui.K(70));
-            copyBtn = Ui.Button(Root, "Copy", "", new Vector2(1, 1), new Vector2(-48, -310 - d - Ui.K(114)), new Vector2(400, 56), () =>
+            var ctr = codeText.rectTransform; ctr.anchorMin = ctr.anchorMax = new Vector2(1, 1); ctr.pivot = new Vector2(1, 1); ctr.anchoredPosition = new Vector2(-48, y); ctr.sizeDelta = new Vector2(400, Ui.K(60));
+            y -= Ui.K(60) + 6;
+            copyBtn = Ui.Button(Root, "Copy", "", new Vector2(1, 1), new Vector2(-48, y), new Vector2(400, row), () =>
             {
                 try { GUIUtility.systemCopyBuffer = NetSession.JoinCode; copiedUntil = Time.unscaledTime + 3f; }
                 catch { NetSession.Say("error.copy_failed"); }
@@ -59,6 +66,24 @@ namespace UncleExtraction
             readyBtn.GetComponent<RectTransform>().pivot = startBtn.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f);
             leaveBtn.GetComponent<RectTransform>().pivot = new Vector2(1f, 0f);
             Root.gameObject.SetActive(false);
+        }
+
+        string diffFitFor, chFitFor;
+        /// Texto de un selector en una linea; se vuelve a medir solo cuando cambia (idioma, valor o rol).
+        static void OneLine(Button b, string text, ref string fitFor)
+        {
+            var t = b.GetComponentInChildren<Text>(); t.text = text;
+            if (text == fitFor) return;
+            fitFor = text; Ui.OneLine(t, Mathf.RoundToInt(Ui.FontButton * Ui.TextScale));
+        }
+
+        /// Rotulo de la columna derecha (DIFICULTAD, DESAFÍO) en y, y baja y hasta debajo del rotulo.
+        Text Header(string name, ref float y, float h)
+        {
+            var t = Ui.Label(Root, name, "", Ui.FontBody, Ui.Text, TextAnchor.LowerLeft, true);
+            var rt = t.rectTransform; rt.anchorMin = rt.anchorMax = new Vector2(1, 1); rt.pivot = new Vector2(1, 1); rt.anchoredPosition = new Vector2(-48, y); rt.sizeDelta = new Vector2(400, h);
+            y -= h + 4;
+            return t;
         }
 
         static void Inset(Text t, float l, float top, float r, float b) { t.rectTransform.offsetMin = new Vector2(l, b); t.rectTransform.offsetMax = new Vector2(-r, -top); }
@@ -89,12 +114,12 @@ namespace UncleExtraction
             var d = round.CurrentDifficulty;
             string dn = Loc.T(d == Difficulty.Relaxed ? "lobby.relaxed" : d == Difficulty.Hard ? "lobby.hard" : "lobby.normal");
             difficulty.text = Loc.T("lobby.difficulty");
-            diffBtn.GetComponentInChildren<Text>().text = dn + (host ? "  ▸" : "");
+            OneLine(diffBtn, dn + (host ? "  ▸" : ""), ref diffFitFor);
             diffBtn.interactable = host; // invitados: solo lectura
             // desafio (sesion 15): visible para todos antes de empezar; lo cambia el anfitrion con el mismo boton + Mayus/clic der.
             string chn = Loc.T("challenge." + round.CurrentChallenge.ToString().ToLowerInvariant());
-            // el rotulo queda en «Dificultad» (entra con texto al 150 %); el desafio va dentro de su boton, visible para todos
-            if (chBtn) chBtn.GetComponentInChildren<Text>().text = $"{Loc.T("challenge.title")}: {chn}" + (host ? "  ▸" : "");
+            if (chLabel) chLabel.text = Loc.T("challenge.title").ToUpperInvariant();
+            if (chBtn) OneLine(chBtn, chn + (host ? "  ▸" : ""), ref chFitFor);
             if (chBtn) chBtn.interactable = host;
             // accion clara: «LISTO» para confirmar; ya confirmado se marca con ✓ (pulsar de nuevo lo deshace)
             readyBtn.GetComponentInChildren<Text>().text = local && local.Ready ? "✓ " + Loc.T("button.ready") : Loc.T("button.ready");
