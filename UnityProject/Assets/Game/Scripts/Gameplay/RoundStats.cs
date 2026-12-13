@@ -147,10 +147,20 @@ namespace UncleExtraction
             var o = new List<string> { Loc.T("report.summary", ("time", Clock(r.time)), ("falls", r.falls.ToString())) };
             if (r.challenge != "Standard") o.Add(Loc.T("challenge.played_" + r.challenge.ToLowerInvariant()));
             if (r.win && r.left >= 0f && r.left < 30f) o.Add(Loc.T("report.close_call", ("left", Mathf.CeilToInt(r.left).ToString())));
-            o.Add(Loc.T("report.uncle", ("attacks", r.attacks.ToString()), ("hits", r.hits.ToString()), ("cut", r.cut.ToString())));
+            // los frenados solo si hubo alguno: «(0 frenados)» era ruido
+            o.Add(Loc.T("report.uncle", ("attacks", Loc.Count("count.attack", r.attacks)), ("hits", Loc.Count("count.hit", r.hits)),
+                ("cut", r.cut > 0 ? $" ({Loc.Count("count.stopped", r.cut)})" : "")));
             foreach (var m in r.moments) o.Add($"  {Clock(m.t)}  {Loc.T("report.m_" + m.key, ("name", WhoName(m)))}");
-            foreach (var b in r.best.Take(maxBest)) o.Add(Loc.T("report.best_" + b.key, ("name", PlayerMotor.DisplayName(b.name)), ("v", b.v + (b.seconds ? " s" : ""))));
+            foreach (var b in r.best.Take(maxBest)) o.Add(Loc.T("report.best_" + b.key, ("name", PlayerMotor.DisplayName(b.name)), ("v", BestValue(b))));
             return string.Join("\n", o);
+        }
+
+        /// Valor de un destacado: segundos, o una cantidad con su sustantivo en singular o plural («1 levantada»).
+        static string BestValue(Best b)
+        {
+            if (b.seconds) return b.v + " s";
+            string count = b.key == "help" ? "count.lift" : b.key == "cut" ? "count.hit_stopped" : null;
+            return count != null ? Loc.Count(count, b.v) : b.v.ToString();
         }
     }
 }

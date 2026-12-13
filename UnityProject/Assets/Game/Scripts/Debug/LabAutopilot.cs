@@ -969,7 +969,7 @@ namespace UncleExtraction
         {
             var v = VanDoors.Instance; if (!v || !zone || zone.Secured) return false;
             string why = v.BlockReason();
-            if (why.StartsWith("van.object_in_door") && why.Contains(cart.name)) return true;
+            if (why.StartsWith("van.object_in_door") && why.Contains("object=object.cart")) return true;
             Vector3 c = Flat(cart.transform.position);
             return cartClearing && !cart.IsStrapped && c.z < L.vanRearZ + 1.5f && Mathf.Abs(c.x - L.vanAxisX) < 1.6f;
         }
