@@ -1,5 +1,28 @@
 # Estado del proyecto
 
+## Sesión 25 · el bot de carrito ya no se queda quieto con el asa en el borde del alcance · rama `claude/s25-bot-borde-alcance`
+
+Sobre `main` `c287f14` (PR #56 fusionado). Es el pendiente que dejó la ciudad: la falla intermitente de `SoloAttempt_Cart_Normal_Succeeds`.
+
+- **Causa** (registro de la falla):
+  - El bot iba a buscar el carrito vacío con el asa a 1,20 m. Es justo el borde del alcance que usa el bot (alcance 1,4 − 0,2).
+  - Con el vaivén de la cabeza, el asa entraba y salía del alcance varias veces por segundo. Al alcance no caminaba, pero no podía apuntarle; fuera daba un paso mínimo.
+  - Cada alternancia reiniciaba el plazo de 1 s que lo manda a rodear el carrito, así que nunca rodeaba.
+  - Su detector de «trabado» tampoco se activaba, porque al quedarse quieto se reinicia.
+  - Resultado: 210 s quieto en el umbral, sin una sola línea en el registro.
+- **Arreglo** (solo en el bot, `LabAutopilot`): el plazo solo se reinicia si el asa queda claramente lejos (más de 1,45 m). En el borde del alcance el plazo corre y a 1 s rodea el carrito, como ya hacía cuando algo tapaba el asa.
+  - El acercamiento con el carrito cargado no cambia: tiene su propio respaldo (si no progresa en 1,5 s, rodea) y no hay evidencia de que falle.
+- **Verificación:** el caso es raro y no se repitió en estas corridas; se corrigió la causa, no se reprodujo.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Intentos solos (`SoloAttemptTests`, PhysicsLab, PhysicsLab_Articulated y Bar_LastRound), dos tandas | PASS 20/20 y 20/20 (4 omitidas), carrito en el bar en 62,5 y 37,3 s |
+| EditMode | PASS 94/95 |
+| PlayMode completo | PASS 355/366, 0 fallas |
+| Materiales tras PlayMode | 0 reescritos |
+| Bot sin gráficos (build `UncleExtraction_S25B`) | PASS: bar 21,9 s arrastre y 40,2 s carrito; laboratorio 19,6 s y 23,3 s; sin excepciones |
+| Red en dos procesos sin ventana (localhost) | PASS: anfitrión en Success a los 18,3 s, 0 excepciones |
+
 ## Sesión 25 · la ciudad sigue más allá de la cuadra del bar · rama `claude/s25-ciudad`
 
 Sobre `main` `77c4d96` (PR #55 fusionado). Con las vistas fijas corregidas se vio el problema visual más grande que quedaba: desde la vereda y la camioneta, el mundo terminaba en x = ±17,6. Después del último local se veía la parte de abajo del cielo, sin piso ni edificios.
@@ -31,7 +54,7 @@ Sobre `main` `77c4d96` (PR #55 fusionado). Con las vistas fijas corregidas se vi
 | Red en dos procesos sin ventana (localhost) | PASS: anfitrión en Success a los 20,0 s, 0 excepciones |
 | Banco, sin vsync, contra la misma build sin la ciudad (`S25H`) | GPU automática, calidad alta: 380–392 contra 388–408 fps (GPU +0,1 ms). Iris Xe, calidad baja: 236 contra 241–242 fps (GPU +0,1 ms) |
 
-**Pendiente (bot, no juego):** el autopiloto de carrito puede quedar trabado junto a la puerta: repite «moviendo el carrito a un lugar abierto» con movimiento nulo y nunca se rinde. Ya figuraba como intermitencia en PhysicsLab; ahora apareció también en el bar. Conviene que ese estado tenga un tiempo máximo y un plan alternativo, igual que los demás estados del bot.
+**Pendiente (bot, no juego), ya resuelto:** el autopiloto de carrito podía quedar trabado junto a la puerta, repitiendo «moviendo el carrito a un lugar abierto» con movimiento nulo. La causa y el arreglo están en la sección «el bot de carrito ya no se queda quieto con el asa en el borde del alcance», más arriba.
 
 Captura: `docs/capturas/sesion25/ciudad.jpg`.
 - Arriba: la vereda antes (el mundo terminaba detrás del árbol) y después.
