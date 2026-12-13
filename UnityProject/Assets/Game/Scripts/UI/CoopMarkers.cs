@@ -135,7 +135,7 @@ namespace UncleExtraction
                 if (!vis) continue;
                 bool down = pm.State == PlayerState.Fallen || pm.State == PlayerState.GettingUp;
                 tag.t.color = down ? Ui.Danger : ColorOf(pm.OwnerClientId);
-                tag.t.text = down ? $"{pm.playerName} · {Loc.T("mark.fallen")}" : pm.playerName;
+                tag.t.text = down ? $"{pm.ShownName} · {Loc.T("mark.fallen")}" : pm.ShownName;
                 var sp = cam.WorldToScreenPoint(head); var cr = root.rect;
                 tag.rt.anchoredPosition = new Vector2(sp.x / Screen.width * cr.width - cr.width * 0.5f, sp.y / Screen.height * cr.height - cr.height * 0.5f);
             }

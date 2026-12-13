@@ -131,13 +131,13 @@ namespace UncleExtraction
         }
 
         static string Clock(float s) => $"{(int)(s / 60f)}:{(int)(s % 60f):00}";
-        static string WhoName(Moment m) => m.who == 1 ? Loc.T("report.the_cart") : m.who == 2 ? Loc.T("report.the_uncle") : m.name;
+        static string WhoName(Moment m) => m.who == 1 ? Loc.T("report.the_cart") : m.who == 2 ? Loc.T("report.the_uncle") : PlayerMotor.DisplayName(m.name);
 
         /// Destacado traducido (una linea grande).
         public static string Featured(Report r)
         {
             if (r == null || string.IsNullOrEmpty(r.featured)) return "";
-            return Loc.T("report.f_" + r.featured, ("name", r.featuredName ?? ""), ("v", r.featuredValue.ToString()), ("time", Clock(r.featuredValue)));
+            return Loc.T("report.f_" + r.featured, ("name", PlayerMotor.DisplayName(r.featuredName ?? "")), ("v", r.featuredValue.ToString()), ("time", Clock(r.featuredValue)));
         }
 
         /// Parte traducido (cada jugador, en su idioma). Los valores se insertan como parametros: nada se parsea.
@@ -149,7 +149,7 @@ namespace UncleExtraction
             if (r.win && r.left >= 0f && r.left < 30f) o.Add(Loc.T("report.close_call", ("left", Mathf.CeilToInt(r.left).ToString())));
             o.Add(Loc.T("report.uncle", ("attacks", r.attacks.ToString()), ("hits", r.hits.ToString()), ("cut", r.cut.ToString())));
             foreach (var m in r.moments) o.Add($"  {Clock(m.t)}  {Loc.T("report.m_" + m.key, ("name", WhoName(m)))}");
-            foreach (var b in r.best.Take(maxBest)) o.Add(Loc.T("report.best_" + b.key, ("name", b.name), ("v", b.v + (b.seconds ? " s" : ""))));
+            foreach (var b in r.best.Take(maxBest)) o.Add(Loc.T("report.best_" + b.key, ("name", PlayerMotor.DisplayName(b.name)), ("v", b.v + (b.seconds ? " s" : ""))));
             return string.Join("\n", o);
         }
     }

@@ -47,10 +47,11 @@ namespace UncleExtraction
         {
             Styles();
             float W = Screen.width, H = Screen.height;
-            // Reticula y candidato
-            GUI.Label(new Rect(W / 2 - 10, H / 2 - 12, 20, 24), "+", mid);
-            if (hands && hands.Candidate && !GameHud.Instance) GUI.Label(new Rect(W / 2 - 200, H / 2 + 14, 400, 24), $"[{hands.Candidate.label}]", mid);
             bool kitHud = GameHud.Instance; // el HUD del kit muestra avisos, ataques, barras y reloj: aca solo depuracion
+            // Reticula y candidato. Con el HUD del kit manda su mira (se oculta con avisos, paneles y sin control); antes esta "+"
+            // se dibujaba siempre, tambien sobre "Conectando..." y el parte final (sesion 25).
+            if (!kitHud) GUI.Label(new Rect(W / 2 - 10, H / 2 - 12, 20, 24), "+", mid);
+            if (hands && hands.Candidate && !kitHud) GUI.Label(new Rect(W / 2 - 200, H / 2 + 14, 400, 24), $"[{hands.Candidate.label}]", mid);
             if (hands && Time.time < hands.FeedbackUntil && !kitHud) GUI.Label(new Rect(W / 2 - 200, H / 2 + 38, 400, 24), hands.LastFeedback, mid);
             if (hands && hands.InteractLabel != "" && !kitHud)
             {

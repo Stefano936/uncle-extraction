@@ -693,6 +693,11 @@
    "es_UY": "No se pudo agarrar: probá de nuevo"
   },
   {
+   "key": "player.default",
+   "en": "Player {n}",
+   "es_UY": "Jugador {n}"
+  },
+  {
    "key": "report.summary",
    "en": "EXTRACTION REPORT  ·  Time {time}  ·  Falls {falls}",
    "es_UY": "PARTE DE EXTRACCIÓN  ·  Tiempo {time}  ·  Caídas {falls}"
@@ -704,8 +709,8 @@
   },
   {
    "key": "report.uncle",
-   "en": "The uncle: {attacks} attacks, {hits} hits, {cut} stopped mid-swing.",
-   "es_UY": "El tío: {attacks} ataques, {hits} golpes, {cut} frenados a mitad de camino."
+   "en": "The uncle: {attacks} attacks ({cut} stopped), {hits} hits.",
+   "es_UY": "El tío: {attacks} ataques ({cut} frenados) y {hits} golpes."
   },
   {
    "key": "report.m_first_grab",

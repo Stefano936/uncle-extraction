@@ -1,5 +1,35 @@
 # Estado del proyecto
 
+## Sesión 25 · sin «+» de depuración sobre los paneles y el parte final con título propio · rama `claude/s25-mira-paneles`
+
+Sobre `main` `5183dae` (PR #53 fusionado). Dos detalles vistos en las capturas reales de la pantalla de conexión y del parte final.
+
+- **Una mira de más.** El HUD de depuración (`LabDebugHud`) dibujaba un «+» en el centro siempre, también en la build final. Aparecía:
+  - sobre el cartel «Conectando…»;
+  - sobre el parte final (tapaba «cerró las puertas»);
+  - en juego, encima de la mira del HUD.
+  
+  El HUD del juego (`GameHud`) ya tiene su propia mira, que se oculta con avisos, paneles y sin control. Ahora el «+» solo se dibuja cuando no hay HUD del juego, como el resto de los textos de depuración.
+  - Las capturas del recorrido no lo mostraban porque apagan `LabDebugHud`; las del autopiloto y la de conexión, sí.
+- **Encabezado del parte.** «PARTE DE EXTRACCIÓN · Tiempo 0:46 · Caídas 0» se cortaba donde caía: «… Tiempo 0:46 ·» / «Caídas 0». Ahora el título va solo en su renglón, en negrita, y el tiempo y las caídas en el siguiente.
+  - Es la misma cantidad de renglones que antes con el corte.
+  - El texto de `RoundStats.Render` no cambia: solo la presentación (`GameFlowUI.StyleReport`).
+- **Resumen del tío.** «El tío: 3 ataques, 2 golpes, 0 frenados a mitad de camino.» dejaba «camino.» solo en el renglón siguiente. Ahora dice «El tío: 3 ataques (0 frenados) y 2 golpes.», y en inglés «The uncle: 3 attacks (0 stopped), 2 hits.». Mismo dato, en un renglón.
+- **Nombre por defecto en inglés.** Sin nombre elegido, cada jugador se llama «Jugador N». Ese texto viaja a todos y se guarda así en el parte, por eso en inglés el parte decía «Jugador 1 grabbed him first».
+  - Ahora se traduce al mostrarlo, en cada cliente y en su idioma (`PlayerMotor.DisplayName`, clave `player.default`): «Player 1» en inglés. Cubre el parte (momentos, destacado y premios), las marcas sobre la cabeza, la sala de espera («esperando a …»), «lo tiene …» y «ayudá a … a levantarse».
+  - Lo replicado y los registros no cambian. Un nombre elegido se muestra tal cual.
+
+| Comprobación | Resultado |
+| --- | --- |
+| EditMode | PASS 94/95, con `ReportStyleTests` (título solo y el texto sin cambios, en los dos idiomas; nombre por defecto traducido y nombres elegidos intactos) |
+| PlayMode completo | PASS 353/364 (11 omitidas, 0 fallas) |
+| Materiales tras PlayMode | 0 reescritos |
+| Bot sin gráficos (build `UncleExtraction_S25M`) | PASS: arrastre 58,4 s y carrito 45,2 s, sin excepciones |
+| Red en dos procesos sin ventana (localhost) | PASS: anfitrión en Success a los 18,4 s, 0 excepciones |
+| Capturas reales | Conexión sin «+». Parte en español al 100 % y en inglés al 150 %: título solo, resumen del tío en un renglón, «Player 1» en inglés y todo dentro del panel |
+
+Captura: `docs/capturas/sesion25/paneles_parte.jpg`.
+
 ## Sesión 25 · la cámara de conexión encuadra la calle y ya no dibuja de más · rama `claude/s25-vista-general`
 
 Sobre `main` `b4966a9` (PR #52 fusionado).

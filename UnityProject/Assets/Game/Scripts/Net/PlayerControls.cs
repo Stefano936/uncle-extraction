@@ -159,6 +159,6 @@ namespace UncleExtraction
         public void DebugMark() => TryMark();
         [Rpc(SendTo.Everyone)]
         void ShowMarkRpc(byte kind, Vector3 pos) => ShowMark(OwnerClientId, (MarkKind)kind, pos);
-        void ShowMark(ulong owner, MarkKind kind, Vector3 pos) { if (CoopMarkers.Instance) CoopMarkers.Instance.Show(owner, motor ? motor.playerName : "?", kind, pos); }
+        void ShowMark(ulong owner, MarkKind kind, Vector3 pos) { if (CoopMarkers.Instance) CoopMarkers.Instance.Show(owner, motor ? motor.ShownName : "?", kind, pos); }
     }
 }

@@ -221,15 +221,23 @@ namespace UncleExtraction
         }
 
         static readonly string MutedHex = ColorUtility.ToHtmlStringRGB(Ui.Muted), FocusHex = ColorUtility.ToHtmlStringRGB(Ui.Focus);
+        const string Sep = "  ·  "; // separador de report.summary en los dos idiomas
         /// Sesion 24: jerarquia del parte sin tocar su texto (RoundStats.Render esta probado tal cual): resumen en negrita y la hora
         /// de cada momento en ambar. Los nombres ya llegan sin < ni >, asi que no inyectan etiquetas.
-        static string StyleReport(string rep)
+        /// Sesion 25: el titulo del resumen va solo en su renglon y el tiempo y las caidas debajo; antes el renglon entero se
+        /// cortaba donde caia ("... Tiempo 0:46 ·" / "Caidas 0").
+        public static string StyleReport(string rep)
         {
             var lines = rep.Split('\n');
             for (int i = 0; i < lines.Length; i++)
             {
                 string l = lines[i];
-                if (i == 0) { lines[i] = $"<b>{l}</b>"; continue; }
+                if (i == 0)
+                {
+                    int dot = l.IndexOf(Sep, System.StringComparison.Ordinal);
+                    lines[i] = dot > 0 ? $"<b>{l.Substring(0, dot)}</b>\n{l.Substring(dot + Sep.Length)}" : $"<b>{l}</b>";
+                    continue;
+                }
                 if (!l.StartsWith("  ")) continue;
                 string t = l.TrimStart(); int sp = t.IndexOf("  ", System.StringComparison.Ordinal);
                 if (sp > 0) lines[i] = $"  <color=#{FocusHex}>{t.Substring(0, sp)}</color>{t.Substring(sp)}";
