@@ -103,6 +103,7 @@ namespace UncleExtraction
             // vista limpia para capturas: solo el parte, sin botones ni HUD; cualquier tecla o clic vuelve
             resSnapshot = Ui.Button(resultsRoot, "Snapshot", "", new Vector2(1f, 0f), new Vector2(-SnapshotMargin, SnapshotMargin), new Vector2(Ui.K(210), Ui.K(SnapshotH)), () => CleanView(true)); // abajo a la derecha: no pisa el titulo
             resSnapshot.GetComponent<RectTransform>().pivot = new Vector2(1f, 0f); var st = resSnapshot.GetComponentInChildren<Text>(); st.gameObject.AddComponent<LocText>().key = "report.snapshot";
+            snapshotFitFor = null; // boton nuevo (al cambiar el tamaño de texto se rehace el panel): volver a medirlo
             // sesion 25: una sola linea al tamaño del HUD (escalado con el texto); antes el ajuste automatico seguia con el maximo
             // del boton grande y partia «VISTA PARA / CAPTURA» en dos lineas chicas dentro de 210 px. El ancho sigue al texto.
             st.fontSize = Mathf.RoundToInt(Ui.K(Ui.FontHud)); st.resizeTextMaxSize = st.fontSize; st.resizeTextMinSize = Mathf.Max(10, st.fontSize * 2 / 3);
