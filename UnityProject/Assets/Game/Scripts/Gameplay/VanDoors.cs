@@ -114,6 +114,11 @@ namespace UncleExtraction
             return progress;
         }
 
+        /// Se solto E: pasaron 0,15 s Y un cuadro entero sin mantenerla. Sesion 25: antes bastaba el tiempo, y con cuadros de mas
+        /// de 0,15 s (PC justa, un tiron largo o la ventana frenada por Windows) este Update, si corria antes que las manos, lo
+        /// cortaba entre dos cuadros: el cierre nunca pasaba de ~33 % y no habia forma de ganar.
+        public static bool HoldLapsed(float now, float lastHold, int frame, int lastHoldFrame) => now - lastHold > 0.15f && frame - lastHoldFrame > 1;
+
         void Update()
         {
             if (NetAuth.IsServer) ServerTick();
@@ -128,7 +133,7 @@ namespace UncleExtraction
             switch (phase)
             {
                 case Phase.Holding:
-                    if (Time.time - lastHold > 0.15f) { progress = 0f; phase = Phase.Open; } // soltar E corta el cierre
+                    if (HoldLapsed(Time.time, lastHold, Time.frameCount, lastHoldFrame)) { progress = 0f; phase = Phase.Open; } // soltar E corta el cierre
                     break;
                 case Phase.Closing:
                     if (RoundOver)
