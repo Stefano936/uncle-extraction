@@ -49,7 +49,7 @@ namespace UncleExtraction
             // codigo de sala (internet): visible para todos, con copiar (UI_SPEC 3: lobby.code, button.copy_code)
             codeLabel = Ui.Label(Root, "CodeLabel", "", Ui.FontHud + 2, Ui.Muted, TextAnchor.UpperLeft);
             var crt = codeLabel.rectTransform; crt.anchorMin = crt.anchorMax = new Vector2(1, 1); crt.pivot = new Vector2(1, 1); crt.anchoredPosition = new Vector2(-48, y); crt.sizeDelta = new Vector2(400, Ui.K(32));
-            y -= Ui.K(32);
+            y -= Ui.K(32) + 4; // aire entre rotulo y codigo: pegados, el redondeo los superponia por centesimas
             codeText = Ui.Label(Root, "Code", "", Ui.FontTitle, Ui.Focus, TextAnchor.UpperLeft); codeText.supportRichText = false;
             var ctr = codeText.rectTransform; ctr.anchorMin = ctr.anchorMax = new Vector2(1, 1); ctr.pivot = new Vector2(1, 1); ctr.anchoredPosition = new Vector2(-48, y); ctr.sizeDelta = new Vector2(400, Ui.K(60));
             y -= Ui.K(60) + 6;
