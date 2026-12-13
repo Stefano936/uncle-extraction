@@ -14,11 +14,11 @@ namespace UncleExtraction
     [DefaultExecutionOrder(200)] // despues de PlayerHands (manos) y de los seguidores de camara
     public class CrewAvatar : MonoBehaviour
     {
-        public enum Hair { Cap, Bun, Beanie, Curls }
+        public enum Hair { Cap, Bun, Beanie, Curls, Slick }
         public class Look
         {
-            public string name; public Hair hair; public Color skin, hairC, top, under, pants, shoes, accent;
-            public float width = 1f, height = 1f; public bool glasses, beard, openJacket, headphones;
+            public string name; public Hair hair; public Color skin, hairC, top, under, pants, shoes, accent, vest;
+            public float width = 1f, height = 1f; public bool glasses, beard, openJacket, headphones, moustache, bowtie, rolledSleeves;
         }
         /// El aspecto lo decide el numero de jugador: cada uno ve al mismo amigo con la misma ropa.
         public static readonly Look[] Looks =
@@ -28,6 +28,23 @@ namespace UncleExtraction
             new Look { name = "Barba", hair = Hair.Beanie, skin = new Color(0.78f, 0.52f, 0.38f), hairC = new Color(0.10f, 0.07f, 0.05f), top = new Color(0.46f, 0.17f, 0.15f), under = new Color(0.20f, 0.18f, 0.17f), pants = new Color(0.22f, 0.27f, 0.33f), shoes = new Color(0.34f, 0.21f, 0.12f), accent = new Color(0.86f, 0.64f, 0.24f), width = 1.14f, height = 1.03f, beard = true },
             new Look { name = "Rulos", hair = Hair.Curls, skin = new Color(0.52f, 0.33f, 0.23f), hairC = new Color(0.09f, 0.06f, 0.05f), top = new Color(0.26f, 0.43f, 0.28f), under = new Color(0.93f, 0.78f, 0.36f), pants = new Color(0.21f, 0.22f, 0.26f), shoes = new Color(0.18f, 0.18f, 0.20f), accent = new Color(0.90f, 0.43f, 0.30f), width = 0.95f, height = 0.98f, openJacket = true, headphones = true },
         };
+
+        /// El barman del bar (sesion 25, ver Barman): no es un jugador. Camisa blanca arremangada, chaleco bordo, moño y bigote.
+        public static readonly Look Barkeep = new Look
+        {
+            name = "Barman", hair = Hair.Slick, skin = new Color(0.86f, 0.64f, 0.52f), hairC = new Color(0.17f, 0.16f, 0.16f), top = new Color(0.93f, 0.91f, 0.86f),
+            under = new Color(0.93f, 0.91f, 0.86f), vest = new Color(0.36f, 0.07f, 0.09f), pants = new Color(0.11f, 0.10f, 0.11f), shoes = new Color(0.08f, 0.06f, 0.05f),
+            accent = new Color(0.07f, 0.06f, 0.07f), width = 1.12f, openJacket = true, moustache = true, bowtie = true, rolledSleeves = true
+        };
+
+        /// Vitrina con pose (barman): manos y mirada que maneja otro componente, en el espacio del personaje. Los jugadores no
+        /// las usan (peso 0, sin mirada): su pose no cambia.
+        public readonly float[] PoseWeight = new float[2];
+        public readonly Vector3[] PoseHand = new Vector3[2];
+        public readonly Quaternion[] PoseRot = { Quaternion.identity, Quaternion.identity };
+        public Vector3? GazeAt; public float GazeYaw, Talk;
+        public Transform ShowHand(int s) => showHand[s];
+        public Transform Head => head;
 
         public static bool Enabled => !QaArgs.Has("-ueNoCrew");
         public Look Current { get; private set; }
@@ -60,10 +77,11 @@ namespace UncleExtraction
         }
 
         /// Vitrina (menu, capturas): el mismo personaje sin jugador; queda de pie y respira.
-        public static CrewAvatar Showcase(int look, Transform parent, Vector3 pos, Quaternion rot)
+        public static CrewAvatar Showcase(int look, Transform parent, Vector3 pos, Quaternion rot) => Showcase(Looks[look], parent, pos, rot, look * 1.7f);
+        public static CrewAvatar Showcase(Look look, Transform parent, Vector3 pos, Quaternion rot, float idlePhase)
         {
-            var go = new GameObject("Crew_" + Looks[look].name); go.transform.SetParent(parent, false); go.transform.SetPositionAndRotation(pos, rot);
-            var av = go.AddComponent<CrewAvatar>(); av.idle = look * 1.7f; av.Build(Looks[look], go.transform, false); return av;
+            var go = new GameObject("Crew_" + look.name); go.transform.SetParent(parent, false); go.transform.SetPositionAndRotation(pos, rot);
+            var av = go.AddComponent<CrewAvatar>(); av.idle = idlePhase; av.Build(look, go.transform, false); return av;
         }
 
         void OnDestroy() { foreach (var o in owned) if (o) Destroy(o); }
@@ -141,7 +159,7 @@ namespace UncleExtraction
             // ---- torso: remera y campera con cuello, ruedo y bolsillos
             chest = Node("Chest", root, Vector3.up * HipY);
             Part("Shirt", ToonMesh.Loft("Shirt", new[] { V(0.06f, 0.158f * w, 0.118f), V(0.16f, 0.162f * w, 0.124f, 0.004f), V(0.30f, 0.182f * w, 0.134f, 0.006f), V(0.42f, 0.18f * w, 0.118f), V(0.49f, 0.115f * w, 0.082f, -0.004f), V(0.525f, 0.066f, 0.062f), V(0.535f, 0.05f, 0.05f) }, 26, 5, 2.25f), k.openJacket ? under : top, chest, major: true);
-            if (k.openJacket) Jacket(w, top, brass);
+            if (k.openJacket) Jacket(w, k.vest.a > 0f ? Cloth(k.vest, 0.2f) : top, brass); // chaleco: otra tela que las mangas
             else
             {   // buzo grueso: cuello redondo, elastico y franjas al pecho
                 Part("Neck_Band", ToonMesh.Loft("Neck_Band", new[] { V(0.485f, 0.10f, 0.086f), V(0.50f, 0.106f, 0.092f), V(0.52f, 0.088f, 0.078f), V(0.525f, 0.078f, 0.07f) }, 24, 2), accent, chest);
@@ -154,9 +172,14 @@ namespace UncleExtraction
             for (int s = 0; s < 2; s++)
             {
                 upper[s] = Part("UpperArm", ToonMesh.Limb("UpperArm", 0.073f * Mathf.Lerp(1f, w, 0.6f), 0.057f, Upper), top, root, major: true);
-                fore[s] = Part("ForeArm", ToonMesh.Limb("ForeArm", 0.058f, 0.05f, Fore), top, root, major: true);
+                fore[s] = Part("ForeArm", ToonMesh.Limb("ForeArm", 0.058f, 0.05f, Fore), k.rolledSleeves ? skin : top, root, major: true);
             }
 
+            if (k.bowtie)
+            {   // moño: dos lazos y el nudo sobre el cuello de la camisa
+                foreach (float s in new[] { -1f, 1f }) Part("Bow", ToonMesh.Ellipsoid("Bow", new Vector3(0.03f, 0.019f, 0.011f), 12, 8), accent, chest, new Vector3(s * 0.029f, 0.497f, 0.08f), Quaternion.Euler(0f, 0f, s * 8f));
+                Part("Bow_Knot", ToonMesh.Ellipsoid("Bow_Knot", new Vector3(0.012f, 0.012f, 0.01f), 10, 8), accent, chest, new Vector3(0f, 0.497f, 0.087f));
+            }
             BuildHead(k, skin, blush, hairM, accent, dark, white, sole);
             // la cara no recibe sombras: con la sombra suave de la escena la piel lisa se llenaba de motas (acne de sombra)
             if (!local) foreach (var r in head.GetComponentsInChildren<MeshRenderer>(true)) r.receiveShadows = false;
@@ -252,6 +275,9 @@ namespace UncleExtraction
                     Part("Beanie", ToonMesh.Loft("Beanie", new[] { V(0.07f, 0.158f, 0.166f, -0.006f), V(0.11f, 0.162f, 0.168f, -0.008f), V(0.165f, 0.137f, 0.143f, -0.014f), V(0.213f, 0.078f, 0.082f, -0.022f), V(0.231f, 0.022f, 0.024f, -0.026f), V(0.234f, 0.003f, 0.003f, -0.026f) }, 28, 5), accent, head, rot: Quaternion.Euler(-9f, 0f, 0f), major: true);
                     Part("Beanie_Fold", ToonMesh.Loft("Beanie_Fold", new[] { V(0.042f, 0.158f, 0.165f, -0.004f), V(0.05f, 0.172f, 0.179f, -0.004f), V(0.09f, 0.172f, 0.179f, -0.006f), V(0.098f, 0.158f, 0.165f, -0.006f) }, 28, 3), accent, head, rot: Quaternion.Euler(-9f, 0f, 0f), major: true);
                     break;
+                case Hair.Slick:
+                    HairCap(hairM, 0.009f, -0.40f, 0.30f, 0.05f); // peinado para atras, a la gomina
+                    break;
                 case Hair.Curls:
                     HairCap(hairM, 0.016f, -0.45f, 0.52f, 0.1f);
                     var curl = ToonMesh.Ellipsoid("Curl", Vector3.one, 12, 9, d => 1f + 0.07f * Mathf.Sin(d.x * 9f) * Mathf.Sin(d.y * 8f + 1f));
@@ -278,6 +304,8 @@ namespace UncleExtraction
                     Part("Temple", ToonMesh.Tube("Temple", new[] { c + new Vector3(sx * 0.04f, 0.006f, -0.008f), OnSkull(sx * 0.95f, 0.07f, 0.35f) + Vector3.right * sx * 0.008f, OnSkull(sx, 0.07f, -0.1f) + Vector3.right * sx * 0.006f }, 0.0038f, 6), dark, head);
                     if (s == 0) Part("Bridge", ToonMesh.Tube("Bridge", new[] { c + new Vector3(0.039f, 0.006f, 0.006f), new Vector3(0f, c.y + 0.014f, c.z + 0.014f), new Vector3(-c.x - 0.039f, c.y + 0.006f, c.z + 0.006f) }, 0.004f, 6), dark, head);
                 }
+            if (k.moustache && !k.beard)
+                foreach (float s in new[] { -1f, 1f }) Part("Moustache", ToonMesh.Tube("Moustache", new[] { Face(0f, -0.29f) + Vector3.forward * 0.01f, Face(s * 0.17f, -0.33f) + Vector3.forward * 0.012f, Face(s * 0.34f, -0.36f) + Vector3.forward * 0.006f, Face(s * 0.43f, -0.25f) + Vector3.forward * 0.002f }, 0.0165f, 10, false, 0.35f), hairM, head);
             if (k.beard)
             {
                 Part("Beard", Beard(), hairM, head, major: true);
@@ -405,6 +433,12 @@ namespace UncleExtraction
             // cabeza: mira donde mira el jugador (el anfitrion conoce su inclinacion; en otro invitado queda de frente)
             float lookPitch = motor ? Mathf.Clamp(motor.Pitch, -50f, 45f) * 0.75f : Mathf.Sin(idle * 0.6f) * 2f;
             float lookYaw = motor ? Mathf.Clamp(Mathf.DeltaAngle(transform.eulerAngles.y, motor.Yaw), -60f, 60f) : Mathf.Sin(idle * 0.37f) * 9f;
+            if (!motor && GazeAt.HasValue)
+            {   // vitrina con mirada (barman): la cabeza busca un punto del mundo
+                Vector3 g = root.InverseTransformPoint(GazeAt.Value) - new Vector3(0f, HeadY, 0f);
+                lookYaw = Mathf.Clamp(Mathf.Atan2(g.x, g.z) * Mathf.Rad2Deg, -70f, 70f) + GazeYaw;
+                lookPitch = Mathf.Clamp(-Mathf.Atan2(g.y, new Vector2(g.x, g.z).magnitude) * Mathf.Rad2Deg, -40f, 45f);
+            }
             float hk = 1f - Mathf.Exp(-14f * dt);
             headPitch = Mathf.Lerp(headPitch, down ? -8f : lookPitch, hk); headYaw = Mathf.Lerp(headYaw, down ? Mathf.Sin(idle * 2.2f) * 14f : lookYaw, hk);
             head.localPosition = hipAt + torso * new Vector3(0f, HeadY - HipY, 0.012f); head.localRotation = Quaternion.Euler(headPitch + lean * 0.25f, headYaw, effort * Mathf.Sin(idle * 31f) * 0.8f);
@@ -440,6 +474,8 @@ namespace UncleExtraction
             Quaternion restRot = Quaternion.LookRotation(new Vector3(-sx * 0.10f, -1f, 0.16f + swing * 0.35f * gait), new Vector3(sx, 0f, 0.25f));
             if (st == PlayerState.Stumble) { rest = sh + new Vector3(sx * 0.36f, 0.02f + 0.06f * Mathf.Sin(idle * 17f + s * 2f), 0.2f); restRot = Quaternion.LookRotation(new Vector3(sx * 0.7f, 0.35f, 0.5f), Vector3.up); }
             if (f > 0f) { rest = Vector3.Lerp(rest, sh + new Vector3(sx * 0.42f, s == 0 ? 0.05f : -0.22f, -0.06f), f); restRot = Quaternion.Slerp(restRot, Quaternion.LookRotation(new Vector3(sx, s == 0 ? 0.35f : -0.5f, 0f), Vector3.forward), f); }
+            float pw = PoseWeight[s] > 0f ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(PoseWeight[s])) : 0f;
+            if (pw > 0f) { rest = Vector3.Lerp(rest, PoseHand[s], pw); restRot = Quaternion.Slerp(restRot, PoseRot[s], pw); }
             Vector3 palm = rest; Quaternion rot = restRot;
             if (vis && (Visible || holding))
             {   // la mano la mueve PlayerHands hacia el agarre; suelta, la pone el brazo (antes flotaba a 75 cm de la cara)
@@ -447,7 +483,8 @@ namespace UncleExtraction
                 palm = Vector3.Lerp(rest, g, w); rot = Quaternion.Slerp(restRot, gr, w);
             }
             Vector3 wrist = palm - rot * Vector3.forward * 0.085f;
-            Vector3 free = wrist; Vector3 elbow = Joint(sh, ref free, Upper, Fore, new Vector3(sx * Mathf.Lerp(0.3f, 0.75f, w), -0.55f * w, -1f + 0.4f * w));
+            // con pose (barman) el codo va abajo y afuera: con la mano cerca del pecho, el polo de atras lo metia en el torso y el antebrazo salia del menton
+            Vector3 free = wrist; Vector3 elbow = Joint(sh, ref free, Upper, Fore, Vector3.Lerp(new Vector3(sx * Mathf.Lerp(0.3f, 0.75f, w), -0.55f * w, -1f + 0.4f * w), new Vector3(sx * 0.7f, -1f, -0.25f), pw));
             // agarre mas lejos que el brazo: el brazo se estira (dibujo animado); la mano no se despega del punto
             if ((wrist - free).sqrMagnitude > 1e-6f) elbow += (wrist - free) * 0.5f;
             Span(upper[s], sh, elbow, Upper); Span(fore[s], elbow, wrist, Fore);
@@ -483,7 +520,7 @@ namespace UncleExtraction
                 brow[s].localPosition = browAt[s] + Vector3.up * (0.012f * up); brow[s].localRotation = Quaternion.Euler(0f, sx * 20f, sx * ang);
                 pupil[s].localRotation = down ? Quaternion.Euler(Mathf.Sin(idle * 7f + s) * 16f, Mathf.Cos(idle * 7f + s) * 18f, 0f) : Quaternion.Euler(Mathf.Sin(idle * 0.9f) * 3f, Mathf.Sin(idle * 0.53f) * 7f, 0f);
             }
-            float open = shock ? 1f : down ? 0.5f : effort * 0.6f; mouth.localScale = new Vector3(1f - 0.25f * open, 1f + 2.2f * open, 1f);
+            float open = Mathf.Max(shock ? 1f : down ? 0.5f : effort * 0.6f, Talk); mouth.localScale = new Vector3(1f - 0.25f * open, 1f + 2.2f * open, 1f);
         }
     }
 }

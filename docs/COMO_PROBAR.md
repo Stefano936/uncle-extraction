@@ -50,7 +50,7 @@ En los menús, el mando navega con la cruceta o el stick, acepta con A/cruz y vu
 - Si el carrito se tuerce en la puerta del bar, alcanza con ponerse en el eje de la puerta y tirar derecho del asa. La puerta tiene una manija que se puede agarrar para sostenerla abierta.
 - Con una sola mano no alcanza para arrastrarlo caído; usá las dos o el carrito.
 - El vaso de cerveza (sobre una mesa) distrae al tío si lo llevás y lo apoyás a su vista: suelta la barra unos segundos.
-- **Campana de última ronda** (en la punta de la barra, E): el tío se da vuelta hacia el barman unos segundos. Si está aferrado a la barra no se suelta solo, pero en esa ventana soltarle la mano cuesta menos de la mitad: sirve de a dos (uno toca, otro le suelta la mano). Espera de 20 s y dos por ronda.
+- **Campana de última ronda** (en la punta de la barra, E): el barman levanta el dedo y el tío se da vuelta hacia él unos segundos. Si está aferrado a la barra no se suelta solo, pero en esa ventana soltarle la mano cuesta menos de la mitad: sirve de a dos (uno toca, otro le suelta la mano). Espera de 20 s y dos por ronda.
 - **Desafíos** (menú o sala, botón Desafío): Ronda estándar, Sin carrito, Ruta estrecha y **Arranca en el karaoke** (el tío empieza aferrado a la baranda de la tarima, al otro lado del salón).
 - Al apuntar, el rótulo dice con qué botón agarrar (cambia solo si pasás de teclado a mando) y, si el punto está ocupado, quién lo tiene.
 - Tomarlo de los tobillos ayuda a entrarlo «con los pies primero»; si las piernas quedan afuera, no se puede cerrar.
