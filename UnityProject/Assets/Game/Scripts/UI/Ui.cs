@@ -106,6 +106,17 @@ namespace UncleExtraction
             return t;
         }
 
+        /// Una sola linea: si el texto no entra a lo ancho, baja el tamaño (sin pasar del minimo de 2/3) en vez de partirlo.
+        /// El ajuste automatico de Unity parte la linea primero y solo achica si falta alto, asi que en botones altos partia en dos.
+        public static void OneLine(Text t, int baseSize)
+        {
+            // medido punto a punto: el ancho de los glifos no escala justo en proporcion y una regla de tres partia la linea igual
+            bool fit = t.resizeTextForBestFit; t.resizeTextForBestFit = false;
+            float w = t.rectTransform.rect.width - 2f; int size = baseSize, min = Mathf.Max(10, baseSize * 2 / 3);
+            for (t.fontSize = size; w > 1f && size > min && t.preferredWidth > w; t.fontSize = --size) { }
+            t.fontSize = t.resizeTextMaxSize = size; t.resizeTextMinSize = Mathf.Min(t.resizeTextMinSize, size); t.resizeTextForBestFit = fit;
+        }
+
         public static Button Button(Transform parent, string name, string text, Vector2 anchor, Vector2 pos, Vector2 size, Action onClick)
         {
             var rt = Rect(name, parent, anchor, anchor, anchor, pos, size);
