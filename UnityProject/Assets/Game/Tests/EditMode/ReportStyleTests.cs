@@ -47,5 +47,41 @@ namespace UncleExtraction.Tests
             }
             finally { Loc.SetLanguage(before); }
         }
+
+        /// Sesion 25: el parte decia «1 ataques (0 frenados) y 0 golpes» (y «1 attacks» en ingles). Cada cantidad concuerda
+        /// con su sustantivo y los frenados solo aparecen si hubo alguno.
+        [TestCase("es_UY", 1, 0, 1, "El tío: 1 ataque y 1 golpe.")]
+        [TestCase("es_UY", 3, 1, 0, "El tío: 3 ataques (1 frenado) y 0 golpes.")]
+        [TestCase("es_UY", 4, 2, 2, "El tío: 4 ataques (2 frenados) y 2 golpes.")]
+        [TestCase("en", 1, 0, 1, "The uncle: 1 attack, 1 hit.")]
+        [TestCase("en", 3, 1, 0, "The uncle: 3 attacks (1 stopped), 0 hits.")]
+        [TestCase("en", 0, 0, 0, "The uncle: 0 attacks, 0 hits.")]
+        public void UncleLine_CountsAgree(string lang, int attacks, int cut, int hits, string expected)
+        {
+            var r = new RoundStats.Report { round = 1, win = false, time = 30f, challenge = "Standard", attacks = attacks, cut = cut, hits = hits };
+            string before = Loc.Language; Loc.SetLanguage(lang);
+            try { CollectionAssert.Contains(RoundStats.Render(r).Split('\n'), expected); }
+            finally { Loc.SetLanguage(before); }
+        }
+
+        [Test] public void BestLines_CountsAgree_SecondsUnchanged()
+        {
+            var r = new RoundStats.Report { round = 1, win = true, time = 40f, left = 90f, challenge = "Standard" };
+            r.best.Add(new RoundStats.Best { key = "help", name = "Ana", v = 1 });
+            r.best.Add(new RoundStats.Best { key = "cut", name = "Leo", v = 2 });
+            r.best.Add(new RoundStats.Best { key = "hold", name = "Sol", v = 12, seconds = true });
+            string before = Loc.Language;
+            try
+            {
+                Loc.SetLanguage(Loc.EsUY); var es = RoundStats.Render(r).Split('\n');
+                CollectionAssert.Contains(es, "Ángel de la guarda: Ana (1 levantada)");
+                CollectionAssert.Contains(es, "Domador: Leo (2 golpes frenados)");
+                CollectionAssert.Contains(es, "Mano firme: Sol (12 s)");
+                Loc.SetLanguage(Loc.En); var en = RoundStats.Render(r).Split('\n');
+                CollectionAssert.Contains(en, "Guardian angel: Ana (1 lift)");
+                CollectionAssert.Contains(en, "Tamer: Leo (2 hits stopped)");
+            }
+            finally { Loc.SetLanguage(before); }
+        }
     }
 }

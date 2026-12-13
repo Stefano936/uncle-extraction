@@ -59,6 +59,10 @@ namespace UncleExtraction
             return s;
         }
 
+        /// Cantidad con su sustantivo en singular o en plural: clave_one / clave_other con {n} («1 ataque», «3 ataques»).
+        /// Sesion 25: el parte decia «1 ataques» y «1 attacks».
+        public static string Count(string key, int n) => T(key + (n == 1 ? "_one" : "_other"), ("n", n.ToString()));
+
         /// Mensaje codificado "clave|nombre=valor|..." (o texto suelto, que se devuelve tal cual).
         public static string Coded(string coded)
         {

@@ -58,6 +58,21 @@
    "es_UY": "{object} bloquea la puerta"
   },
   {
+   "key": "object.cart",
+   "en": "The cart",
+   "es_UY": "El carrito"
+  },
+  {
+   "key": "object.glass",
+   "en": "A glass",
+   "es_UY": "Un vaso"
+  },
+  {
+   "key": "object.thing",
+   "en": "Something",
+   "es_UY": "Algo"
+  },
+  {
    "key": "van.not_inside",
    "en": "He is not inside the van yet",
    "es_UY": "El tío no está adentro"
@@ -708,9 +723,59 @@
    "es_UY": "Cerraron con {left} s de margen."
   },
   {
+   "key": "count.attack_one",
+   "en": "{n} attack",
+   "es_UY": "{n} ataque"
+  },
+  {
+   "key": "count.attack_other",
+   "en": "{n} attacks",
+   "es_UY": "{n} ataques"
+  },
+  {
+   "key": "count.hit_one",
+   "en": "{n} hit",
+   "es_UY": "{n} golpe"
+  },
+  {
+   "key": "count.hit_other",
+   "en": "{n} hits",
+   "es_UY": "{n} golpes"
+  },
+  {
+   "key": "count.stopped_one",
+   "en": "{n} stopped",
+   "es_UY": "{n} frenado"
+  },
+  {
+   "key": "count.stopped_other",
+   "en": "{n} stopped",
+   "es_UY": "{n} frenados"
+  },
+  {
+   "key": "count.lift_one",
+   "en": "{n} lift",
+   "es_UY": "{n} levantada"
+  },
+  {
+   "key": "count.lift_other",
+   "en": "{n} lifts",
+   "es_UY": "{n} levantadas"
+  },
+  {
+   "key": "count.hit_stopped_one",
+   "en": "{n} hit stopped",
+   "es_UY": "{n} golpe frenado"
+  },
+  {
+   "key": "count.hit_stopped_other",
+   "en": "{n} hits stopped",
+   "es_UY": "{n} golpes frenados"
+  },
+  {
    "key": "report.uncle",
-   "en": "The uncle: {attacks} attacks ({cut} stopped), {hits} hits.",
-   "es_UY": "El tío: {attacks} ataques ({cut} frenados) y {hits} golpes."
+   "en": "The uncle: {attacks}{cut}, {hits}.",
+   "es_UY": "El tío: {attacks}{cut} y {hits}."
   },
   {
    "key": "report.m_first_grab",
@@ -759,8 +824,8 @@
   },
   {
    "key": "report.best_help",
-   "en": "Guardian angel: {name} ({v} lifts)",
-   "es_UY": "Ángel de la guarda: {name} ({v} levantadas)"
+   "en": "Guardian angel: {name} ({v})",
+   "es_UY": "Ángel de la guarda: {name} ({v})"
   },
   {
    "key": "report.best_unanchor",
@@ -774,8 +839,8 @@
   },
   {
    "key": "report.best_cut",
-   "en": "Tamer: {name} ({v} hits stopped)",
-   "es_UY": "Domador: {name} ({v} golpes frenados)"
+   "en": "Tamer: {name} ({v})",
+   "es_UY": "Domador: {name} ({v})"
   },
   {
    "key": "report.best_close",

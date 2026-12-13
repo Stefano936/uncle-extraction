@@ -59,10 +59,15 @@ namespace UncleExtraction
                 BlockPoint = c.bounds.center;
                 if (rb.GetComponent<PlayerMotor>()) { what = "van.player_in_door"; return true; }
                 if (NpcBody.Of(rb)) { what = Loc.Code("van.part_outside", ("part", NpcBody.PartKey(rb))); return true; }
-                what = Loc.Code("van.object_in_door", ("object", rb.name)); return true;
+                what = Loc.Code("van.object_in_door", ("object", ObjectKey(rb))); return true;
             }
             return false;
         }
+
+        /// Clave de lo que tapa la puerta (cada jugador la traduce). Sesion 25: se mandaba el nombre interno del objeto,
+        /// y en pantalla aparecia «Transport_Cart bloquea la puerta» en los dos idiomas.
+        public static string ObjectKey(Rigidbody rb) =>
+            rb && rb.GetComponentInParent<TransportCart>() ? "object.cart" : rb && rb.GetComponentInParent<DecoyGlass>() ? "object.glass" : "object.thing";
 
         /// Condiciones finales (sin el tiempo de pose): tio adentro, sin solapes y abertura libre.
         string ConditionsFail()
