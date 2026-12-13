@@ -44,7 +44,7 @@ namespace UncleExtraction
         public HandGrip Grip { get; private set; } = HandGrip.Open;
         Shape shape = Shapes[0]; float inner = 1f;
         public static readonly Color Skin = new Color(0.86f, 0.66f, 0.52f);
-        Transform[] fingers; Transform thumb; Renderer cuff; Transform root, pose, sleeveRoot, forearm;
+        Transform[] fingers, tips; Transform thumb, thumbTip; Renderer cuff; Transform root, pose, sleeveRoot, forearm;
         /// 0..1: cuanto se corre la manga hacia atras y se alarga el antebrazo para que la mano propia se vea al agarrar (PlayerHands).
         public float Reveal { get; set; }
         public const float RevealBack = 0.075f;
@@ -100,21 +100,36 @@ namespace UncleExtraction
             rig.forearm = Part(PrimitiveType.Capsule, "Forearm", pose, new Vector3(0, 0f, -0.06f), Quaternion.Euler(90, 0, 0), new Vector3(0.066f, 0.03f, 0.056f), skin).transform;
             Part(PrimitiveType.Sphere, "Palm", pose, new Vector3(0, 0, -0.005f), Quaternion.identity, new Vector3(0.088f, 0.034f, 0.1f), skin);
             Part(PrimitiveType.Sphere, "Wrist", pose, new Vector3(0, 0.002f, -0.045f), Quaternion.identity, new Vector3(0.07f, 0.04f, 0.05f), skin);
-            rig.fingers = new Transform[4];
+            // sesion 25: cada dedo en dos falanges que reparten el cierre (antes un palito rigido que giraba entero desde el
+            // nudillo: al agarrar parecian varillas, no una mano cerrada) y un nudillo marcado en el dorso
+            rig.fingers = new Transform[4]; rig.tips = new Transform[4];
             for (int i = 0; i < 4; i++)
             {
                 float x = (-0.03f + i * 0.02f) * inner;
                 float len = i == 1 || i == 2 ? 0.068f : 0.056f; // medio y anular mas largos
+                float r = i == 0 ? 0.0175f : 0.019f; // el meñique (lejos del pulgar) algo mas fino
                 var pivot = new GameObject("Finger" + i).transform; pivot.SetParent(pose, false); pivot.localPosition = new Vector3(x, 0.004f, 0.04f);
-                Part(PrimitiveType.Capsule, "Bone", pivot, new Vector3(0, 0, len * 0.5f), Quaternion.Euler(90, 0, 0), new Vector3(0.019f, len * 0.5f, 0.019f), skin);
+                rig.tips[i] = Phalanges(pivot, len, r, skin);
                 rig.fingers[i] = pivot;
+                Part(PrimitiveType.Sphere, "Knuckle", pose, new Vector3(x, 0.007f, 0.038f), Quaternion.identity, new Vector3(r * 1.25f, r * 1.05f, r * 1.25f), skin);
             }
             var tp = new GameObject("Thumb").transform; tp.SetParent(pose, false); tp.localPosition = new Vector3(0.042f * inner, -0.004f, -0.012f);
             tp.localRotation = Quaternion.Euler(0, 38f * inner, 0);
-            Part(PrimitiveType.Capsule, "Bone", tp, new Vector3(0, 0, 0.026f), Quaternion.Euler(90, 0, 0), new Vector3(0.021f, 0.026f, 0.021f), skin);
+            rig.thumbTip = Phalanges(tp, 0.054f, 0.021f, skin);
             rig.thumb = tp;
             rig.curl = 0.15f; rig.ApplyCurl();
             return rig;
+        }
+
+        /// Dos falanges a lo largo de +Z desde el pivote: la de la base y la punta, que cuelga de su propio pivote y se cierra
+        /// aparte. Las tapas redondas se solapan un poco en la articulacion (queda un pliegue, sin hueco al doblar).
+        static Transform Phalanges(Transform pivot, float len, float r, Material skin)
+        {
+            float a = len * 0.56f, b = len - a;
+            Part(PrimitiveType.Capsule, "Bone", pivot, new Vector3(0, 0, a * 0.5f), Quaternion.Euler(90, 0, 0), new Vector3(r, a * 0.5f + r * 0.25f, r), skin);
+            var tip = new GameObject("Tip").transform; tip.SetParent(pivot, false); tip.localPosition = new Vector3(0, 0, a);
+            Part(PrimitiveType.Capsule, "Bone", tip, new Vector3(0, 0, b * 0.5f), Quaternion.Euler(90, 0, 0), new Vector3(r * 0.92f, b * 0.5f + r * 0.12f, r * 0.92f), skin);
+            return tip;
         }
 
         static Renderer Part(PrimitiveType type, string name, Transform parent, Vector3 pos, Quaternion rot, Vector3 scale, Material m)
@@ -155,8 +170,18 @@ namespace UncleExtraction
 
         void ApplyCurl()
         {
-            if (fingers != null) for (int i = 0; i < fingers.Length; i++) if (fingers[i]) fingers[i].localRotation = Quaternion.Euler(Mathf.LerpUnclamped(8f, shape.finger, curl) + i * shape.step * curl, 0, 0);
-            if (thumb) thumb.localRotation = Quaternion.Euler(Mathf.Lerp(0f, shape.thumb, curl), Mathf.Lerp(38f, shape.thumbYaw, curl) * inner, 0);
+            // el cierre de cada dedo se reparte entre la base y la punta: la punta termina casi con el mismo angulo que tenia el
+            // dedo rigido de antes, pero la mano se ve curvada alrededor de lo que agarra
+            if (fingers != null)
+                for (int i = 0; i < fingers.Length; i++)
+                {
+                    float angle = Mathf.LerpUnclamped(8f, shape.finger, curl) + i * shape.step * curl;
+                    if (fingers[i]) fingers[i].localRotation = Quaternion.Euler(angle * 0.55f, 0, 0);
+                    if (tips != null && tips[i]) tips[i].localRotation = Quaternion.Euler(angle * 0.5f, 0, 0);
+                }
+            float thumbClose = Mathf.Lerp(0f, shape.thumb, curl);
+            if (thumb) thumb.localRotation = Quaternion.Euler(thumbClose * 0.7f, Mathf.Lerp(38f, shape.thumbYaw, curl) * inner, 0);
+            if (thumbTip) thumbTip.localRotation = Quaternion.Euler(thumbClose * 0.4f, 0, 0);
         }
     }
 }
