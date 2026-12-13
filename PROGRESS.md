@@ -1,5 +1,26 @@
 # Estado del proyecto
 
+## Sesión 25 · la camioneta se cierra aunque el juego vaya lento · rama `claude/s25-cierre-lento`
+
+Sobre `main` `2c02055` (PR #44 fusionado).
+
+- **Error:** con cuadros de más de 0,15 s no había forma de cerrar la camioneta (pasa en una PC justa, en un tirón largo o con la ventana frenada por Windows). Mantener E sumaba progreso, pero si el `Update` de `VanDoors` corría antes que las manos, veía «0,15 s sin E» entre dos cuadros y lo reiniciaba. El cierre nunca pasaba de ~33 %.
+- **Cómo apareció:** el bot con ventana se trabó en 33 % con la sesión de Windows bloqueada (~4 fps). Pasó lo mismo con la build anterior.
+- **Arreglo:** `VanDoors.HoldLapsed` exige 0,15 s **y** un cuadro entero sin E. A muchos cuadros por segundo se comporta igual que antes.
+- **Pruebas:**
+  - `VanHoldTests` (EditMode), sobre la regla;
+  - `Van_HoldClose_Works_AtFourFramesPerSecond` (PlayMode, variantes normal y articulada), que mantiene E a 4 fps con `Time.captureDeltaTime`.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Prueba nueva con el código viejo | FAIL 2/2, como se esperaba («But was: Holding»: el cierre se corta antes de terminar) |
+| Prueba nueva con el arreglo | PASS 2/2 |
+| EditMode | PASS 85/86 (1 omitida), sin fallas |
+| PlayMode `PhysicsLabPlayTests` (normal y articulada) | PASS 61/61 |
+| Bot sin gráficos (build `UncleExtraction_S25H`) | PASS: arrastre 26,1 s y carrito 37,2 s |
+| Bot con ventana y la sesión bloqueada (~4 fps), las mismas condiciones que antes fallaban | PASS: cierra y gana en 38,8 s (antes se trababa en 33 % hasta agotar el tiempo) |
+| Materiales tras las pruebas | sin cambios (corrida filtrada) |
+
 ## Sesión 25 · luz, sombras, reflejos y cuadra de enfrente · rama `claude/s25-graficos`
 
 Sobre `main` `3007673` (PR #43 fusionado). Stefano pidió subir la calidad gráfica sin miedo al costo («subí eso, no hay problema»). Detalle en [docs/ESTETICA_S25.md](docs/ESTETICA_S25.md) (quinta tanda).

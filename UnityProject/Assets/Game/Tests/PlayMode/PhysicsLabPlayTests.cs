@@ -152,6 +152,21 @@ namespace UncleExtraction.Tests
 
         static int Plays(string id) => GameAudio.Instance.Played.TryGetValue(id, out int n) ? n : 0;
 
+        /// Sesion 25: con cuadros lentos (PC justa, un tiron largo o la ventana frenada por Windows) mantener E igual cierra.
+        /// Antes, si el Update de la camioneta corria antes que las manos en el cuadro, 0,15 s sin E alcanzaban para cortar el
+        /// cierre entre dos cuadros de 0,25 s y nunca pasaba de ~33 %.
+        [UnityTest]
+        public IEnumerator Van_HoldClose_Works_AtFourFramesPerSecond()
+        {
+            LayUncleInVan(0f);
+            yield return new WaitForSeconds(LabBalance.ExtractionHold + 0.3f);
+            Time.captureDeltaTime = 0.25f;
+            try { yield return HoldClose(new Vector3(0.3f, 0f, -7.3f), VanDoors.CloseHold + 0.6f); }
+            finally { Time.captureDeltaTime = 0f; }
+            Assert.AreNotEqual(VanDoors.Phase.Open, VanDoors.Instance.CurrentPhase, "a 4 fps mantener E tambien inicia el cierre");
+            Assert.AreNotEqual(VanDoors.Phase.Holding, VanDoors.Instance.CurrentPhase);
+        }
+
         /// Tio acomodado y E sostenida desde afuera hasta que las hojas empiezan a cerrar.
         IEnumerator StartClosing()
         {
