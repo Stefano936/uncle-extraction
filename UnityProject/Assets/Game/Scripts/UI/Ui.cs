@@ -142,6 +142,10 @@ namespace UncleExtraction
             return fill;
         }
 
+        /// Color del texto que se escribe en un campo: tinta oscura sobre la tecla clara del kit (su cara es #F3E7CF, el mismo
+        /// crema que Text) y crema sobre el panel oscuro si falta el kit.
+        public static Color FieldInk(Image box) => box && box.sprite ? Ink : Text;
+
         public static Image Icon(Transform parent, string name, string icon, Vector2 anchor, Vector2 pos, float size, Color color)
         {
             // pos es el centro del icono (sesion 25): con el pivote en el ancla, el borde izquierdo quedaba en pos y los cuatro
