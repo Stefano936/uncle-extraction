@@ -132,6 +132,19 @@ Diagnóstico: en el salón solo daban sombra los dos focos de la barra y el faro
   Por pieza, en la RTX: las sombras puntuales costaban ~1 ms (por eso pasaron a focos), el SSAO alto ~1 ms, y el MSAA 4x y las sombras de los focos casi nada.
 - **Menú:** el fondo `bar_night.png` se volvió a capturar con la luz nueva.
 
+## Sonido del bar (sexta tanda)
+
+- **Rocola** (`JukeboxSynth`): un tema propio, sin grabaciones ni melodías de terceros. Es una cumbia lenta en la menor, de 16 compases y ~42 s, en bucle sin costura:
+  - bajo de cumbia (fundamental y quinta), con armónicos fuertes para que se oiga en parlantes chicos;
+  - piano eléctrico a contratiempo, con un colchón suave;
+  - güiro, bombo y aro;
+  - acordeón en la segunda mitad.
+
+  Pasa por un «parlante viejo»: paso alto ~150 Hz, paso bajo ~4,5 kHz, saturación y alguna púa de disco. Suena en 3D desde el aparato, con caída logarítmica entre 3,5 y 30 m.
+- **Ambiente** (`SfxSynth` «ambience»): 16 s sin bajón en la vuelta. Seis voces de ruido en la banda de la voz, cada una con su ritmo de sílabas y sus pausas, pasadas por un paso bajo (~1,6 kHz) para que suenen como gente del otro lado del salón. Encima van un fondo grave y vasos sueltos.
+- **Pared:** con la cámara en la vereda o en la camioneta, la rocola y el murmullo bajan y se apagan con un filtro de 700–900 Hz.
+- **Para escuchar sin abrir el juego:** `AudioPreview` escribe `rocola.wav` y `ambiente_bar.wav` en `.local-setup/audio`.
+
 ## Verificación
 
 Resumen en `PROGRESS.md` (sesión 25):

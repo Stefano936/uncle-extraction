@@ -57,9 +57,40 @@ namespace UncleExtraction
                 case "cart_roll": { b = Buf(1.0f); for (int i = 0; i < b.Length; i++) { float t = i / (float)Rate; float tick = Mathf.Exp(-60f * ((t * 17f) % 1f) / 17f); lp += 0.08f * (N() - lp); b[i] = lp * 0.5f + N() * 0.12f * tick + Mathf.Sin(2 * Mathf.PI * 55f * t) * 0.08f; } break; } // ruedas y traqueteo (bucle)
                 case "cart_bump": b = Buf(0.28f); for (int i = 0; i < b.Length; i++) { float t = i / (float)Rate; b[i] = (Mathf.Sin(2 * Mathf.PI * 85f * t) * 0.7f + N() * 0.35f * Mathf.Exp(-70f * t) + Mathf.Sin(2 * Mathf.PI * 1900f * t) * 0.08f * Mathf.Exp(-40f * t)) * Env(t, 0.002f, 0.28f); } break; // golpe contra el marco
                 case "latch": b = Buf(0.42f); for (int i = 0; i < b.Length; i++) { float t = i / (float)Rate; float c1 = Mathf.Exp(-90f * t), c2 = t > 0.07f ? Mathf.Exp(-110f * (t - 0.07f)) : 0f; b[i] = (Mathf.Sin(2 * Mathf.PI * 2400f * t) * 0.4f + N() * 0.3f) * (c1 + c2) + Mathf.Sin(2 * Mathf.PI * 70f * t) * 0.6f * Env(t, 0.003f, 0.42f); } break; // pestillo: clac-clac y golpe
-                case "ambience": { b = Buf(8f); for (int i = 0; i < b.Length; i++) { float t = i / (float)Rate; lp += 0.02f * (N() - lp); float mur = lp * (0.6f + 0.4f * Mathf.Sin(t * 1.3f) * Mathf.Sin(t * 0.7f + 1f)); b[i] = mur * 1.6f; }
-                    int[] clinks = { 21000, 97000, 151000, 230000, 301000 }; foreach (int c0 in clinks) for (int k = 0; k < 9000 && c0 + k < b.Length; k++) { float t = k / (float)Rate; b[c0 + k] += Mathf.Sin(2 * Mathf.PI * (2600f + c0 % 700) * t) * 0.12f * Mathf.Exp(-30f * t); }
-                    for (int k = 0; k < 2000; k++) { float w = k / 2000f; b[k] *= w; b[b.Length - 1 - k] *= w; } break; } // murmullo y vasos (bucle, extremos suavizados)
+                case "ambience":
+                {   // sesion 25: murmullo de bar de 16 s sin costura (antes 8 s con un bajon audible en cada vuelta): seis
+                    // "voces" de ruido en la banda de la voz, cada una con su ritmo de silabas y sus pausas, vasos que suenan
+                    // sueltos y un fondo grave de salon. Se calcula 2 s de mas y la cola se funde con el principio.
+                    const float len = 16f, fade = 2f; b = Buf(len + fade); int n = (int)(len * Rate), f = (int)(fade * Rate);
+                    for (int v = 0; v < 6; v++)
+                    {
+                        float center = 320f + v * 95f, a1 = Mathf.Exp(-2f * Mathf.PI * center * 0.7f / Rate), a2 = Mathf.Exp(-2f * Mathf.PI * center * 1.4f / Rate);
+                        float syl = 3.2f + v * 0.55f, phase = (float)rng.NextDouble() * 6.28f, talk = 0f, l1 = 0f, l2 = 0f;
+                        float nextSwitch = (float)rng.NextDouble() * 2f; bool speaking = rng.NextDouble() < 0.6;
+                        for (int i = 0; i < b.Length; i++)
+                        {
+                            float t = i / (float)Rate;
+                            if (t > nextSwitch) { speaking = !speaking; nextSwitch = t + (speaking ? 1.2f + (float)rng.NextDouble() * 2.5f : 0.4f + (float)rng.NextDouble() * 1.4f); }
+                            talk += ((speaking ? 1f : 0.15f) - talk) * 0.0004f;
+                            float x = N(); l1 = a1 * l1 + (1f - a1) * x; l2 = a2 * l2 + (1f - a2) * x;   // banda entre dos pasa-bajos
+                            float s = Mathf.Max(0f, Mathf.Sin(2f * Mathf.PI * syl * t + phase + 1.7f * Mathf.Sin(0.9f * t + v)));
+                            b[i] += (l1 - l2) * talk * (0.35f + 0.65f * s * s) * 2.2f;
+                        }
+                    }
+                    float m1 = 0f, m2 = 0f;                                                                          // voces del otro lado del salon:
+                    for (int i = 0; i < b.Length; i++) { m1 += 0.2f * (b[i] - m1); m2 += 0.2f * (m1 - m2); b[i] = m2 * 1.7f; } // sin siseo (~1,6 kHz)
+                    for (int i = 0; i < b.Length; i++) { lp += 0.003f * (N() - lp); b[i] += lp * 0.9f; }           // fondo grave
+                    for (int k = 0; k < 9; k++)
+                    {   // vasos y botellas sueltos
+                        int c0 = (int)((0.5f + k * 1.7f + (float)rng.NextDouble() * 1.1f) * Rate); float fr = 2300f + (float)rng.NextDouble() * 1600f, vol = 0.05f + (float)rng.NextDouble() * 0.07f;
+                        for (int m = 0; m < 12000 && c0 + m < b.Length; m++) { float t = m / (float)Rate; b[c0 + m] += (Mathf.Sin(2 * Mathf.PI * fr * t) + 0.4f * Mathf.Sin(2 * Mathf.PI * fr * 2.76f * t)) * vol * Mathf.Exp(-22f * t); }
+                    }
+                    for (int i = 0; i < f; i++)
+                    {   // costura: la cola entra fundida a potencia constante (un fundido lineal de dos tramos distintos baja a la mitad en el medio)
+                        float w = i / (float)f * Mathf.PI * 0.5f; b[i] = b[i] * Mathf.Sin(w) + b[n + i] * Mathf.Cos(w);
+                    }
+                    var o = new float[n]; System.Array.Copy(b, o, n); b = o; break;
+                }
                 case "win_sting": { b = Buf(1.1f); float[] f = { 392f, 494f, 587f, 784f }; for (int i = 0; i < b.Length; i++) { float t = i / (float)Rate; float v = 0f; for (int k = 0; k < f.Length; k++) { float on = t - k * 0.06f; if (on > 0f) { float ph = 2 * Mathf.PI * f[k] * on; v += (Mathf.Sin(ph) + 0.35f * Mathf.Sin(2 * ph) + 0.15f * Mathf.Sin(3 * ph)) * Env(on, 0.01f, 1.0f) * 0.22f; } } b[i] = v; } break; } // remate breve
                 case "clink": b = Buf(0.3f); for (int i = 0; i < b.Length; i++) { float t = i / (float)Rate; b[i] = (Mathf.Sin(2 * Mathf.PI * 3100f * t) * 0.4f + Mathf.Sin(2 * Mathf.PI * 4650f * t) * 0.2f) * Mathf.Exp(-22f * t); } break;
                 case "glass_crash": b = Buf(0.9f); for (int i = 0; i < b.Length; i++) { float t = i / (float)Rate; float grit = N() * Mathf.Exp(-6f * t) * 0.5f; float ping = Mathf.Sin(2 * Mathf.PI * (2800f + 900f * Mathf.Sin(t * 40f)) * t) * 0.2f * Mathf.Exp(-9f * t); b[i] = grit + ping; } break;
