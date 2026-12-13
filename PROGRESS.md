@@ -1,5 +1,41 @@
 # Estado del proyecto
 
+## Sesión 25 · luz, sombras, reflejos y cuadra de enfrente · rama `claude/s25-graficos`
+
+Sobre `main` `3007673` (PR #43 fusionado). Stefano pidió subir la calidad gráfica sin miedo al costo («subí eso, no hay problema»). Detalle en [docs/ESTETICA_S25.md](docs/ESTETICA_S25.md) (quinta tanda).
+
+- **Sombras** (`BarShell.Shadows`): antes, en el salón la gente y el tío flotaban. Ahora dan sombra:
+  - la luz de presentación del tío;
+  - el relleno del salón;
+  - las cuatro colgantes, como focos hacia abajo;
+  - el otro foco de la barra y el karaoke;
+  - la luz de la caja de la camioneta.
+- **Reflejos** (`BarShell.Reflections`): tres sondas en tiempo real, en el salón (con proyección de caja), la vereda y la camioneta.
+- **Imagen:**
+  - MSAA 4x;
+  - SSAO con 12 muestras, lo que corrige las motas en la piel;
+  - bloom de alta calidad;
+  - dithering en la cámara;
+  - FSR 1 en calidad Baja.
+- **Cuadra de enfrente** (`BarShell.StreetBlock`): nombres en los carteles, cruz verde de la farmacia de turno, luz del kiosco, tanques y antenas, y cables que cruzan la calle.
+- **Menú:** fondo nuevo con la luz actual.
+- **Diagnóstico:** `-ueGfx "msaa=2;pointshadows=0;spotshadows=0;ssao=0"` en las builds de QA y `perf_bench.ps1 -Extra`.
+
+| Comprobación (build `Builds/UncleExtraction_S25G`) | Resultado |
+| --- | --- |
+| Escena y build | PASS, 0 errores de C#; `CamTour` registra las tres sondas dibujadas (256, 128 y 128) |
+| `perf_bench` RTX 3070 Ti, 1080p alta, sin VSync, 2 repeticiones | S25 → S25G: 319 → 200 fps (GPU 3,1 → 5,0 ms; CPU 1,95 → 2,7 ms). Medido antes de devolver la luz de la camioneta a puntual (una sombra de más) |
+| Costo por pieza en la RTX (`-ueGfx`, salón) | sombras puntuales ~1 ms (eran 7; ahora quedan 2), SSAO alto ~1 ms, MSAA 4x y sombras de focos ~0 |
+| `perf_bench` Iris Xe, 1080p alta | 52,6 → 36,3 fps. La Iris arranca en Baja por defecto |
+| `perf_bench` Iris Xe, 1080p baja (la de por defecto en integradas) | 151 → 124 fps (FSR, sondas y geometría nueva) |
+| EditMode | PASS 84/85 (1 omitida), sin fallas |
+| PlayMode | PASS 343/354 (11 omitidas), sin fallas (28 min) |
+| Bot sin gráficos (misma build) | PASS: arrastre 30,5 s y carrito 33,5 s, sin excepciones |
+| Bot con ventana | BLOCKED: la sesión de Windows se bloqueó (`LogonUI`) y el juego quedó limitado a ~4 fps. La build anterior (S25) falla igual, así que no es esta rama. Expuso un error real: con cuadros de más de 0,15 s no se puede cerrar la camioneta (rama siguiente) |
+| Capturas `CamTour` | salón, karaoke, barra, camioneta, vereda, cuadra y menú, sin excepciones (`docs/capturas/sesion25/luz_sombras_*.jpg`, `cuadra_enfrente.jpg`) |
+
+**Ojo al correr PlayMode en el editor.** Al terminar la corrida, Unity vuelve a guardar ~45 materiales (`Art/Materials`, `RouteS21/Materials`) y les quita `_EMISSION`. Esos materiales no se subieron: se restauraron con `git checkout` y se volvió a correr `BarShell.UpdateScene`. Falta encontrar qué prueba los ensucia.
+
 ## Sesión 25 · camioneta por fuera y pruebas con la pantalla encendida · rama `claude/s25-camioneta`
 
 Sobre `main` `653e34c` (PR #42 fusionado). `BarShell.VanBody` agrega a la camioneta:
@@ -21,7 +57,7 @@ Todo va por fuera de la caja, sin colisiones ni sombras. Para reutilizar el text
 | `perf_bench` Iris Xe (`-Device 1`), 1080p alta, sin VSync | S24 → S25: 55,2 → 52,6 fps (GPU 17,3 → 18,2 ms, +5 %) |
 | PlayMode completo (03:25–03:53 UTC) | PASS 343/354, 11 omitidas, 0 fallas |
 
-**Próxima acción:** las motas de la piel en la tripulación (SSAO). Hay que medir en la Iris Xe el costo de subir las muestras del SSAO antes de cambiarlo.
+**Hecho después:** las motas de la piel se corrigieron con el SSAO a 12 muestras (ver la sección de luz y sombras, más arriba).
 
 ## Sesión 25 · mangas propias en primera persona · rama `claude/s25-mangas`
 

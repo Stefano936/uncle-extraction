@@ -48,6 +48,14 @@ namespace UncleExtraction
             foreach (var d in list) if (d) foreach (var f in d.rendererFeatures) if (f && f.name == name && f.isActive != on) f.SetActive(on);
         }
 
+        /// Solo para medir el costo de cada pieza con el banco (-ueGfx "msaa=2;pointshadows=0;spotshadows=0;ssao=0").
+        static bool Test(string key, out int value)
+        {
+            value = 0; int i = System.Array.IndexOf(QaArgs.All, "-ueGfx"); if (i < 0 || i + 1 >= QaArgs.All.Length) return false;
+            foreach (var kv in QaArgs.All[i + 1].Split(';')) { var p = kv.Split('='); if (p.Length == 2 && p[0].Trim() == key && int.TryParse(p[1], out value)) return true; }
+            return false;
+        }
+
         public static void Apply()
         {
             var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
@@ -58,6 +66,7 @@ namespace UncleExtraction
                 asset.shadowDistance = Low ? 20f : baseShadow;
                 asset.msaaSampleCount = Low ? 1 : baseMsaa;
                 SetFeature(asset, "SSAO", !Low); // sesion 21: oclusion ambiental solo en Alta
+                if (Test("msaa", out int msaa)) asset.msaaSampleCount = msaa;
             }
             foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
             {
@@ -65,7 +74,10 @@ namespace UncleExtraction
                 var mark = l.GetComponent<QualityShadowMark>();
                 if (!mark) { mark = l.gameObject.AddComponent<QualityShadowMark>(); mark.original = l.shadows; }
                 l.shadows = Low ? LightShadows.None : mark.original;
+                if (Test("pointshadows", out int ps) && ps == 0 && l.type == LightType.Point) l.shadows = LightShadows.None;
+                if (Test("spotshadows", out int ss) && ss == 0 && l.type == LightType.Spot) l.shadows = LightShadows.None;
             }
+            if (asset && Test("ssao", out int ssao)) SetFeature(asset, "SSAO", ssao != 0);
             foreach (var v in Object.FindObjectsByType<Volume>(FindObjectsSortMode.None))
                 if (v.profile && v.profile.TryGet<Bloom>(out var bloom)) bloom.active = !Low; // v.profile: copia propia de la escena
         }

@@ -91,6 +91,47 @@ Capturas antes/después (izquierda S24, derecha S25), en `capturas/sesion25/ante
 
 Todo va por fuera de la caja, lejos de la boca trasera y de las hojas, sin colisiones ni sombras. Ver `capturas/sesion25/antes_despues_vereda.jpg`, `camioneta_costados.jpg` y `camioneta_frente.jpg`.
 
+## Luz, sombras y reflejos (quinta tanda)
+
+Diagnóstico: en el salón solo daban sombra los dos focos de la barra y el farol, así que la gente y el tío flotaban sobre el piso. No había sondas de reflexión: botellas, barra, piso y chapa reflejaban el cielo de la noche. El MSAA era 2x y el SSAO usaba calidad media.
+
+- **Sombras** (`BarShell.Shadows`). Ahora dan sombra suave:
+  - la luz de presentación del tío;
+  - el relleno del salón;
+  - las cuatro colgantes de las mesas;
+  - el otro foco de la barra y el cenital del karaoke;
+  - la luz de la caja de la camioneta.
+
+  Una puntual con sombra ocupa seis caras del atlas. Con siete puntuales costaba ~1 ms de GPU en la RTX (medido con `-ueGfx pointshadows=0`). Por eso las colgantes pasaron a ser focos hacia abajo de 150°: una cara cada uno, y con pantalla la luz ya no subía. Siguen puntuales el relleno del salón y la luz de la caja de la camioneta, porque como foco no llegaba a las paredes de la caja. El relleno de la puerta no da sombra. En calidad Baja siguen apagadas, como antes (`GraphicsQuality`).
+- **Reflejos** (`BarShell.Reflections`). Hay tres sondas en tiempo real que se dibujan una sola vez al cargar:
+  - el salón, con proyección de caja;
+  - la vereda;
+  - la caja de la camioneta.
+
+  `CamTour` registra que se dibujaron (256, 128 y 128).
+- **Imagen.**
+  - MSAA 4x en Alta.
+  - SSAO con 12 muestras (calidad alta) y bloom de alta calidad, sin parpadeo en los neones.
+  - Dithering en la cámara, para que no se escalonen los degradados oscuros.
+  - FSR 1 para escalar la imagen en calidad Baja (75 %), en lugar del bilineal.
+- **Cuadra de enfrente** (`BarShell.StreetBlock`, sobre el modelo `route_street` de la sesión 21). Agrega:
+  - nombres pintados en los carteles de los locales;
+  - la cruz verde encendida de la farmacia de turno, con su luz;
+  - la luz del kiosco sobre la vereda;
+  - tanques de agua y antenas en las azoteas;
+  - cables que cruzan la calle.
+- **Diagnóstico de rendimiento:** `-ueGfx "msaa=2;pointshadows=0;spotshadows=0;ssao=0"` apaga piezas para medir su costo con `perf_bench.ps1 -Extra`.
+- **Costo** (1080p, sin VSync):
+
+  | Equipo y calidad | Antes | Después |
+  | --- | --- | --- |
+  | RTX 3070 Ti, Alta | ~319 fps | ~200 fps |
+  | Iris Xe, Alta | 52,6 fps | 36,3 fps |
+  | Iris Xe, Baja (su calidad por defecto) | 151 fps | 124 fps |
+
+  Por pieza, en la RTX: las sombras puntuales costaban ~1 ms (por eso pasaron a focos), el SSAO alto ~1 ms, y el MSAA 4x y las sombras de los focos casi nada.
+- **Menú:** el fondo `bar_night.png` se volvió a capturar con la luz nueva.
+
 ## Verificación
 
 Resumen en `PROGRESS.md` (sesión 25):
@@ -102,5 +143,5 @@ Bot con ventana, `ui_audit` y `perf_bench`: no se pudieron correr con la pantall
 
 ## Pendiente visual conocido
 
-- **Motas en la piel lisa.** La oclusión ambiental de pantalla (SSAO, intensidad 1,6) deja motas en la piel lisa de la tripulación con poca luz. Se probó quitar las sombras recibidas en la cara y no cambió, así que viene del SSAO. Bajarlo afecta todo el bar; queda para una pasada de luz con prueba de rendimiento.
+- **Motas en la piel lisa:** el SSAO pasó a 12 muestras (quinta tanda). En la captura de cerca de la tripulación ya no se distinguen.
 - **Tío:** no se tocó. El PR #28 (Mateo) cambia su modelo y materiales.

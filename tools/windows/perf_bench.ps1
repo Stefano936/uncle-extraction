@@ -5,7 +5,7 @@
 #   -Device N: GPU por indice (-force-device-index de Unity; sin tocar la configuracion de Windows). -1 = la que elija Windows.
 #   novsync: sin sincronizacion vertical ni limite de FPS; SOLO diagnostico (costo real sin el tope del monitor).
 param([string[]]$Builds = @('UncleExtraction'), [string[]]$Modes = @('normal','novsync'), [string]$Quality = 'high',
-      [int]$Width = 1920, [int]$Height = 1080, [int]$Device = -1, [int]$Repeat = 2, [string]$Tag = '', [float]$PerView = 6)
+      [int]$Width = 1920, [int]$Height = 1080, [int]$Device = -1, [int]$Repeat = 2, [string]$Tag = '', [float]$PerView = 6, [string]$Extra = '')
 $ErrorActionPreference = 'Stop'
 $Builds = @($Builds | ForEach-Object { $_ -split ',' }); $Modes = @($Modes | ForEach-Object { $_ -split ',' })  # con -File llegan como un solo texto
 $Repo = Resolve-Path (Join-Path $PSScriptRoot '..\..')
@@ -25,6 +25,7 @@ try {
     $log = Join-Path $Out ("bench_{0}_{1}_{2}_{3}x{4}_{5}{6}_r{7}.log" -f $b, $m, $Quality, $Width, $Height, $(if ($Device -ge 0) { "dev$Device" } else { 'auto' }), $Tag, $r)
     if (Test-Path $log) { Remove-Item $log }
     $a = @('-screen-fullscreen','0','-popupwindow','-screen-width',"$Width",'-screen-height',"$Height",'-ueBench',"$PerView",'-ueQuality',$Quality,'-logFile',"`"$log`"")
+    if ($Extra) { $a += @('-ueGfx',"`"$Extra`"") }  # solo diagnostico: costo de cada pieza
     if ($m -eq 'novsync') { $a += '-ueNoVsync' }
     if ($Device -ge 0) { $a += @('-force-device-index',"$Device") }
     $p = Start-Tracked $exe $a

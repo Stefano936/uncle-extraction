@@ -13,7 +13,9 @@ namespace UncleExtraction
             var cam = Camera.main;
             if (!cam || cam == last) return;
             last = cam;
-            cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+            var data = cam.GetUniversalAdditionalCameraData();
+            data.renderPostProcessing = true;
+            data.dithering = true; // sesion 25: quita el escalonado de los degradados oscuros (niebla, vineta, techo)
         }
     }
 }

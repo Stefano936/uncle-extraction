@@ -89,6 +89,8 @@ namespace UncleExtraction
             foreach (var c in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) c.enabled = false;
             var hud = FindAnyObjectByType<LabDebugHud>(); if (hud) hud.enabled = false;
             int show = Array.IndexOf(QaArgs.All, "-ueCrewShow"); if (show >= 0 && show + 1 < QaArgs.All.Length) ShowCrew(QaArgs.All[show + 1]);
+            foreach (var rp in FindObjectsByType<ReflectionProbe>(FindObjectsSortMode.None)) // sesion 25: las sondas en tiempo real se dibujaron
+                Debug.Log($"[CamTour] sonda {rp.name} modo={rp.mode} textura={(rp.texture ? rp.texture.width.ToString() : "ninguna")} realtime={(rp.realtimeTexture ? rp.realtimeTexture.width.ToString() : "ninguna")}");
             foreach (var v in custom ?? Views)
             {
                 cam.fieldOfView = v.fov > 0f ? v.fov : 70f;
