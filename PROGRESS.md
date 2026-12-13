@@ -1,5 +1,41 @@
 # Estado del proyecto
 
+## Sesión 25 · la cámara de conexión encuadra la calle y ya no dibuja de más · rama `claude/s25-vista-general`
+
+Sobre `main` `b4966a9` (PR #52 fusionado).
+
+- **Lo que se veía al conectar.** Hasta que aparece el jugador local (al entrar por Relay pueden ser varios segundos), la escena se ve por `Overview_Camera`. Mostraba el techo del bar desde arriba, con el horizonte negro, y sin posproceso: `ScenePostFx` solo actuaba sobre `Camera.main`.
+  - Ahora está a la altura de la calle, al costado de la camioneta, en (−4; 2,1; −10). A la izquierda se ven la puerta con el cartel y el farol; a la derecha, la caja abierta con la luz trasera. Quedan a los lados del cartel «Conectando…», que ocupa el centro. Es el objetivo del juego en una imagen.
+  - Se calculó con la cámara real y se verificó con un invitado que apunta a un anfitrión inexistente y queda conectando (`-ueClient 127.0.0.1 -uePort 7899 -ueShot`). El primer encuadre, visto así, dejaba la puerta detrás del cartel.
+  - La vista personalizada de `CamTour` sale corrida respecto de esa cámara (usa la del jugador): para esta vista, manda la captura real.
+  - Se cambió en el generador (`LevelSpecs`) y en `Bar_LastRound.unity` (solo la transform de esa cámara, que no tiene red).
+  - `ScenePostFx` le pone posproceso mientras no hay cámara principal.
+  - La vista «general» del recorrido de capturas es la misma.
+- **Costo oculto corregido.** Nadie apagaba la cámara general. Con profundidad −10, seguía dibujando la escena entera cada cuadro por debajo de la del jugador, sin que nadie la viera. Ahora `PlayerMotor` la apaga cuando aparece el jugador local y la vuelve a encender si se despawnea con la escena abierta.
+
+Banco de vistas fijas (`perf_bench.ps1`, 1920×1080, sin vsync, 2 repeticiones):
+
+| Build | GPU automática, calidad alta: fps · GPU ms · CPU ms | Iris Xe (`-Device 1`), calidad baja: fps · GPU ms · CPU ms |
+| --- | --- | --- |
+| Referencia `UncleExtraction` (0.17.0, `66b7e1c`) | 290 · 3,0–3,2 · 1,9–2,1 | 171 · 5,1 · 2,6 |
+| Sesión 25 con barman (`S25BM`) | 183–192 · 5,2–5,4 · 3,2–3,3 | 126 · 7,2 · 2,8 |
+| Esta rama (`S25V`) | 290–299 · 2,5–2,9 · 1,7 | 245 · 3,45 · 1,9 |
+
+- Con la cámara apagada vuelve todo lo que había sumado la sesión 25 (gráficos, avatares, barman), y queda por encima de la referencia, que también dibujaba la vista general (del techo, más barata).
+- **Con vsync no se puede medir mientras la sesión de Windows está bloqueada:** las tres dan ~3 fps con p95 de 760 ms. Es la limitación de presentación ya conocida, no del juego.
+- La primera tanda del banco quedó descartada porque se superpuso con capturas.
+- Sin otros costos ocultos parecidos: las sondas de reflejo se renderizan una vez (`OnAwake`), la escena tiene una sola cámara y no hay cámaras ni texturas de render en tiempo de ejecución fuera de las de depuración.
+
+| Comprobación | Resultado |
+| --- | --- |
+| EditMode | PASS 91/92 |
+| PlayMode completo | PASS 353/364 (11 omitidas, 0 fallas), con `OverviewCameraTests`: la puerta y la caja abierta en cuadro, a la altura de la calle; la cámara se apaga cuando aparece la del jugador. Con la pose final, `OverviewCameraTests` + `StreetPlayTests` PASS 2/2 |
+| Materiales tras PlayMode | 0 reescritos |
+| Bot sin gráficos (build `UncleExtraction_S25V`) | PASS: arrastre 32,9 s y carrito 32,2 s, sin excepciones; «cámara general apagada» al aparecer |
+| Red en dos procesos sin ventana (localhost) | PASS: anfitrión en Success a los 18,4 s, 0 excepciones; la cámara se apaga en el anfitrión y en el invitado |
+
+Captura: `docs/capturas/sesion25/camara_conexion.jpg`. A la izquierda, la vista general anterior (recorrido); a la derecha, la pantalla real de conexión.
+
 ## Sesión 25 · hay un barman detrás de la barra · rama `claude/s25-barman`
 
 Sobre `main` `7992cdb` (PR #51 fusionado).

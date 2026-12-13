@@ -120,6 +120,22 @@ namespace UncleExtraction
             Debug.Log($"[Player] spawn {playerName} owner={OwnerClientId} local={IsOwner} server={IsServer}");
             CrewAvatar.Attach(this); // sesion 25: cuerpo visible para los demas (solo presentacion)
             if (IsOwner) CameraFeel.Attach(this); // sesion 25: la vista propia responde a los golpes (solo presentacion)
+            if (IsOwner) SetOverview(false);
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (IsOwner) SetOverview(true); // sin jugador propio y con la escena abierta, vuelve la vista general
+            base.OnNetworkDespawn();
+        }
+
+        /// Sesion 25: la camara general de la escena (Overview_Camera, la que se ve mientras se conecta) se apaga cuando aparece
+        /// la propia. Antes nadie la apagaba y, con profundidad -10, dibujaba la escena entera cada cuadro por debajo de la del
+        /// jugador sin que nadie la viera.
+        static void SetOverview(bool on)
+        {
+            var ov = GameObject.Find("Overview_Camera");
+            if (ov && ov.TryGetComponent<Camera>(out var c) && c.enabled != on) { c.enabled = on; Debug.Log($"[Player] camara general {(on ? "encendida" : "apagada")}"); }
         }
 
         void Update()

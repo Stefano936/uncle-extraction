@@ -5,12 +5,15 @@ namespace UncleExtraction
 {
     /// Activa el posproceso en la camara local solo en escenas que lo definen (Bar_LastRound, con su volumen). El prefab del
     /// jugador es comun a todas las escenas: en los laboratorios el posproceso no aporta nada y cuesta un pase por cuadro.
+    /// Mientras se conecta (sin camara principal) lo pone en la camara general de la escena.
     public class ScenePostFx : MonoBehaviour
     {
         Camera last;
         void Update()
         {
             var cam = Camera.main;
+            // conectando todavia no hay camara del jugador: la general (Overview_Camera) tambien lleva el posproceso
+            if (!cam) foreach (var c in Camera.allCameras) if (!cam || c.depth > cam.depth) cam = c;
             if (!cam || cam == last) return;
             last = cam;
             var data = cam.GetUniversalAdditionalCameraData();

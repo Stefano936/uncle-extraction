@@ -27,7 +27,7 @@ namespace UncleExtraction
             ("camioneta_dentro", new Vector3(0.3f, 1.5f, -8.9f), new Vector3(0f, 0.6f, -12.2f), 0f),
             ("esquina",          new Vector3(-6.6f, 1.6f, 0.4f), new Vector3(-9f, 0.4f, -2f), 0f),
             ("techo",            new Vector3(0f, 1.6f, 4.0f),    new Vector3(1f, 4.5f, 9.5f), 0f),
-            ("general",          new Vector3(9f, 7f, -10f),      new Vector3(1f, 0f, 1f), 0f),
+            ("general",          new Vector3(-4f, 2.1f, -10f),   new Vector3(3.95f, 1.23f, -4.00f), 0f), // la camara mientras se conecta (Overview_Camera)
             ("menu_fondo",       new Vector3(0.6f, 1.45f, 4.4f), new Vector3(3.2f, 1.35f, 8.4f), 0f), // fondo del menu (Art/UI/Backgrounds/bar_night.png)
             ("menu_tio",         new Vector3(5.9f, 1.95f, 9.45f), new Vector3(4.2f, 1.45f, 7.0f), 0f), // sesion 20: el tio de frente desde atras de la barra, el salon detras (fondo del menu)
             ("menu_s21",         new Vector3(6.0f, 1.75f, 9.3f), new Vector3(5.4f, 1.35f, 6.4f), 58f), // sesion 21: tio a la derecha bajo SALIDA, carrito entre el y los botones (Art/UI/Backgrounds/bar_night.png)
