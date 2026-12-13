@@ -35,6 +35,7 @@ namespace UncleExtraction.EditorTools
             Banquette(hx);
             Taps();
             VanCargo(env);
+            VanBody(env);
             Stains(hx, backZ, front);
             Lights(hx);
             Grade();
@@ -406,6 +407,55 @@ namespace UncleExtraction.EditorTools
                 Iron.Box(new Vector3(x - s * 0.02f, 1.18f, z), new Vector3(0.05f, 0.11f, 0.07f), null, 0.006f);
                 Steel.Cyl(new Vector3(x - s * 0.02f, 1.18f, z - 0.04f), new Vector3(x - s * 0.02f, 1.18f, z + 0.04f), 0.018f, 10);
             }
+        }
+
+        // ------------------------------------------------------------------ carroceria de la camioneta por fuera (sesion 25)
+        /// Desde la vereda era una caja crema con una franja. Ahora es la camioneta de fletes de un amigo, con su historia:
+        /// rotulado pintado a mano, juntas y manija de la puerta de la cabina, espejos, luces de galibo, guardabarros, patentes
+        /// y tierra en la parte baja. Todo por fuera de la caja (|x| >= 1,26), lejos de la boca trasera y de las hojas, sin
+        /// colisiones ni sombras. Medidas de BarDressing.Van: x ±1,25, cabina z -14,65 a -12,4, carga hasta -9,25, techo 2,3.
+        static void VanBody(Transform env)
+        {
+            if (!env.Find("Passenger_Van")) return;
+            const float side = 1.26f, rearZ = -9.25f, frontZ = -14.65f;
+            var rubber = On("rubber", () => M("Rubber", new Color(0.035f, 0.035f, 0.04f), 0.25f));
+            var mirror = On("mirror", () => M("Mirror", new Color(0.55f, 0.6f, 0.66f), 0.92f, 1f));
+            var plate = On("plate", () => M("Plate", new Color(0.88f, 0.87f, 0.82f), 0.35f));
+            var amber = On("marker_amber", () => { var m = M("Marker_Amber", new Color(0.9f, 0.5f, 0.08f), 0.5f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(1f, 0.45f, 0.05f) * 1.6f); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; EditorUtility.SetDirty(m); return m; });
+            var redLamp = On("marker_red", () => { var m = M("Marker_Red", new Color(0.7f, 0.06f, 0.04f), 0.5f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(1f, 0.08f, 0.04f) * 1.8f); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; EditorUtility.SetDirty(m); return m; });
+            var dirt = On("van_dirt", () => Decal("Van_Dirt", Tex("s25_grime", false, true), 0.7f));
+            var ink = BarAmbience.PaintedText("Van_Lettering", BarAmbience.FontBold(), 0.8f);
+            var cream = BarAmbience.PaintedText("Van_Lettering_Small", BarAmbience.FontBold(), 0.75f);
+
+            foreach (float s in new[] { -1f, 1f })
+            {
+                float x = s * side; var face = Quaternion.Euler(0f, s > 0f ? -90f : 90f, 0f); // legible desde afuera de cada lado
+                // rotulado: el nombre grande bajo la franja y el rubro arriba, entre la franja y la ventanilla de carga
+                BarAmbience.Text("Van_Name", root, "FLETES", new Vector3(x + s * 0.004f, 0.86f, -11.55f), face, new Color(0.52f, 0.14f, 0.08f), 0.027f, ink);
+                BarAmbience.Text("Van_Trade", root, "MUDANZAS · ACARREOS", new Vector3(x + s * 0.004f, 1.355f, -11.55f), face, new Color(0.36f, 0.12f, 0.07f), 0.0105f, cream);
+                // puerta de la cabina: juntas alrededor, manija y espejo
+                foreach (float z in new[] { -12.55f, -14.42f }) rubber.Box(new Vector3(x + s * 0.003f, 1.3f, z), new Vector3(0.006f, 1.5f, 0.012f), null, 0.001f);
+                rubber.Box(new Vector3(x + s * 0.003f, 2.05f, -13.485f), new Vector3(0.006f, 0.012f, 1.87f), null, 0.001f);
+                Iron.Box(new Vector3(x + s * 0.012f, 1.04f, -12.78f), new Vector3(0.024f, 0.035f, 0.13f), null, 0.006f);
+                Iron.Box(new Vector3(x + s * 0.07f, 1.62f, -14.38f), new Vector3(0.14f, 0.03f, 0.03f), null, 0.004f);
+                Iron.Box(new Vector3(x + s * 0.16f, 1.62f, -14.36f), new Vector3(0.05f, 0.26f, 0.15f), null, 0.012f);
+                mirror.Box(new Vector3(x + s * 0.16f, 1.62f, -14.28f), new Vector3(0.038f, 0.22f, 0.004f), null, 0.001f);
+                // luces de galibo ambar al costado, abajo
+                foreach (float z in new[] { -12.25f, -10.95f }) amber.Box(new Vector3(x + s * 0.01f, 0.56f, z), new Vector3(0.02f, 0.045f, 0.09f), null, 0.006f);
+                // guardabarros de goma detras de la rueda trasera
+                rubber.Box(new Vector3(s * 1.12f, 0.29f, -9.79f), new Vector3(0.28f, 0.34f, 0.012f), null, 0.003f);
+                // tierra que sube desde las ruedas (la textura de mugre, invertida)
+                float len = (rearZ - 0.12f) - (frontZ + 0.1f), u = len / 1.4f;
+                Vector3 a = new Vector3(x + s * 0.006f, 0f, frontZ + 0.1f), b = new Vector3(x + s * 0.006f, 0f, rearZ - 0.12f), n = new Vector3(s, 0f, 0f);
+                dirt.Quad(a + Vector3.up * 0.3f, b + Vector3.up * 0.3f, b + Vector3.up * 0.98f, a + Vector3.up * 0.98f, n, new Vector2(0f, 0.98f), new Vector2(u, 0.98f), new Vector2(u, 0.02f), new Vector2(0f, 0.02f));
+            }
+            // patentes: atras sobre el paragolpes izquierdo (el centro es la rampa), adelante sobre el paragolpes
+            plate.Box(new Vector3(-1.07f, 0.2f, rearZ + 0.105f), new Vector3(0.27f, 0.095f, 0.008f), null, 0.004f);
+            BarAmbience.Text("Van_Plate", root, "TIO 0405", new Vector3(-1.07f, 0.198f, rearZ + 0.111f), Quaternion.Euler(0f, 180f, 0f), new Color(0.08f, 0.08f, 0.1f), 0.0062f, null);
+            plate.Box(new Vector3(0f, 0.3f, frontZ - 0.125f), new Vector3(0.36f, 0.11f, 0.008f), null, 0.004f);
+            BarAmbience.Text("Van_Plate", root, "TIO 0405", new Vector3(0f, 0.298f, frontZ - 0.131f), Quaternion.identity, new Color(0.08f, 0.08f, 0.1f), 0.0078f, null);
+            // galibo trasero: tres rojas en el dintel, por encima de las hojas
+            for (int i = -1; i <= 1; i++) redLamp.Box(new Vector3(i * 0.16f, 2.27f, rearZ + 0.1f), new Vector3(0.07f, 0.035f, 0.02f), null, 0.005f);
         }
 
         // ------------------------------------------------------------------ canillas de cerveza sobre la barra (lado del cantinero)

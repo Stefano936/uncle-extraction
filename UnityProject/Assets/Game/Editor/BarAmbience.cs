@@ -69,7 +69,7 @@ namespace UncleExtraction.EditorTools
             EditorUtility.SetDirty(m); return m;
         }
         /// Texto pintado (pizarra, cartel de papel): el mismo shader del texto 3D con brillo bajo, para que no parezca neon.
-        static Material PaintedText(string name, Font f, float intensity)
+        internal static Material PaintedText(string name, Font f, float intensity)
         {
             string p = $"{MatDir}/Amb_{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(p);
@@ -325,7 +325,7 @@ namespace UncleExtraction.EditorTools
             if (type == LightType.Spot) { l.spotAngle = angle; l.innerSpotAngle = angle * 0.5f; }
             return l;
         }
-        static TextMesh Text(string n, Transform parent, string text, Vector3 pos, Quaternion rot, Color c, float size, Material m, bool bold = true, TextAnchor anchor = TextAnchor.MiddleCenter)
+        internal static TextMesh Text(string n, Transform parent, string text, Vector3 pos, Quaternion rot, Color c, float size, Material m, bool bold = true, TextAnchor anchor = TextAnchor.MiddleCenter)
         {
             var go = new GameObject(n); go.transform.SetParent(parent, false); go.transform.SetPositionAndRotation(pos, rot);
             var tm = go.AddComponent<TextMesh>(); tm.text = text; tm.color = c; tm.anchor = anchor;
@@ -341,7 +341,7 @@ namespace UncleExtraction.EditorTools
             Vector3 v; do v = new Vector3((float)r.NextDouble() * 2f - 1f, (float)r.NextDouble() * 2f - 1f, (float)r.NextDouble() * 2f - 1f); while (v.sqrMagnitude > 1f);
             return v;
         }
-        static Font FontBold() { var s = UiSkin.Load(); return s ? s.fontBold : null; }
+        internal static Font FontBold() { var s = UiSkin.Load(); return s ? s.fontBold : null; }
         static Font FontRegular() { var s = UiSkin.Load(); return s ? (s.font ? s.font : s.fontBold) : null; }
         static AmbientMotion Motion(GameObject g, AmbientMotion.Kind k, float amount, float speed = 1f, Light l = null, Renderer r = null)
         {

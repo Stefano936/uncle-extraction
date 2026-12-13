@@ -79,6 +79,18 @@ Capturas antes/después (izquierda S24, derecha S25), en `capturas/sesion25/ante
 - El nombre del compañero baja de 2,05 a 1,98 m: con el cuerpo visible, queda justo sobre la cabeza y no flotando.
 - Revisado desde un cliente con ventana mientras el anfitrión arrastra al tío: el compañero aparece de espaldas tirando del tío, con gorra y campera.
 
+## Camioneta por fuera (cuarta tanda)
+
+`BarShell.VanBody`: desde la vereda era una caja crema con una franja. Ahora es la camioneta de fletes de un amigo:
+- rotulado pintado a mano en los dos costados («FLETES» bajo la franja y «MUDANZAS · ACARREOS» arriba), legible desde cada lado;
+- juntas y manija en la puerta de la cabina, y espejos laterales;
+- luces de gálibo ámbar abajo y tres rojas en el dintel trasero;
+- guardabarros detrás de las ruedas traseras;
+- patentes «TIO 0405» adelante y atrás (la hora del reloj del bar);
+- tierra que sube desde las ruedas.
+
+Todo va por fuera de la caja, lejos de la boca trasera y de las hojas, sin colisiones ni sombras. Ver `capturas/sesion25/antes_despues_vereda.jpg`, `camioneta_costados.jpg` y `camioneta_frente.jpg`.
+
 ## Verificación
 
 Resumen en `PROGRESS.md` (sesión 25):

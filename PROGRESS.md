@@ -1,5 +1,28 @@
 # Estado del proyecto
 
+## Sesión 25 · camioneta por fuera y pruebas con la pantalla encendida · rama `claude/s25-camioneta`
+
+Sobre `main` `653e34c` (PR #42 fusionado). `BarShell.VanBody` agrega a la camioneta:
+- rotulado «FLETES / MUDANZAS · ACARREOS» en los dos costados;
+- juntas y manija de la cabina, y espejos;
+- luces de gálibo ámbar y rojas;
+- guardabarros;
+- patentes «TIO 0405»;
+- tierra en la parte baja.
+
+Todo va por fuera de la caja, sin colisiones ni sombras. Para reutilizar el texto pintado, `BarAmbience.Text`, `PaintedText` y `FontBold` pasan a ser `internal`. Detalle en [docs/ESTETICA_S25.md](docs/ESTETICA_S25.md).
+
+| Comprobación (build `Builds/UncleExtraction_S25`, `653e34c` + esta rama) | Resultado |
+| --- | --- |
+| Escena (`BarShell.UpdateScene`) y build | PASS, 0 errores de C# |
+| Bot solo **con ventana** 1280×720, pantalla encendida | PASS: arrastre 25,2 s y carrito 35,1 s, 0 saltos de cuadro, 0 excepciones. Confirma que el FAIL anterior era la pantalla apagada |
+| `ui_audit` con la S25 (argumento directo; el script usa `Builds/UncleExtraction`) | 18 pantallas, 0 problemas en 1280×720 con texto al 100 % y en 1920×1080 al 150 %; con texto grande, los botones del menú no tapan a la tripulación |
+| `perf_bench` RTX 3070 Ti, 1080p alta, 2 repeticiones | S24 → S25: sin VSync, 339 → 305 fps (GPU 2,9 → 3,2 ms); con VSync, 248 → 241 fps |
+| `perf_bench` Iris Xe (`-Device 1`), 1080p alta, sin VSync | S24 → S25: 55,2 → 52,6 fps (GPU 17,3 → 18,2 ms, +5 %) |
+| PlayMode completo (03:25–03:53 UTC) | PASS 343/354, 11 omitidas, 0 fallas |
+
+**Próxima acción:** las motas de la piel en la tripulación (SSAO). Hay que medir en la Iris Xe el costo de subir las muestras del SSAO antes de cambiarlo.
+
 ## Sesión 25 · mangas propias en primera persona · rama `claude/s25-mangas`
 
 Sobre `main` `407c90a` (PR #40 fusionado). Cada jugador ve en primera persona las mangas y la piel de su personaje, en lugar del azul marino para todos. El nombre del compañero baja a 1,98 m, sobre la cabeza del cuerpo visible. `CrewAvatarTests.LocalPlayer_OnlyCastsAShadow` ahora también comprueba el color de las mangas.
