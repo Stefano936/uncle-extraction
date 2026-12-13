@@ -36,9 +36,12 @@ namespace UncleExtraction.EditorTools
             Taps();
             VanCargo(env);
             VanBody(env);
+            StreetBlock();
             Stains(hx, backZ, front);
             Lights(hx);
             Grade();
+            Shadows(env);
+            Reflections(env, hx, backZ, doorZ);
             foreach (var b in batches.Values) b.Build(root);
             Debug.Log($"[BarShell] techo, friso, pilastras, instalaciones, banco y luz: {batches.Count} mallas, {root.GetComponentsInChildren<Light>(true).Length} luces");
             batches.Clear();
@@ -458,6 +461,66 @@ namespace UncleExtraction.EditorTools
             for (int i = -1; i <= 1; i++) redLamp.Box(new Vector3(i * 0.16f, 2.27f, rearZ + 0.1f), new Vector3(0.07f, 0.035f, 0.02f), null, 0.005f);
         }
 
+        // ------------------------------------------------------------------ cuadra de enfrente (sesion 25)
+        /// La cuadra de enfrente es el modelo route_street (sesion 21, tools/art/blender/build_route_s21.py: x = -14 + 7i,
+        /// alto 6 + (37i mod 5), frente en z = -20,2, cartel en y = 3,05; locales con persiana en i par y vidriera en i impar).
+        /// Le faltaba vida de noche: nombres pintados en los carteles, la cruz verde encendida de la farmacia de turno, la luz
+        /// del kiosco sobre la vereda, tanques de agua y antenas en las azoteas y cables que cruzan la calle desde la cornisa
+        /// del bar. Fuera del area jugable: sin colisiones ni sombras.
+        static void StreetBlock()
+        {
+            const float face = -20.2f;
+            Batch GlowB(string n, Color c, float e) => On(n, () => { var m = M("Block_" + n, c, 0.5f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * e); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; EditorUtility.SetDirty(m); return m; });
+            var cross = GlowB("pharmacy_cross", new Color(0.04f, 1f, 0.16f), 2.6f);
+            var tank = On("roof_tank", () => M("Roof_Tank", new Color(0.16f, 0.18f, 0.2f), 0.35f));
+            var signInk = BarAmbience.PaintedText("Block_Sign", BarAmbience.FontBold(), 1.2f);
+            var face180 = Quaternion.Euler(0f, 180f, 0f); // se lee desde la vereda del bar (mirando hacia -z)
+            string[] shops = { "FERRETERÍA", "KIOSCO", "LAVADERO", "FARMACIA", "PIZZERÍA" };
+            for (int i = 0; i < 5; i++)
+            {
+                float x = -14f + i * 7f, h = 6f + (i * 37 % 5); bool open = i % 2 == 1;
+                BarAmbience.Text("Shop_Sign", root, shops[i], new Vector3(x, 3.05f, face + 0.065f), face180, open ? new Color(1f, 0.93f, 0.78f) : new Color(0.78f, 0.74f, 0.66f), 0.025f, signInk);
+                if (i % 2 == 0)
+                {   // tanque de agua sobre patas, detras del parapeto
+                    var p = new Vector3(x + 1.6f, h + 0.6f, face - 1.1f);
+                    foreach (float a in new[] { -0.42f, 0.42f }) foreach (float b in new[] { -0.42f, 0.42f }) Iron.Box(p + new Vector3(a, 0.3f, b), new Vector3(0.06f, 0.6f, 0.06f), null, 0.004f);
+                    tank.Cyl(p + Vector3.up * 0.6f, p + Vector3.up * 1.6f, 0.6f, 20, true);
+                    tank.Cyl(p + Vector3.up * 1.6f, p + Vector3.up * 1.7f, 0.64f, 20, true);
+                }
+                else
+                {   // antena de television con sus varillas
+                    var p = new Vector3(x - 1.8f, h + 0.6f, face - 1.0f);
+                    Iron.Cyl(p, p + Vector3.up * 2.2f, 0.025f, 6);
+                    for (int k = 0; k < 4; k++) Iron.Cyl(p + new Vector3(-0.5f + k * 0.05f, 1.4f + k * 0.22f, 0f), p + new Vector3(0.5f - k * 0.05f, 1.4f + k * 0.22f, 0f), 0.01f, 5);
+                }
+            }
+            // farmacia de turno (i = 3): cruz verde encendida en una mensula sobre la vereda de enfrente
+            {
+                var p = new Vector3(7f + 2.95f, 3.75f, face + 0.55f);
+                Iron.Box(p + new Vector3(0f, 0.38f, -0.28f), new Vector3(0.04f, 0.04f, 0.6f), null, 0.004f);
+                Iron.Box(p + new Vector3(0f, 0.36f, 0f), new Vector3(0.03f, 0.08f, 0.03f), null, 0.003f);
+                cross.Box(p, new Vector3(0.08f, 0.62f, 0.2f), null, 0.01f);
+                cross.Box(p, new Vector3(0.08f, 0.2f, 0.62f), null, 0.01f);
+                var go = new GameObject("Pharmacy_Glow"); go.transform.SetParent(root, false); go.transform.position = p + new Vector3(0f, -0.4f, 0.6f);
+                var l = go.AddComponent<Light>(); l.type = LightType.Point; l.color = new Color(0.2f, 1f, 0.45f); l.intensity = 1.3f; l.range = 4.5f; l.shadows = LightShadows.None;
+                // la vidriera encendida del kiosco (i = 1) derrama luz calida sobre su vereda
+                var go2 = new GameObject("Kiosk_Spill"); go2.transform.SetParent(root, false); go2.transform.position = new Vector3(-7f, 1.6f, face + 1.3f);
+                var l2 = go2.AddComponent<Light>(); l2.type = LightType.Point; l2.color = new Color(1f, 0.78f, 0.5f); l2.intensity = 1.1f; l2.range = 4.5f; l2.shadows = LightShadows.None;
+            }
+            // cables que cruzan la calle (cuelgan con flecha) desde la cornisa del bar hasta la cuadra de enfrente
+            var cable = On("cable", () => M("Cable", new Color(0.02f, 0.02f, 0.025f), 0.3f));
+            void Wire(Vector3 a, Vector3 b, float sag)
+            {
+                const int n = 16; var pts = new Vector3[n + 1];
+                for (int k = 0; k <= n; k++) { float t = k / (float)n; pts[k] = Vector3.Lerp(a, b, t) + Vector3.down * sag * 4f * t * (1f - t); }
+                for (int k = 0; k < n; k++) cable.Cyl(pts[k], pts[k + 1], 0.011f, 5, false);
+            }
+            Wire(new Vector3(-6.5f, 3.25f, -3.1f), new Vector3(-10.6f, 6.0f, face + 0.1f), 0.9f);
+            Wire(new Vector3(-6.2f, 3.25f, -3.1f), new Vector3(-10.4f, 5.7f, face + 0.1f), 1.15f);
+            Wire(new Vector3(6.8f, 3.25f, -3.1f), new Vector3(10.4f, 6.1f, face + 0.1f), 0.8f);
+            Wire(new Vector3(-17f, 5.6f, face + 0.12f), new Vector3(17.4f, 5.5f, face + 0.12f), 0.05f);
+        }
+
         // ------------------------------------------------------------------ canillas de cerveza sobre la barra (lado del cantinero)
         static void Taps()
         {
@@ -518,6 +581,59 @@ namespace UncleExtraction.EditorTools
             }
         }
 
+        /// Sesion 25: en el salon solo daban sombra los focos de la barra; la gente y el tio flotaban sobre el piso. Ahora dan
+        /// sombra suave la luz de presentacion del tio, el relleno del salon, las cuatro colgantes de las mesas, el otro foco de
+        /// la barra, el cenital del karaoke y la luz de la caja de la camioneta. En calidad Baja siguen apagadas
+        /// (GraphicsQuality). Una puntual con sombra son 6 caras del atlas (medido: ~1 ms en la RTX con siete), asi que las
+        /// colgantes pasan a focos hacia abajo (una cara; con pantalla, la luz ya no subia). Quedan puntuales el relleno del salon
+        /// y la luz de la caja de la camioneta (como foco no llegaba a las paredes; es el momento del cierre).
+        static void Shadows(Transform env)
+        {
+            void Cast(string name, float strength, int tier, float downCone = 0f)
+            {
+                foreach (var l in env.GetComponentsInChildren<Light>(true))
+                {
+                    if (l.name != name) continue;
+                    if (downCone < 0f) l.type = LightType.Point;
+                    else if (downCone > 0f)
+                    {   // lampara con pantalla: alumbra hacia abajo; como foco da sombra con una cara del atlas en vez de seis
+                        l.type = LightType.Spot; l.transform.rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+                        l.spotAngle = downCone; l.innerSpotAngle = downCone * 0.6f;
+                    }
+                    l.shadows = LightShadows.Soft; l.shadowStrength = strength;
+                    var d = l.GetUniversalAdditionalLightData(); var so = new SerializedObject(d); so.FindProperty("m_AdditionalLightsShadowResolutionTier").intValue = tier; so.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(l); EditorUtility.SetDirty(d);
+                }
+            }
+            Cast("Uncle_Key", 0.8f, UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierHigh);
+            Cast("Bar_B_Light", 0.85f, UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium);
+            Cast("Karaoke_Spot", 0.8f, UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium);
+            Cast("Fill_Hall", 0.7f, UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium);
+            foreach (var l in env.GetComponentsInChildren<Light>(true)) if (l.name == "Fill_Door" || l.name == "Fill_Cart") { l.shadows = LightShadows.None; EditorUtility.SetDirty(l); } // rellenos sin sombra
+            Cast("Table_Light", 0.75f, UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium, 150f);
+            Cast("Van_DomeLight", 0.7f, UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium, -1f); // puntual: como foco no llegaba a las paredes de la caja
+        }
+
+        /// Sesion 25: no habia sondas de reflexion y todo lo brillante (botellas, vasos, barra, piso, chapa de la camioneta)
+        /// reflejaba el cielo de la noche. Tres sondas en tiempo real que se dibujan una sola vez al cargar: el salon (con
+        /// proyeccion de caja, para que el reflejo calce con las paredes), la vereda y la caja de la camioneta.
+        static void Reflections(Transform env, float hx, float backZ, float doorZ)
+        {
+            var g = new GameObject("Reflections").transform; g.SetParent(root, false);
+            void Probe(string n, Vector3 c, Vector3 size, int res, bool box, int importance, float intensity)
+            {
+                var go = new GameObject(n); go.transform.SetParent(g, false); go.transform.position = c;
+                var p = go.AddComponent<ReflectionProbe>();
+                p.mode = ReflectionProbeMode.Realtime; p.refreshMode = ReflectionProbeRefreshMode.OnAwake; p.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+                p.size = size; p.center = Vector3.zero; p.boxProjection = box; p.importance = importance; p.intensity = intensity;
+                p.resolution = res; p.hdr = true; p.blendDistance = 0.5f; p.nearClipPlane = 0.05f; p.farClipPlane = 60f; p.shadowDistance = 25f;
+                p.clearFlags = ReflectionProbeClearFlags.Skybox;
+            }
+            Probe("Probe_Bar", new Vector3(0f, 1.5f, (backZ + doorZ) * 0.5f), new Vector3(hx * 2f, 3.1f, backZ - doorZ), 256, true, 1, 0.8f);
+            Probe("Probe_Street", new Vector3(0f, 3f, doorZ - 8f), new Vector3(40f, 8f, 16f), 128, false, 0, 0.7f);
+            if (env.Find("Passenger_Van")) Probe("Probe_VanCargo", new Vector3(0f, 1.28f, -10.8f), new Vector3(2.32f, 1.96f, 3.1f), 128, true, 2, 0.8f);
+        }
+
         static void Grade()
         {
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Game/Settings/PostFX_Bar.asset"); if (!profile) return;
@@ -525,6 +641,7 @@ namespace UncleExtraction.EditorTools
             if (!profile.TryGet<ShadowsMidtonesHighlights>(out var smh)) { smh = profile.Add<ShadowsMidtonesHighlights>(true); AssetDatabase.AddObjectToAsset(smh, profile); }
             smh.active = true; // sombras apenas frias y altas luces calidas: separa planos sin lavar
             smh.shadows.Override(new Vector4(0.95f, 1.0f, 1.06f, 0.02f)); smh.midtones.Override(new Vector4(1f, 1f, 1f, 0f)); smh.highlights.Override(new Vector4(1.03f, 1.0f, 0.96f, 0f));
+            if (profile.TryGet<Bloom>(out var bloom)) bloom.highQualityFiltering.Override(true); // sin parpadeo en los neones al moverse
             EditorUtility.SetDirty(profile);
         }
     }
