@@ -1,5 +1,23 @@
 # Estado del proyecto
 
+## Sesión 25 · las manos se cierran con dedos de dos falanges · rama `claude/s25-manos`
+
+Sobre `main` `ba96dac` (PR #65 fusionada).
+
+- **Antes:** cada dedo de la mano en primera persona era una cápsula rígida que giraba entera desde el nudillo; al agarrar, la mano parecía un manojo de palitos.
+- **Ahora:**
+  - Dedos y pulgar tienen dos falanges: la base y la punta, que cuelga de su propio pivote. El cierre se reparte entre las dos; la punta termina casi con el mismo ángulo que el dedo rígido, pero la mano se curva alrededor de lo que agarra ([antes y ahora](docs/capturas/sesion25/manos.jpg): hombro, manija de la puerta y vaso).
+  - Cada dedo tiene un nudillo en el dorso, y el meñique es algo más fino.
+- **Solo presentación:** no cambia el punto de agarre, el alcance, la física ni la red. Se mantienen los nombres que usan las pruebas (`GripPose/Palm`, `GripPose/SleeveRoot`, `Cuff`).
+
+| Comprobación | Resultado |
+| --- | --- |
+| Recorrido de agarres (`-ueGrabTour`) en `UncleExtraction_S25I` (antes) y `UncleExtraction_S25H` (ahora, commit `85cbf23`) | 8/8 puntos `Ok` en ambas, 0 excepciones; revisado a ojo: en la manija y el hombro los dedos rodean, sin huecos en las articulaciones |
+| PlayMode de manos, tripulación y entrada real (`HandGripTests`, `CrewAvatarTests`, `RealInputTests`) | PASS 53/53; la manga se corre y la palma queda a la vista al agarrar («palma-puño en pantalla 0,098») |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Bot solo sin gráficos, `Bar_LastRound`, build S25H | PASS: arrastre 23,5 s y carrito 29,2 s, 0 excepciones |
+| EditMode, PlayMode completo, red y rendimiento | NOT_RUN: son 9 piezas de presentación más por mano, sin colisión ni sombra; el banco de vistas fijas no muestra manos |
+
 ## Sesión 25 · los iconos del HUD dejan de tapar su texto · rama `claude/s25-iconos-hud`
 
 Sobre `main` `d84a4a6` (PR #64 fusionada).
