@@ -1,5 +1,29 @@
 # Estado del proyecto
 
+## Sesión 25 · las teclas especiales tienen nombre propio y corto · rama `claude/s25-nombres-teclas`
+
+Sobre `main` `4dfbc9f` (PR #68 fusionada).
+
+- **Antes:** los nombres de las teclas venían de Windows a través del Input System y seguían el idioma del sistema, no el del juego:
+  - Shift salía «Mayusculas», sin tilde, aun con el juego en inglés.
+  - La barra espaciadora salía «Barra Espaciadora», demasiado largo para su botón en Opciones, que achicaba el texto ([antes y ahora](docs/capturas/sesion25/nombres_teclas.jpg)).
+- **Ahora:** `InputBindings.Display` busca `input.key_<tecla>` antes de caer en el nombre del sistema, como ya hacía con el ratón. Hay entradas para Shift, Ctrl y Alt (izquierda y derecha), espacio, Tab, Enter, Esc, retroceso y Bloq Mayús:
+  - es_UY: Mayús, Ctrl, Espacio, Esc…
+  - en: Shift, Ctrl, Space, Esc…
+- **Prueba nueva (EditMode):** `Session17Tests.SpecialKeys_HaveShortNamesInTheGameLanguage` comprueba:
+  - Esfuerzo, esquivar y agacharse en los dos idiomas.
+  - El ratón conserva sus nombres.
+  - Cada entrada existe en los dos idiomas y tiene a lo sumo 11 caracteres.
+
+| Comprobación | Resultado |
+| --- | --- |
+| EditMode | PASS 106/107 (1 omitida, la de siempre); la prueba nueva da PASS |
+| PlayMode de menús, interfaz y entrada real (`MenuNavigationTests`, `UiTests`, `RealInputTests`) | PASS 61/61 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Auditoría de interfaz es_UY (`ui_audit.ps1 -Build UncleExtraction_S25N`, commit `e64f19e`) | PASS 15/15, 0 problemas; en Opciones «Esquivar: [Espacio]» y «Esfuerzo: [Mayús]» a tamaño normal |
+| Auditoría de interfaz en (`-Lang en -Quick`, misma build) | PASS 6/6, 0 problemas; «Shift» en «Cómo jugar» |
+| PlayMode completo, bots, red y rendimiento | NOT_RUN: el cambio son textos de teclas, sin física, red ni escena |
+
 ## Sesión 25 · «Cómo jugar» muestra los controles con sus teclas · rama `claude/s25-controles`
 
 Sobre `main` `8961258` (PR #67 fusionada).
@@ -28,7 +52,7 @@ Sobre `main` `8961258` (PR #67 fusionada).
 | Auditoría de interfaz en (`-Lang en -Quick`, misma build) | PASS 6/6, 0 problemas |
 | EditMode, PlayMode completo, bots, red y rendimiento | NOT_RUN: el cambio es la maquetación de una página del menú |
 
-Pendiente aparte: los nombres de teclas que da Windows («Mayusculas» sin tilde, también en inglés; «Barra Espaciadora») se ven en el panel y en Opciones. Va en la próxima rama con nombres propios y cortos.
+Los nombres de teclas que da Windows («Mayusculas» sin tilde, también en inglés; «Barra Espaciadora») se resolvieron en la sección siguiente (nombres propios y cortos).
 
 ## Sesión 25 · lo que se escribe en IP, puerto, código de sala y nombre se lee · rama `claude/s25-campos-texto`
 
