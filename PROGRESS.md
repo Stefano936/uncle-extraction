@@ -1,5 +1,41 @@
 # Estado del proyecto
 
+## Sesión 25 · hay un barman detrás de la barra · rama `claude/s25-barman`
+
+Sobre `main` `7992cdb` (PR #51 fusionado).
+
+- **Por qué.** Con la campana de última ronda, el tío «se da vuelta hacia el barman», y el comentario de la torre de vasos decía «reacciona el barman», pero detrás de la barra no había nadie. El guion además tenía un remate que nunca sonaba: el tío dice «No me voy. Yo trabajo acá.» (DLG_011) y el cantinero contesta «Vos nunca trabajaste acá.» (DLG_012, evento `bartender_reply`, sin ningún `Say`).
+- **`Barman`** (solo presentación: sin colliders, cuerpos ni estado de red). Es un `CrewAvatar` de vitrina con aspecto propio, `CrewAvatar.Barkeep`, que no está entre los cuatro de los jugadores: camisa blanca arremangada, chaleco bordó, moño, bigote y peinado a la gomina.
+  - **Dónde está:** x 3,6 y z 9,5, en el pasillo entre la barra (9,3) y el estante (9,7). Queda libre de la caja registradora, bajo la luz del cartel y a un costado de la línea del tío (x 4,5), para no taparle las poses de ataque.
+  - **Repasando:** sostiene un vaso y lo repasa con un trapo, mirando la barra.
+  - **De reojo:** cada tanto mira al tío; si lo ve aferrado a la barra, niega con la cabeza.
+  - **Campana:** se acerca hasta x 4,1 sin pasar al frente del tío, lo mira y levanta el dedo («última ronda»).
+  - **Torre de vasos:** se agarra la cabeza mirando los vasos.
+  - **Remate:** cuando el tío termina «Yo trabajo acá», el cantinero contesta, lo señala y mueve la boca. Murmura con el mismo sintetizador del balbuceo, más grave (tono 0,8), desde su cabeza.
+
+  Lee solo lo que ya llega a todos los pares: `BarProps.BellRings` y `Falls`, la ronda, la línea en pantalla y la posición del tío. Con cada ronda vuelve a su lugar. `-ueNoBarman` lo saca, para comparar.
+- **`CrewAvatar`** (los jugadores no cambian; peso de pose 0 y sin mirada):
+  - poses de vitrina: manos, mirada a un punto del mundo y boca que habla;
+  - pelo `Slick`;
+  - chaleco con tela propia;
+  - bigote sin barba;
+  - moño;
+  - mangas arremangadas.
+
+  Con pose, el codo va abajo y afuera: la dirección de codo de los jugadores, con la mano cerca del pecho, lo metía en el torso y el antebrazo le salía del mentón (visto en las capturas y corregido).
+- **Capturas** (`.local-setup/captures/s25bm*`; la vista del tío es de la build final): se lo ve desde el salón, en la vista del tío (a la izquierda, sin taparlo) y en el fondo del menú. En el primer plano se leen los ojos, la nariz y el bigote. Mirando el vaso de cerca agachaba la cabeza y se le veía la coronilla; ahora mira la barra.
+
+| Comprobación | Resultado |
+| --- | --- |
+| EditMode | PASS 91/92 (1 omitida) |
+| PlayMode completo | 351/363 con 1 FAIL: `CrewAvatarTests.LocalPlayer_OnlyCastsAShadow` tomaba «cualquier `CrewAvatar`» como el jugador local y encontró al barman. Ahora toma el que tiene `PlayerMotor` (las mismas condiciones); `CrewAvatarTests` + `BarmanTests` PASS 6/6 |
+| `BarmanTests` | PASS 2/2. Sin colliders ni cuerpos, más de 30 piezas, entre la barra y el estante, a un costado del tío y mirando al salón. Con la campana se acerca sin pasar al frente y levanta la mano; con los vasos, las manos a la cabeza; vuelve a su lugar. Con «Yo trabajo acá» contesta DLG_012, después de la línea del tío, murmurando más grave y señalando hacia el salón |
+| Materiales tras PlayMode | 0 reescritos |
+| Bot sin gráficos (build `UncleExtraction_S25BM`) | PASS: arrastre 22,5 s y carrito 50,5 s, sin excepciones |
+| Red en dos procesos sin ventana (localhost, misma build) | PASS: anfitrión en Success a los 23,1 s, 0 excepciones en los dos, 16 líneas de diálogo en cada uno. En las cuatro corridas, el cantinero contestó 4 veces y reaccionó a la torre 1 vez |
+
+Captura: `docs/capturas/sesion25/barman.jpg` (vista del tío desde el salón y primer plano).
+
 ## Sesión 25 · la calle de noche y el motor de la camioneta · rama `claude/s25-calle`
 
 Sobre `main` `aeedef5` (PR #50 fusionado).

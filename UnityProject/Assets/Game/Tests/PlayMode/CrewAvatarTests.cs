@@ -66,7 +66,12 @@ namespace UncleExtraction.Tests
         {
             SceneManager.LoadScene("Bar_LastRound");
             float t = Time.realtimeSinceStartup; CrewAvatar av = null;
-            while (Time.realtimeSinceStartup - t < 10f && !(av && av.Built)) { yield return null; av = Object.FindAnyObjectByType<CrewAvatar>(); }
+            // el del jugador (el barman de la barra tambien es un CrewAvatar, de vitrina y sin PlayerMotor)
+            while (Time.realtimeSinceStartup - t < 10f && !(av && av.Built))
+            {
+                yield return null; av = null;
+                foreach (var c in Object.FindObjectsByType<CrewAvatar>(FindObjectsSortMode.None)) if (c.GetComponent<PlayerMotor>()) av = c;
+            }
             Assert.IsTrue(av && av.Built, "el jugador local tiene cuerpo"); Assert.IsFalse(av.Visible);
             foreach (var r in av.Root.GetComponentsInChildren<Renderer>()) Assert.AreEqual(ShadowCastingMode.ShadowsOnly, r.shadowCastingMode, r.name);
             Assert.IsEmpty(av.Root.GetComponentsInChildren<Collider>(true));

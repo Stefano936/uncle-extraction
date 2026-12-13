@@ -35,6 +35,7 @@ namespace UncleExtraction
             if (root) Destroy(root);
             glasses.Clear(); fallen = false;
             var L = LevelLayout.Current; if (!L || L.displayName != "The Last Round") return;
+            Barman.Ensure(transform); // sesion 25: el barman que reacciona a la campana y a los vasos (solo se ve)
             root = new GameObject("Glass_Tower");
             var wood = Mat("Tower_Table", new Color(0.32f, 0.18f, 0.1f), 0.35f); var glassM = Mat("Tower_Glass", new Color(0.75f, 0.9f, 0.95f, 1f), 0.92f);
             // mesita alta (solida: es mobiliario) con colision real
