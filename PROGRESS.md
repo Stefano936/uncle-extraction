@@ -1,5 +1,19 @@
 # Estado del proyecto
 
+## Sesión 25 · el desenganchador dice cuántas veces · rama `claude/s25-parte-vez`
+
+Sobre `main` `d8a1ab8` (PR #61 fusionada).
+
+- El parte final mostraba un número pelado: «Desenganchador: Jugador 1 (1)». Ahora dice «(1 vez)» o «(3 veces)», y en inglés «(1 time)» o «(3 times)», con las mismas claves de singular y plural (`Loc.Count`) que el resto de los conteos del parte.
+- Prueba nueva (EditMode) `ReportStyleTests.Unhooker_SaysHowManyTimes`: 1 y 3 en los dos idiomas.
+
+| Comprobación | Resultado |
+| --- | --- |
+| EditMode | PASS 104/105; la prueba nueva da PASS |
+| PlayMode del parte, el flujo y la interfaz (`GameFlowTests`, `ReplayFeatureTests`, `Session17PlayTests`, `UiTests`) | PASS 13/13 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| PlayMode completo, bots, red y rendimiento | NOT_RUN: el cambio es un texto del parte, sin física, red ni escena |
+
 ## Sesión 25 · charcos que reflejan la calle y sondas de la calle que no tapa la camioneta · rama `claude/s25-charcos`
 
 Sobre `main` `37af66b` (PR #60 fusionada).
