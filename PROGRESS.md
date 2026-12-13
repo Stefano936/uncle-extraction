@@ -1,5 +1,58 @@
 # Estado del proyecto
 
+## Sesión 25 · PlayMode ya no reescribe materiales · rama `claude/s25-materiales`
+
+Sobre `main` `42c7e18` (PR #49 fusionado).
+
+- **Causa de raíz.** Hasta ahora, cada corrida de PlayMode que cargaba el bar reescribía 54 `.mat` y les quitaba `_EMISSION`, y había que restaurarlos a mano.
+  - URP 17 valida los materiales Lit al dibujarlos o cargarlos en el editor (`BaseShaderGUI.SetMaterialKeywords`) y deja `_EMISSION` solo si las banderas de iluminación global incluyen `RealtimeEmissive` o `BakedEmissive`.
+  - Los generadores ponían `None` para que nada se horneara, así que la validación les borraba la emisión a carteles, neones, ventanas, botellas y faroles.
+  - Además, la validación canonizaba el resto: etiqueta `RenderType`, mezcla premultiplicada y pases de sombra y profundidad apagados en los transparentes, y `_MainTex` igual a `_BaseMap`.
+
+  Es la misma causa que en la sesión 17 llevó a no copiar `Uncle_Shirt.mat`.
+- **Arreglo.**
+  - Los emisivos usan `RealtimeEmissive`. Las escenas no tienen GI en tiempo real ni mapas horneados, así que la luz no cambia.
+  - `MaterialHygiene` (editor nuevo) pasa la validación de URP al generar, y el archivo ya queda como lo dejaría el editor. Lo llaman `BarShell.UpdateScene`, `PhysicsLabBuilder.Build` y `RouteS21Setup`; también existe como menú y como `-executeMethod …MaterialHygiene.NormalizeFromCommandLine`.
+  - La intención de emitir se lee del archivo guardado, porque en memoria ya puede faltar. Así se normalizaron 82 materiales; los 42 que emitían siguen emitiendo.
+- **Manchas sin brillo.** Las tres manchas (`Shell_Damp`, `Shell_Grime` y `Shell_Van_Dirt`) quedan con mezcla alfa común. Con «conservar especular» URP sumaría reflejos en todo el quad, también donde la mancha es transparente. En el archivo anterior tenían premultiplicación y mezcla `SrcAlpha` a la vez (se veían un poco más tenues que lo diseñado).
+- **Vidrios.** El vidrio (puerta, vasos, estante) conserva su reflejo con mezcla premultiplicada. Vasos y estante ya no proyectan sombra opaca.
+- **Pruebas frágiles mías corregidas** (aparecieron al correr clases sueltas):
+  - `CameraFeelTests` medía el tirón en el segundo cuadro, que ya había decaído si ese cuadro duraba 0,33 s (falló con 0,37 contra 0,5).
+  - `FootstepsTests` podía contar menos pasos con cuadros largos.
+
+  Las dos usan ahora `Time.captureDeltaTime = 1/60` y esperan en tiempo de juego. Las condiciones no cambiaron.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `MaterialHygieneTests` (EditMode, nueva) | FAIL con los materiales anteriores («Amb_Beer.mat: emite pero sus banderas de GI son 0»); PASS con los normalizados. Revisa más de 50 materiales y más de 20 emisivos: la emisión cargada es igual a la guardada y la validación de URP no cambia nada |
+| EditMode completo | PASS 89/90 (1 omitida) |
+| PlayMode completo (antes del ajuste de manchas y pruebas) | PASS 349/360 (11 omitidas), sin fallas, y **0 materiales reescritos** (antes, 54) |
+| PlayMode de las clases de la sesión 25 + `AttackSignalTests`, juntas | PASS 105/105, 0 materiales reescritos |
+| Regenerar el bar (`BarShell.UpdateScene`) | Sin cambios de materiales; la escena regenerada se descartó (sin cambios buscados) |
+| Bot sin gráficos (build `UncleExtraction_S25M`) | PASS: arrastre 22,1 s y carrito 41,3 s |
+| Red en dos procesos sin ventana (localhost) | PASS: anfitrión e invitado Success a los 17,0 s, 0 excepciones |
+| Comparación visual (recorrido de 16 vistas, build anterior S25B contra S25M2) | Hecha: las capturas funcionan aunque la sesión esté bloqueada. Ver abajo |
+
+**Lo que mostró la comparación.** Las builds anteriores **ya salían sin esa emisión**: la build también carga y valida los materiales en el editor. Ventanas, faroles, lamparitas, rocola y tiras LED estaban apagados en el juego desde que se generaron. Con el arreglo se encienden:
+
+- la ventana cálida de la vereda;
+- las lamparitas del techo y del colgante;
+- la rocola con sus tubos;
+- la tira del escenario de karaoke;
+- los faroles junto a la puerta.
+
+Algunas intensidades se habían elegido sin verlas nunca en una build, así que se ajustaron en el generador y en el material:
+
+| Material | Antes | Ahora | Motivo |
+| --- | --- | --- | --- |
+| Neón rosa del cartel | 6 | 2,2 | Con 6 salía blanco |
+| Neón rojo | 5 | 2 | Con 5 salía blanco |
+| Rocola | 3,2 | 1,5 | Era un bloque plano |
+| Botellas | 0,35 | 0,12 | Parecían pintadas, no vidrio |
+| Botella transparente | 0,2 | 0,07 | Ídem |
+
+Comparación de tres columnas (anterior, sin ajuste, ajustada): `docs/capturas/sesion25/emision_restaurada_cartel.jpg` y `emision_restaurada_salon.jpg`.
+
 ## Sesión 25 · el tío balbucea cuando habla · rama `claude/s25-balbuceo`
 
 Sobre `main` `5e28254` (PR #48 fusionado).
@@ -88,7 +141,7 @@ Sobre `main` `6f7f740` (PR #45 fusionado).
 | Bot sin gráficos (build `UncleExtraction_S25A`) | PASS: arrastre 21,0 s y carrito 41,8 s, sin excepciones. La rocola arranca en las dos |
 | Costo | La rocola tarda ~1,3 s en calcularse, en otro hilo y una sola vez por proceso (~7 MB). El ambiente, ~19 ms, una vez |
 
-**Materiales y PlayMode:** la contaminación se acotó. Cualquier corrida de PlayMode que carga `Bar_LastRound` reescribe ~54 materiales y les quita `_EMISSION` (las de `PhysicsLab` sola no lo hacen). Se restauraron con `git checkout`; el juego no modifica materiales compartidos, así que la causa estaría en el editor o en URP. Pendiente.
+**Materiales y PlayMode:** resuelto en la rama `claude/s25-materiales` (más arriba).
 
 ## Sesión 25 · la camioneta se cierra aunque el juego vaya lento · rama `claude/s25-cierre-lento`
 

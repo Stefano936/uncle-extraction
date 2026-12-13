@@ -20,23 +20,28 @@ namespace UncleExtraction.Tests
             bool reduce = GameSettings.ReduceMotion;
             try
             {
+                // paso fijo de 1/60 s: el tiron y el velo decaen segun el tiempo de cada cuadro, y justo despues de cargar la
+                // escena un cuadro del editor puede durar 0,33 s (en el segundo cuadro ya casi no quedaba nada que medir)
+                Time.captureDeltaTime = 1f / 60f;
                 GameSettings.ReduceMotion = false;
                 feel.Hit(0.85f, cam.transform.position + cam.transform.right * 2f);
-                yield return null; yield return null;
-                Assert.Greater(feel.Offset, 0.5f, "el golpe se siente en la vista");
-                Assert.Greater(feel.Flash, 0.3f, "velo rojizo");
-                t = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - t < 2.0f) yield return null;
+                float peak = 0f, peakFlash = 0f;
+                for (int k = 0; k < 3; k++) { yield return null; peak = Mathf.Max(peak, feel.Offset); peakFlash = Mathf.Max(peakFlash, feel.Flash); }
+                Assert.Greater(peak, 0.5f, "el golpe se siente en la vista");
+                Assert.Greater(peakFlash, 0.3f, "velo rojizo");
+                t = Time.time; while (Time.time - t < 2.0f) yield return null;
                 Assert.Less(feel.Offset, 0.05f, "vuelve sola");
                 Assert.Less(Quaternion.Angle(cam.transform.localRotation, Quaternion.identity), 0.1f);
                 Assert.AreEqual(0f, feel.Flash, 1e-3f);
 
                 GameSettings.ReduceMotion = true;
                 feel.Hit(0.85f, cam.transform.position + cam.transform.right * 2f);
-                yield return null; yield return null;
-                Assert.AreEqual(0f, feel.Offset, 1e-3f, "con Reducir movimiento la vista no se mueve");
-                Assert.Greater(feel.Flash, 0.3f, "el velo sigue avisando el golpe");
+                peak = 0f; peakFlash = 0f;
+                for (int k = 0; k < 3; k++) { yield return null; peak = Mathf.Max(peak, feel.Offset); peakFlash = Mathf.Max(peakFlash, feel.Flash); }
+                Assert.AreEqual(0f, peak, 1e-3f, "con Reducir movimiento la vista no se mueve");
+                Assert.Greater(peakFlash, 0.3f, "el velo sigue avisando el golpe");
             }
-            finally { GameSettings.ReduceMotion = reduce; }
+            finally { GameSettings.ReduceMotion = reduce; Time.captureDeltaTime = 0f; }
         }
     }
 }

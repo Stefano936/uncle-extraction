@@ -50,6 +50,7 @@ namespace UncleExtraction.EditorTools
             BuildLevel(LevelSpecs.LabArticulated());
             FrontendBuilder.Build();
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(FrontendBuilder.ScenePath, true), new EditorBuildSettingsScene(BarScenePath, true), new EditorBuildSettingsScene(ScenePath, true), new EditorBuildSettingsScene(ArticulatedLabScenePath, true) };
+            MaterialHygiene.Normalize("Assets/Game"); // sesion 25: como los dejaria URP (PlayMode ya no los reescribe)
             AssetDatabase.SaveAssets();
             Debug.Log("[LabBuilder] escenas: Frontend, Bar_LastRound, PhysicsLab, PhysicsLab_Articulated");
         }

@@ -85,7 +85,7 @@ namespace UncleExtraction.EditorTools
         {
             var m = Lit(name, c * 0.6f, 0.4f);
             m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * intensity);
-            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             EditorUtility.SetDirty(m); return m;
         }
         static Material Textured(string name, Texture2D tex, Color tint, Vector2 tiling, float smooth)
@@ -255,7 +255,7 @@ namespace UncleExtraction.EditorTools
             B("Cornice", new Vector3(0f, 3.05f, outer - 0.06f), new Vector3(hx * 2f + 0.5f, 0.2f, 0.16f), cornice, g);
             // cartel: tabla oscura, marco de tubo de neon y nombre
             var board = Lit("Sign_Board", new Color(0.05f, 0.04f, 0.05f), 0.3f);
-            var neon = Glow("Neon_Pink", NeonPink, 6f);
+            var neon = Glow("Neon_Pink", NeonPink, 2.2f); // sesion 25: con 6 el tubo salia blanco (la emision recien se ve en la build)
             B("Sign_Board", new Vector3(doorX, 2.68f, outer - 0.06f), new Vector3(2.9f, 0.56f, 0.06f), board, g);
             B("Neon_Top", new Vector3(doorX, 2.93f, outer - 0.1f), new Vector3(2.8f, 0.035f, 0.035f), neon, g);
             B("Neon_Bottom", new Vector3(doorX, 2.43f, outer - 0.1f), new Vector3(2.8f, 0.035f, 0.035f), neon, g);
@@ -341,7 +341,7 @@ namespace UncleExtraction.EditorTools
             B("BackBar_Panel", new Vector3(4.5f, 1.75f, wall - 0.01f), new Vector3(4.2f, 1.3f, 0.02f), Lit("BackBar_Mirror", new Color(0.12f, 0.14f, 0.15f), 0.92f, 0.6f), g);
             var glassCols = new[] { new Color(0.55f, 0.32f, 0.08f), new Color(0.12f, 0.35f, 0.15f), new Color(0.75f, 0.78f, 0.72f), new Color(0.45f, 0.08f, 0.1f) };
             var glassMats = new Material[glassCols.Length];
-            for (int i = 0; i < glassCols.Length; i++) { glassMats[i] = Glow("Bottle_" + i, glassCols[i], 0.35f); glassMats[i].SetFloat("_Smoothness", 0.9f); }
+            for (int i = 0; i < glassCols.Length; i++) { glassMats[i] = Glow("Bottle_" + i, glassCols[i], 0.12f); /* sesion 25: con 0,35 se veian pintadas, no vidrio */ glassMats[i].SetFloat("_Smoothness", 0.9f); }
             foreach (var y in new[] { 1.3f, 1.8f })
             {
                 B("Shelf", new Vector3(4.5f, y, wall - 0.14f), new Vector3(4.0f, 0.04f, 0.26f), darkWood, g);
