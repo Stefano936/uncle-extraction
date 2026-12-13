@@ -763,6 +763,16 @@
    "es_UY": "{n} levantadas"
   },
   {
+   "key": "count.time_one",
+   "en": "{n} time",
+   "es_UY": "{n} vez"
+  },
+  {
+   "key": "count.time_other",
+   "en": "{n} times",
+   "es_UY": "{n} veces"
+  },
+  {
    "key": "count.hit_stopped_one",
    "en": "{n} hit stopped",
    "es_UY": "{n} golpe frenado"
