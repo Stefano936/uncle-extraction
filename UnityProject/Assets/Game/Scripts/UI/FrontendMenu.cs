@@ -211,8 +211,9 @@ namespace UncleExtraction
                     }
                     column = Mathf.Max(column, x);
                 }
-                // la accion empieza en la misma columna para todas las filas; si las teclas son muy anchas (remapeo, mando) se corre
-                column = Mathf.Min(column + 20f, w * 0.55f);
+                // la accion empieza en la misma columna para todas las filas, siempre despues de las teclas mas anchas (antes se
+                // limitaba al 55 % del panel y en 4:3 al 150 % «Clic der.» tapaba la accion); si queda angosta, el texto se achica
+                column += 20f;
                 for (int i = 0; i < rows.Length; i++)
                 {
                     float top = pad + head + i * rowH;

@@ -48,7 +48,30 @@ namespace UncleExtraction.Tests
         {
             yield return OpenMenu();
             var menu = Object.FindAnyObjectByType<FrontendMenu>();
-            menu.Show(FrontendMenu.Page.HowTo); yield return null; yield return null;
+            float s0 = Ui.TextScale, g0 = GameSettings.TextScale; string l0 = Loc.Language;
+            // lienzo del ancho de 4:3 (1663 unidades con la referencia 1920x1080 y mezcla 0,5): el caso justo de ancho; la
+            // pantalla de las pruebas es mas ancha y ahi el panel siempre tiene lugar
+            var scaler = Object.FindObjectsByType<CanvasScaler>(FindObjectsSortMode.None).Single(c => c.name == "Menu");
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize; scaler.scaleFactor = Screen.width / 1663f;
+            yield return null; yield return null;
+            Debug.Log($"[HowTo] pantalla {Screen.width}x{Screen.height}, lienzo {((RectTransform)scaler.transform).rect.width:0}");
+            try
+            {
+                // al 150 % y en español («Clic izq.» / «Clic der.») las teclas se ensanchan: es donde la columna de acciones
+                // quedaba encima de «Clic der.»
+                foreach (string lang in new[] { "es_UY", "en" })
+                    foreach (float scale in new[] { 1f, 1.5f })
+                    {
+                        Loc.SetLanguage(lang); Ui.TextScale = scale; GameSettings.TextScale = scale;
+                        menu.Show(FrontendMenu.Page.HowTo); yield return null; yield return null;
+                        CheckControls($"{lang} {scale}");
+                    }
+            }
+            finally { Ui.TextScale = s0; GameSettings.TextScale = g0; Loc.SetLanguage(l0); }
+        }
+
+        static void CheckControls(string scale)
+        {
             var panel = GameObject.Find("Controls"); Assert.IsNotNull(panel, "panel de controles");
             var box = (RectTransform)panel.transform;
             var actions = box.Cast<Transform>().Where(t => t.name == "Action").Select(t => (RectTransform)t).ToList();
@@ -57,12 +80,21 @@ namespace UncleExtraction.Tests
             Assert.AreEqual(8, keys.Count, "mover y agarrar llevan dos teclas cada una");
             Assert.AreEqual(Loc.T("action.ReleaseAll"), actions[2].GetComponentInChildren<Text>().text);
             static Rect Local(RectTransform r) => new Rect((Vector2)r.localPosition + r.rect.position, r.rect.size);
+            Debug.Log($"[HowTo] texto {scale}: panel {box.rect.width:0}, teclas hasta {keys.Max(k => Local(k).xMax - box.rect.xMin):0}, acciones desde {actions.Min(a => Local(a).xMin - box.rect.xMin):0}; "
+                      + string.Join(", ", keys.Select(k => $"{k.GetComponentInChildren<Text>().text}={k.rect.width:0} ({k.GetComponentInChildren<Text>().font.name} {k.GetComponentInChildren<Text>().fontSize})")));
             foreach (var k in keys)
             {
                 var kr = Local(k); var t = k.GetComponentInChildren<Text>(); var img = k.GetComponent<Image>();
                 Assert.IsNotEmpty(t.text);
                 Assert.IsTrue(box.rect.Contains(kr.min) && box.rect.Contains(kr.max), $"la tecla «{t.text}» {kr} queda dentro del panel {box.rect}");
-                foreach (var a in actions) Assert.IsFalse(kr.Overlaps(Local(a)), $"la tecla «{t.text}» no pisa la accion");
+                foreach (var a in actions)
+                {
+                    var ar = Local(a);
+                    Assert.IsFalse(kr.Overlaps(ar), $"texto {scale}: la tecla «{t.text}» {kr} no pisa la accion {ar}");
+                    // en su fila, la accion empieza despues de la tecla con aire (el diseño deja 20)
+                    if (kr.yMin < ar.yMax && kr.yMax > ar.yMin)
+                        Assert.GreaterOrEqual(ar.xMin - kr.xMax, 8f, $"texto {scale}: entre «{t.text}» y su accion queda aire");
+                }
                 Assert.LessOrEqual(t.preferredWidth, k.rect.width, $"el nombre «{t.text}» entra en su tecla");
                 Assert.GreaterOrEqual(Contrast(img.sprite ? KeycapFace * img.color : img.color, t.color), 4.5f, $"«{t.text}» se lee sobre su tecla");
             }
