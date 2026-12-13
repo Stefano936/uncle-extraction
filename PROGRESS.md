@@ -1,5 +1,25 @@
 # Estado del proyecto
 
+## Sesión 25 · los golpes se sienten en la vista · rama `claude/s25-camara`
+
+Sobre `main` `b42e545` (PR #46 fusionado).
+
+- **`CameraFeel`** (solo en el jugador propio y solo presentación). Antes, un cachetazo o una patada del tío solo cambiaban el estado: la vista quedaba igual. Ahora:
+  - al trastabillar, la vista da un tirón corto que la aleja del tío;
+  - al caer, el tirón es más fuerte, con sacudida;
+  - un velo rojizo en los bordes se apaga en medio segundo;
+  - hay sacudidas chicas si el tío cae a menos de 4 m o si se cierra la camioneta a menos de 7 m.
+
+  Rota la cámara (hija del pivote) y vuelve sola; la física y la red no cambian. La mira se corre ~3° durante 0,2 s al trastabillar; al caer, hasta ~7°, pero caído no se puede agarrar.
+- **Opciones:** con «Reducir movimiento» no se sacude y queda solo el velo. `-ueNoCamFeel` lo apaga todo.
+
+| Comprobación | Resultado |
+| --- | --- |
+| EditMode | PASS 87/88 (1 omitida), sin fallas |
+| PlayMode completo (con `CameraFeelTests`) | PASS 347/358 (11 omitidas), sin fallas. La prueba nueva controla que el golpe mueve la vista más de 0,5° y enciende el velo, que todo vuelve a cero en 2 s y que con «Reducir movimiento» la vista no se mueve pero el velo sigue |
+| Bot sin gráficos (build `UncleExtraction_S25C`) | PASS: arrastre 20,5 s y carrito 63,7 s, sin excepciones |
+| Materiales tras PlayMode | 54 reescritos otra vez; restaurados con `git checkout` |
+
 ## Sesión 25 · la rocola suena y el bar murmura · rama `claude/s25-audio`
 
 Sobre `main` `6f7f740` (PR #45 fusionado).
