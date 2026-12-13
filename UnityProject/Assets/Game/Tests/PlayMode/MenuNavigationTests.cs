@@ -267,6 +267,28 @@ namespace UncleExtraction.Tests
                     Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(line, @"^[\d:]+$"), $"la linea {i} es solo un numero, separado de su etiqueta: '{line}' en:\n{stats.text}");
                 }
                 Assert.IsTrue(stats.text.Contains("Caídas "), "el numero va pegado a «Caídas» con un espacio que no corta");
+
+                // sesion 25: el boton de captura en una sola linea, entero dentro del boton y del panel, en los dos idiomas y tras
+                // cambiar el tamaño de texto con el parte a la vista, que rehace el panel. Antes partia «VISTA PARA / CAPTURA» en dos
+                // lineas chicas; el primer arreglo no volvia a medir el boton nuevo si el idioma seguia igual y el texto se salia.
+                float ts0 = Ui.TextScale, gs0 = GameSettings.TextScale;
+                try
+                {
+                    foreach (var (lang, ts) in new[] { ("es_UY", 1f), ("es_UY", 1.5f), ("es_UY", 1f), ("en", 1f), ("en", 1.5f) })
+                    {
+                        Loc.SetLanguage(lang); Ui.TextScale = ts; GameSettings.TextScale = ts;
+                        for (int f = 0; f < 4; f++) yield return null;
+                        Canvas.ForceUpdateCanvases();
+                        panel = GameObject.Find("Results"); Assert.IsNotNull(panel, $"{lang} {ts}: panel del parte");
+                        var snap = (RectTransform)panel.transform.Find("Snapshot"); var label = snap.GetComponentInChildren<Text>();
+                        Assert.AreEqual(1, label.cachedTextGenerator.lineCount, $"{lang} {ts}: «{label.text}» en una linea");
+                        Assert.LessOrEqual(label.preferredWidth, ((RectTransform)label.transform).rect.width, $"{lang} {ts}: «{label.text}» entra en el boton ({label.preferredWidth:0} en {((RectTransform)label.transform).rect.width:0})");
+                        Rect sr = ScreenRect(snap), pr = ScreenRect(panel.transform), mr = ScreenRect(panel.transform.Find("Menu"));
+                        Assert.IsTrue(pr.Contains(sr.min) && pr.Contains(sr.max), $"{lang} {ts}: el boton de captura queda dentro del panel ({sr} en {pr})");
+                        Assert.IsFalse(sr.Overlaps(mr), $"{lang} {ts}: no pisa «Volver al menu»");
+                    }
+                }
+                finally { Ui.TextScale = ts0; GameSettings.TextScale = gs0; }
             }
             finally { Loc.SetLanguage(l0); }
             NetSession.LeaveToMenu();

@@ -1,5 +1,34 @@
 # Estado del proyecto
 
+## Sesión 25 · el botón «Vista para captura» se lee en una línea · rama `claude/s25-boton-captura`
+
+Sobre `main` `5a2e560` (PR #69 fusionada).
+
+- **Antes:** el botón del parte medía 210 unidades. El ajuste automático seguía con el tamaño máximo del botón grande y partía «VISTA PARA / CAPTURA» en dos líneas chicas. Además quedaba a 16 unidades de la esquina inferior derecha, sobre el borde del panel ([antes y ahora](docs/capturas/sesion25/boton_captura.jpg)).
+- **Ahora:**
+  - Una línea al tamaño del HUD, escalada con el tamaño de texto.
+  - El ancho sigue al texto del idioma actual (en inglés «VIEW FOR SCREENSHOT» es más largo).
+  - Margen de 24.
+- **Prueba:** `MenuNavigationTests.Results_ButtonsDoNotOverlap_AndNumbersStayWithTheirLabels` comprueba también, en es_UY y en:
+  - El texto del botón ocupa una línea y entra en el botón.
+  - El botón queda dentro del panel y no pisa «Volver al menú».
+  - Con el código anterior falla: «es_UY: VISTA PARA CAPTURA en una linea. Expected 1, but was 2».
+- **Segundo arreglo:** la primera versión (`d6e7c07`, build `UncleExtraction_S25B`) pasó la prueba y la auditoría (15/15), pero en sus capturas el texto se salía del botón por los dos costados.
+  - Causa: el ancho se recordaba por texto. Al cambiar el tamaño de texto con la partida en curso, el panel se rehace, y el botón nuevo tenía el mismo texto, así que no se volvía a medir. La auditoría lo hace en `hud_textsize_live`; un jugador, desde Opciones en la pausa.
+  - Ahora la medida se borra al construir el panel.
+  - La prueba cambia el tamaño con el parte a la vista y el mismo idioma (es 1 → 1,5 → 1; en 1 → 1,5). Sin el arreglo falla: «es_UY 1,5: VISTA PARA CAPTURA entra en el boton (356 en 283)».
+
+| Comprobación | Resultado |
+| --- | --- |
+| Prueba ampliada con la primera versión (`d6e7c07`, sin borrar la medida) | FAIL como se esperaba: «es_UY 1,5: VISTA PARA CAPTURA entra en el boton (356 en 283)» |
+| PlayMode de menús, interfaz y flujo (`MenuNavigationTests`, `UiTests`, `GameFlowTests`) | PASS 16/16 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Auditoría de interfaz es_UY (`ui_audit.ps1 -Build UncleExtraction_S25B2`, commit `5fd1429`) | PASS 15/15, 0 problemas; revisadas las 15 capturas del parte: una línea, dentro del botón y con margen al borde |
+| Auditoría de interfaz en (`-Lang en -Quick`, misma build) | PASS 6/6, 0 problemas; «VIEW FOR SCREENSHOT» en una línea |
+| EditMode, PlayMode completo, bots, red y rendimiento | NOT_RUN: el cambio es la maquetación de un botón del parte |
+
+Lección: la auditoría compara textos entre sí y no detecta texto que se sale de su botón; hay que mirar las capturas antes de abrir la PR.
+
 ## Sesión 25 · las teclas especiales tienen nombre propio y corto · rama `claude/s25-nombres-teclas`
 
 Sobre `main` `4dfbc9f` (PR #68 fusionada).
