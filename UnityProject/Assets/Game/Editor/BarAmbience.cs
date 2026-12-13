@@ -55,7 +55,7 @@ namespace UncleExtraction.EditorTools
         {
             var m = Mat(name, c * 0.5f, 0.4f, 0f, tex);
             m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * intensity); m.SetTexture("_EmissionMap", tex);
-            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             EditorUtility.SetDirty(m); return m;
         }
         static Material HazeMat(string name, Color c, float intensity, Texture2D mask = null, float edge = 2f)

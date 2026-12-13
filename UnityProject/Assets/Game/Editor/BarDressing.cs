@@ -85,7 +85,7 @@ namespace UncleExtraction.EditorTools
         {
             var m = Lit(name, c * 0.6f, 0.4f);
             m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * intensity);
-            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             EditorUtility.SetDirty(m); return m;
         }
         static Material Textured(string name, Texture2D tex, Color tint, Vector2 tiling, float smooth)

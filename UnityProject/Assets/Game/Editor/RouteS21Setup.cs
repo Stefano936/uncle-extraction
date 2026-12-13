@@ -106,7 +106,7 @@ namespace UncleExtraction.EditorTools
                 m.SetTexture("_BaseMap", tex); m.SetTextureScale("_BaseMap", Vector2.one * tile);
                 if (nrm) { m.SetTexture("_BumpMap", nrm); m.SetFloat("_BumpScale", bump); m.EnableKeyword("_NORMALMAP"); m.SetTextureScale("_BumpMap", Vector2.one * tile); }
                 else { m.SetTexture("_BumpMap", null); m.DisableKeyword("_NORMALMAP"); }
-                if (glow.HasValue) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", glow.Value); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
+                if (glow.HasValue) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", glow.Value); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; }
                 else { m.DisableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Color.black); }
                 bool clear = alpha < 1f;
                 m.SetFloat("_Surface", clear ? 1 : 0); m.SetFloat("_Blend", 0); m.SetFloat("_ZWrite", clear ? 0 : 1);
@@ -171,6 +171,7 @@ namespace UncleExtraction.EditorTools
             M("RS_Beer", new Color(0.85f, 0.52f, 0.1f), 0.85f, 0f, glow: new Color(0.9f, 0.55f, 0.12f) * 0.35f);
             M("RS_Foam", new Color(0.95f, 0.93f, 0.86f), 0.3f, 0f);
             M("RS_GlassClear", new Color(0.8f, 0.9f, 0.95f), 0.95f, 0f, alpha: 0.25f);
+            MaterialHygiene.Normalize("Assets/Game/Art/RouteS21/Materials"); // sesion 25: como los dejaria URP
             AssetDatabase.SaveAssets();
             return d;
         }

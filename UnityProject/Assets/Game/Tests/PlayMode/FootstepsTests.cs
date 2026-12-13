@@ -25,7 +25,10 @@ namespace UncleExtraction.Tests
             Assert.AreEqual(Footsteps.Floor.Street, Footsteps.FloorAt(new Vector3(3f, 0f, LevelLayout.Current.doorZ - 3f)));
             Assert.AreEqual(Footsteps.Floor.Van, Footsteps.FloorAt(zone.GetComponent<BoxCollider>().bounds.center));
 
-            // alguien que camina 6 m a 4 m/s pisa varias veces; quieto o caido, no
+            // alguien que camina 6 m a 4 m/s pisa varias veces; quieto o caido, no. Paso fijo de 1/60 s: se cuenta a lo sumo un
+            // paso por cuadro, y un cuadro largo del editor (0,33 s tras cargar la escena) recorreria mas de un paso de una vez
+            Time.captureDeltaTime = 1f / 60f;
+            try {
             var go = new GameObject("Walker"); go.transform.position = new Vector3(-3f, 0f, 4f);
             bool walking = true, drag = false;
             var w = go.AddComponent<Footsteps>(); w.walking = () => walking; w.dragged = () => drag;
@@ -41,6 +44,7 @@ namespace UncleExtraction.Tests
             Assert.Greater(w.ScrapeVolume, 0.05f, "arrastrado raspa el piso");
             Assert.AreEqual(before, w.Steps, "arrastrado no pisa");
             Object.Destroy(go);
+            } finally { Time.captureDeltaTime = 0f; }
         }
     }
 }

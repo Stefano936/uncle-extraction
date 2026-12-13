@@ -61,6 +61,7 @@ namespace UncleExtraction.EditorTools
             BarAmbience.Apply(env, hx, backZ, doorZ, doorX);
             if (at >= 0) env.Find("Ambience").SetSiblingIndex(at);
             Apply(env, hx, backZ, doorZ, doorX);
+            MaterialHygiene.Normalize("Assets/Game"); // sesion 25: como los dejaria URP (PlayMode ya no los reescribe)
             AssetDatabase.SaveAssets();
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
             if (!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene)) throw new System.InvalidOperationException("No se pudo guardar Bar_LastRound.");
@@ -187,6 +188,9 @@ namespace UncleExtraction.EditorTools
         {
             var m = M(n, new Color(1f, 1f, 1f, alpha), 0.05f, 0f, tex);
             m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 0f); m.SetOverrideTag("RenderType", "Transparent");
+            // sesion 25: mezcla alfa comun. Con «conservar especular» URP premultiplica y suma los reflejos en todo el quad,
+            // tambien donde la mancha es transparente (las manchas no brillan; el vidrio si conserva su reflejo)
+            m.SetFloat("_BlendModePreserveSpecular", 0f);
             m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha); m.SetFloat("_ZWrite", 0f);
             m.SetFloat("_SpecularHighlights", 0f); m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             m.renderQueue = (int)RenderQueue.Transparent; EditorUtility.SetDirty(m); return m;
@@ -424,8 +428,8 @@ namespace UncleExtraction.EditorTools
             var rubber = On("rubber", () => M("Rubber", new Color(0.035f, 0.035f, 0.04f), 0.25f));
             var mirror = On("mirror", () => M("Mirror", new Color(0.55f, 0.6f, 0.66f), 0.92f, 1f));
             var plate = On("plate", () => M("Plate", new Color(0.88f, 0.87f, 0.82f), 0.35f));
-            var amber = On("marker_amber", () => { var m = M("Marker_Amber", new Color(0.9f, 0.5f, 0.08f), 0.5f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(1f, 0.45f, 0.05f) * 1.6f); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; EditorUtility.SetDirty(m); return m; });
-            var redLamp = On("marker_red", () => { var m = M("Marker_Red", new Color(0.7f, 0.06f, 0.04f), 0.5f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(1f, 0.08f, 0.04f) * 1.8f); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; EditorUtility.SetDirty(m); return m; });
+            var amber = On("marker_amber", () => { var m = M("Marker_Amber", new Color(0.9f, 0.5f, 0.08f), 0.5f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(1f, 0.45f, 0.05f) * 1.6f); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; EditorUtility.SetDirty(m); return m; });
+            var redLamp = On("marker_red", () => { var m = M("Marker_Red", new Color(0.7f, 0.06f, 0.04f), 0.5f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(1f, 0.08f, 0.04f) * 1.8f); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; EditorUtility.SetDirty(m); return m; });
             var dirt = On("van_dirt", () => Decal("Van_Dirt", Tex("s25_grime", false, true), 0.7f));
             var ink = BarAmbience.PaintedText("Van_Lettering", BarAmbience.FontBold(), 0.8f);
             var cream = BarAmbience.PaintedText("Van_Lettering_Small", BarAmbience.FontBold(), 0.75f);
@@ -470,7 +474,7 @@ namespace UncleExtraction.EditorTools
         static void StreetBlock()
         {
             const float face = -20.2f;
-            Batch GlowB(string n, Color c, float e) => On(n, () => { var m = M("Block_" + n, c, 0.5f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * e); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; EditorUtility.SetDirty(m); return m; });
+            Batch GlowB(string n, Color c, float e) => On(n, () => { var m = M("Block_" + n, c, 0.5f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * e); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; EditorUtility.SetDirty(m); return m; });
             var cross = GlowB("pharmacy_cross", new Color(0.04f, 1f, 0.16f), 2.6f);
             var tank = On("roof_tank", () => M("Roof_Tank", new Color(0.16f, 0.18f, 0.2f), 0.35f));
             var signInk = BarAmbience.PaintedText("Block_Sign", BarAmbience.FontBold(), 1.2f);
@@ -569,7 +573,7 @@ namespace UncleExtraction.EditorTools
             RenderSettings.ambientGroundColor = new Color(0.20f, 0.145f, 0.105f);
             RenderSettings.fogDensity = 0.014f;
 
-            var glow = On("sconce_glass", () => { var m = M("Sconce_Glass", new Color(0.9f, 0.62f, 0.36f), 0.5f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Warm * 2.1f); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; EditorUtility.SetDirty(m); return m; });
+            var glow = On("sconce_glass", () => { var m = M("Sconce_Glass", new Color(0.9f, 0.62f, 0.36f), 0.5f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Warm * 2.1f); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; EditorUtility.SetDirty(m); return m; });
             foreach (var (s, z) in new[] { (-1f, 0f), (-1f, 3f), (-1f, 6f), (1f, 0f), (1f, 3f), (1f, 6f) })
             {   // aplique de bronce con tulipa, sobre cada pilastra
                 var p = new Vector3(s * (hx - 0.05f), 1.86f, z); var o = new Vector3(-s, 0f, 0f);
