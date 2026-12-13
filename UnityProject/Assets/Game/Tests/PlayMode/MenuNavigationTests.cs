@@ -66,6 +66,16 @@ namespace UncleExtraction.Tests
                 Assert.LessOrEqual(t.preferredWidth, k.rect.width, $"el nombre «{t.text}» entra en su tecla");
                 Assert.GreaterOrEqual(Contrast(img.sprite ? KeycapFace * img.color : img.color, t.color), 4.5f, $"«{t.text}» se lee sobre su tecla");
             }
+            // a la derecha de las tarjetas (debajo achicaba toda la pagina) y dentro de la pantalla
+            static Rect World(RectTransform r) { var c = new Vector3[4]; r.GetWorldCorners(c); return Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y); }
+            var pr = World(box);
+            foreach (var key in new[] { "tutorial.grab", "tutorial.watch", "tutorial.move" })
+            {
+                var card = World((RectTransform)GameObject.Find(key).transform);
+                Assert.Greater(pr.xMin, card.xMax, $"el panel queda a la derecha de la tarjeta {key}");
+            }
+            var screen = World((RectTransform)box.GetComponentInParent<Canvas>().transform);
+            Assert.LessOrEqual(pr.xMax, screen.xMax + 0.5f, $"el panel {pr} entra en la pantalla {screen}");
         }
 
         /// Sesion 25: los campos de texto (IP, puerto, codigo de sala, nombre) escribian en crema sobre la tecla clara del kit,

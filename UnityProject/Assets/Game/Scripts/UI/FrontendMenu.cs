@@ -17,6 +17,8 @@ namespace UncleExtraction
         public static string SelectedScene = GameScene;
         static bool argsForwarded;
         public enum Page { Main, Solo, Friends, Lan, HowTo, Options }
+        /// Ancho de las tarjetas de «Como jugar»; el panel de controles va a su derecha.
+        public const float CardWidth = 900f;
         public Page Current { get; private set; } = Page.Main;
         Canvas canvas; RectTransform pageRoot; Text status; OptionsView options;
         RectTransform errorBox; Text errorTitle, errorDetail; string shownError = ""; float shownUntil;
@@ -178,10 +180,14 @@ namespace UncleExtraction
             }
             // Panel de controles: titulo y una fila por accion con sus teclas (tinta oscura sobre la tecla clara del kit) y la
             // accion alineada en una columna comun. Ancho de las teclas medido con el texto real (traducciones y remapeo).
-            void Controls((string[] keys, string action)[] rows)
+            // Va arriba, en x desde el borde de la pagina, y no corre y: la altura de la pagina la ponen las tarjetas. El ancho es
+            // lo que queda del lienzo a la derecha (4:3 es el caso justo); si no alcanza, la accion se achica con el ajuste del texto.
+            void Controls((string[] keys, string action)[] rows, float x0)
             {
-                float rowH = Ui.K(40), pad = 16f, head = Ui.K(34), w = 900f, h = pad + head + rows.Length * rowH + pad;
-                var box = Ui.PanelBox("Controls", pageRoot, new Vector2(0, 1), new Vector2(0, y), new Vector2(w, h)); box.pivot = new Vector2(0, 1);
+                float canvasW = ((RectTransform)canvas.transform).rect.width; if (canvasW < 100f) canvasW = 1920f;
+                float rowH = Ui.K(40), pad = 16f, head = Ui.K(34), w = Mathf.Clamp(canvasW - 2f * Ui.Margin - x0, 420f, 640f + 160f * (Ui.TextScale - 1f));
+                float h = pad + head + rows.Length * rowH + pad;
+                var box = Ui.PanelBox("Controls", pageRoot, new Vector2(0, 1), new Vector2(x0, 0f), new Vector2(w, h)); box.pivot = new Vector2(0, 1);
                 var title = Ui.Label(Ui.Rect("Title", box, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(30, -pad), new Vector2(-54, head)), "T",
                                      Loc.T("settings.controls"), Ui.FontHud, Ui.Focus, TextAnchor.MiddleLeft, true);
                 var keycap = UiSkin.Load() ? UiSkin.Load().keycap : null;
@@ -213,7 +219,6 @@ namespace UncleExtraction
                     var at = Ui.Rect("Action", box, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(column, -top), new Vector2(w - column - 24f, rowH));
                     Ui.Label(at, "T", rows[i].action, Ui.FontHud + 2, Ui.Text, TextAnchor.MiddleLeft);
                 }
-                y -= h + 10;
             }
             Text Note(string text, float h = 70)
             {
@@ -268,19 +273,9 @@ namespace UncleExtraction
                     B("button.back", () => Show(p == Page.Lan ? Page.Friends : Page.Main));
                     break;
                 case Page.HowTo:
-                    foreach (var (t, d) in new[] { ("tutorial.grab", "tutorial.grab_detail"), ("tutorial.watch", "tutorial.watch_detail"), ("tutorial.move", "tutorial.move_detail") })
-                    {
-                        var card = Ui.PanelBox(t, pageRoot, new Vector2(0, 1), new Vector2(0, y), new Vector2(900, 72 + 60 * Ui.TextScale)); card.pivot = new Vector2(0, 1);
-                        var tt = Ui.Label(card, "T", Loc.T(t), Ui.FontSection, Ui.Focus, TextAnchor.UpperLeft, true); tt.rectTransform.offsetMin = new Vector2(24, 72 + 60 * Ui.TextScale - 12 - Ui.K(44)); tt.rectTransform.offsetMax = new Vector2(-24, -12);
-                        var dd = Ui.Label(card, "D", Loc.T(d), Ui.FontHud + 2, Ui.Text, TextAnchor.UpperLeft); dd.rectTransform.offsetMin = new Vector2(24, 12); dd.rectTransform.offsetMax = new Vector2(-24, -(12 + Ui.K(44)));
-                        // sesion 24: el texto va pegado a su titulo (antes quedaba abajo de la tarjeta, lejos) y una franja ambar a la
-                        // izquierda une las tres tarjetas como pasos
-                        var stripe = Ui.Image(card, "Stripe", null, Ui.Focus, false); stripe.rectTransform.anchorMax = new Vector2(0f, 1f); stripe.rectTransform.offsetMin = new Vector2(6, 10); stripe.rectTransform.offsetMax = new Vector2(10, -10);
-                        tt.rectTransform.offsetMin += new Vector2(6, 0); dd.rectTransform.offsetMin += new Vector2(6, 0);
-                        y -= 72 + 60 * Ui.TextScale + 10;
-                    }
                     // sesion 25: los controles en filas, cada tecla en su tecla clara (antes una linea gris de 560 px que cortaba
-                    // «Mantené / para agarrar» y mezclaba seis acciones separadas por puntos)
+                    // «Mantené / para agarrar» y mezclaba seis acciones separadas por puntos). Van a la derecha de las tarjetas:
+                    // debajo no entraban sin achicar toda la pagina (600 px de alto al 100 %, 720 al 150 %)
                     Controls(new[]
                     {
                         (new[] { InputBindings.MoveDisplay(), Loc.T("howto.arrows") }, Loc.T("howto.move")),
@@ -289,7 +284,18 @@ namespace UncleExtraction
                         (new[] { InputBindings.Display(Act.Effort) }, Loc.T("hud.effort")),
                         (new[] { InputBindings.Display(Act.Interact) }, Loc.T("action.Interact")),
                         (new[] { InputBindings.Display(Act.Mark) }, Loc.T("howto.mark")),
-                    });
+                    }, CardWidth + 24f);
+                    foreach (var (t, d) in new[] { ("tutorial.grab", "tutorial.grab_detail"), ("tutorial.watch", "tutorial.watch_detail"), ("tutorial.move", "tutorial.move_detail") })
+                    {
+                        var card = Ui.PanelBox(t, pageRoot, new Vector2(0, 1), new Vector2(0, y), new Vector2(CardWidth, 72 + 60 * Ui.TextScale)); card.pivot = new Vector2(0, 1);
+                        var tt = Ui.Label(card, "T", Loc.T(t), Ui.FontSection, Ui.Focus, TextAnchor.UpperLeft, true); tt.rectTransform.offsetMin = new Vector2(24, 72 + 60 * Ui.TextScale - 12 - Ui.K(44)); tt.rectTransform.offsetMax = new Vector2(-24, -12);
+                        var dd = Ui.Label(card, "D", Loc.T(d), Ui.FontHud + 2, Ui.Text, TextAnchor.UpperLeft); dd.rectTransform.offsetMin = new Vector2(24, 12); dd.rectTransform.offsetMax = new Vector2(-24, -(12 + Ui.K(44)));
+                        // sesion 24: el texto va pegado a su titulo (antes quedaba abajo de la tarjeta, lejos) y una franja ambar a la
+                        // izquierda une las tres tarjetas como pasos
+                        var stripe = Ui.Image(card, "Stripe", null, Ui.Focus, false); stripe.rectTransform.anchorMax = new Vector2(0f, 1f); stripe.rectTransform.offsetMin = new Vector2(6, 10); stripe.rectTransform.offsetMax = new Vector2(10, -10);
+                        tt.rectTransform.offsetMin += new Vector2(6, 0); dd.rectTransform.offsetMin += new Vector2(6, 0);
+                        y -= 72 + 60 * Ui.TextScale + 10;
+                    }
                     B("button.back", () => Show(Page.Main));
                     break;
                 case Page.Options:
