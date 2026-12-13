@@ -646,10 +646,16 @@ namespace UncleExtraction
                     {
                         if (Holding(0) || Holding(1)) { Idle(); yield return Tap(Act.ReleaseAll); continue; }
                         LookAt(h.Position);
-                        bool reach = Vector3.Distance(Eye, h.Position) <= LabBalance.GrabReach - 0.2f;
+                        float dEye = Vector3.Distance(Eye, h.Position);
+                        bool reach = dEye <= LabBalance.GrabReach - 0.2f;
                         // sesion 21 (UE-18): al alcance pero sin poder apuntar al asa (el marco de la puerta la tapa) se quedaba
                         // quieto para siempre. Pasado 1 s, usar 3 s el acercamiento del carrito cargado (rodear, correrse de costado).
-                        if (!reach || hands.Candidate == h || Time.time - emptyPhaseSeen > 0.25f) emptyAimFailSince = Time.time; // o recien entra en esta fase
+                        // Sesion 25: con el asa justo en el borde del alcance (1,20 m), el vaiven de la cabeza la ponia al alcance y fuera
+                        // varias veces por segundo, y cada vez se reiniciaba el plazo. Al alcance no caminaba, y fuera daba un paso
+                        // minimo: 210 s quieto en el umbral, sin rastro en el registro (SoloAttempt_Cart_Normal, 2026-12-13). Ahora el
+                        // plazo solo se reinicia si el asa queda claramente lejos.
+                        bool clearlyFar = dEye > LabBalance.GrabReach + 0.05f;
+                        if (clearlyFar || hands.Candidate == h || Time.time - emptyPhaseSeen > 0.25f) emptyAimFailSince = Time.time; // o recien entra en esta fase
                         emptyPhaseSeen = Time.time;
                         if (Time.time - emptyAimFailSince > 1f && Time.time >= emptyApproachUntil)
                         {   // ir a un punto libre al costado del asa, del mismo lado de la puerta que el carrito (desde afuera, con el
