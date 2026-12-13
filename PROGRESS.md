@@ -1,5 +1,30 @@
 # Estado del proyecto
 
+## Sesión 25 · cielo de noche propio para la calle · rama `claude/s25-cielo`
+
+Sobre `main` `6569ede` (PR #59 fusionada).
+
+- **Antes:** el cielo era el procedural de Unity con poca exposición, un azul plano.
+- **Ahora:** un shader propio, `UncleExtraction/NightSky` ([antes y ahora](docs/capturas/sesion25/cielo.jpg)):
+  - Degradé de añil en el cenit a un azul más claro sobre el horizonte.
+  - Resplandor ámbar de ciudad pegado al horizonte (sodio en la bruma), contra el que se recortan las siluetas lejanas.
+  - Estrellas escasas y quietas (no titilan, para no distraer) que se apagan cerca del horizonte.
+  - Una luna con mares suaves y halo frío, en la dirección opuesta a la luz de luna de la escena, así sombras y luna coinciden.
+  - Es solo presentación: la luz ambiente sigue siendo Trilight, y los reflejos en tiempo real solo ven el cielo nuevo.
+- **Material:** `BarShell.NightSky` crea `Sky_Night_S25.mat` y fija todos sus valores desde el código, así que el constructor es la fuente de verdad. El material procedural anterior (`Sky_Night.mat`) queda para comparar.
+- **Escena** frente a `main`: solo cambió la referencia al material del cielo. Ningún objeto, posición, collider ni luz.
+- **Prueba nueva** (PlayMode) `NightSkyTests`: la escena usa el shader propio y se puede dibujar, la luna está opuesta a la luz direccional y por encima de los techos, y la densidad de estrellas y el tamaño de la luna son creíbles.
+
+| Comprobación | Resultado |
+| --- | --- |
+| EditMode | PASS 103/104 |
+| PlayMode completo | PASS 357/368, 0 fallas; `NightSkyTests` da PASS |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Bot sin gráficos (build `UncleExtraction_S25K2`, commit `37d83fc`) | PASS: bar 22,4 s arrastre y 52,8 s carrito; laboratorio 34,2 s y 60,2 s; sin excepciones |
+| Red en dos procesos sin ventana (localhost) | PASS: anfitrión en Success a los 18,0 s, 0 excepciones en los dos procesos |
+| Rendimiento sin vsync, RTX, calidad alta (S25F2 → S25K2) | 399 / 385 → 393 / 377 fps; GPU 2,26 / 2,36 → 2,29 / 2,41 ms (+0,03 a 0,05 ms) |
+| Rendimiento sin vsync, Iris Xe, calidad baja | 234,3 / 233,6 → 235,1 / 233,5 fps; GPU 3,56 → 3,55 / 3,56 ms |
+
 ## Sesión 25 · los faroles de la ciudad alumbran la vereda · rama `claude/s25-faroles`
 
 Sobre `main` `a7e7d42` (PR #58 fusionada).

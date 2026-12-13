@@ -38,6 +38,7 @@ namespace UncleExtraction.EditorTools
             VanBody(env);
             StreetBlock();
             City(hx);
+            NightSky();
             Stains(hx, backZ, front);
             Lights(hx);
             Grade();
@@ -533,6 +534,29 @@ namespace UncleExtraction.EditorTools
         /// Todo esta lejos del area jugable: sin colisiones, sin sombras ni luces, en pocas mallas (una por material). La niebla
         /// lo apaga con la distancia.
         /// Igual que el farol de la vereda del bar (BarDressing: Street_Light, sodio, 13, 12 m, 105°), pero sin sombra.
+        /// Sesion 25: cielo propio (UncleExtraction/NightSky) en lugar del procedural de Unity, que con poca exposicion daba un
+        /// azul plano: degrade de anil a azul, resplandor calido de ciudad en el horizonte, estrellas escasas y la luna con halo
+        /// en la direccion de la luz de luna. Material nuevo: el de antes (Sky_Night, procedural) queda para comparar.
+        public const string NightSkyPath = "Assets/Game/Art/Materials/Bar/Sky_Night_S25.mat";
+        static void NightSky()
+        {
+            var sh = Shader.Find("UncleExtraction/NightSky"); if (!sh) { Debug.LogError("[BarShell] falta el shader UncleExtraction/NightSky"); return; }
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(NightSkyPath);
+            if (!mat) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, NightSkyPath); }
+            mat.shader = sh;
+            Light moon = null;
+            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional) moon = l;
+            if (moon) mat.SetVector("_MoonDir", -moon.transform.forward); // la luna esta de donde viene su luz
+            // los valores los fija el constructor (no los de por defecto del shader, que el material guarda al crearse)
+            mat.SetColor("_ZenithColor", new Color(0.035f, 0.045f, 0.1f)); mat.SetColor("_MidColor", new Color(0.085f, 0.1f, 0.19f));
+            mat.SetColor("_GlowColor", new Color(0.48f, 0.29f, 0.11f)); mat.SetFloat("_GlowHeight", 0.18f);  // sodio de la ciudad en la bruma
+            mat.SetColor("_GroundColor", new Color(0.03f, 0.03f, 0.045f));
+            mat.SetFloat("_StarDensity", 0.0035f); mat.SetFloat("_StarBrightness", 1.1f);
+            mat.SetColor("_MoonColor", new Color(0.93f, 0.9f, 0.8f)); mat.SetFloat("_MoonSize", 1.5f); mat.SetColor("_HaloColor", new Color(0.25f, 0.3f, 0.45f));
+            EditorUtility.SetDirty(mat);
+            RenderSettings.skybox = mat;
+        }
+
         public const float CityLampIntensity = 13f, CityLampRange = 11f;
 
         static void City(float hx)
