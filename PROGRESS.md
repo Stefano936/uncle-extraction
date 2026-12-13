@@ -1,5 +1,34 @@
 # Estado del proyecto
 
+## Sesión 25 · sala: columna derecha apilada y desafío con rótulo propio · rama `claude/s25-sala`
+
+Sobre `main` `a3841ef` (PR #70 fusionada).
+
+- **Antes** ([antes y ahora](docs/capturas/sesion25/sala.jpg)):
+  - El desafío iba entero dentro de su botón («Desafío: Ronda estándar ▸» / «Challenge: Standard round ▸») y se partía en dos líneas chicas en todos los tamaños y en los dos idiomas.
+  - En una partida por internet, el código de sala empezaba 16 unidades por debajo del borde superior del botón de desafío y lo tapaba. Ninguna captura lo mostraba: la auditoría nunca tenía código, porque Relay sigue BLOCKED.
+- **Ahora:**
+  - Dificultad y desafío tienen cada uno su rótulo (DIFICULTAD, DESAFÍO), y el botón muestra solo el valor.
+  - Rótulos, botones y el bloque del código van apilados de arriba abajo, con alturas que crecen con el tamaño de texto.
+  - **`Ui.OneLine`:** el ajuste automático de Unity parte la línea antes de achicar, así que en botones altos partía en dos. El ayudante baja el tamaño, medido punto a punto y sin pasar de 2/3, hasta que el texto entra en una línea. La primera versión calculaba el tamaño con una regla de tres y al 150 % partía igual: el ancho de los glifos no escala justo en proporción.
+  - **Auditoría:** nueva captura `lobby_code`, la sala con un código de muestra. La sesión sigue en loopback.
+- **Prueba nueva:** `UiTests.Lobby_RightColumn_StacksWithoutOverlap_EvenWithTheRoomCode`, en es_UY y en, al 100 y al 150 %, con el código a la vista. Comprueba:
+  - Nada se pisa y todo queda dentro del panel.
+  - El desafío entra en su botón en una línea.
+  - Cada rótulo va arriba de su botón.
+  - Con la sala anterior falla: «es_UY 1: ChallengeBtn ... pisa a CodeLabel».
+
+| Comprobación | Resultado |
+| --- | --- |
+| Prueba nueva con la sala anterior (restituida un momento, sin commitear) | FAIL como se esperaba: «es_UY 1: ChallengeBtn ... pisa a CodeLabel» |
+| Prueba nueva con la regla de tres en `Ui.OneLine` | FAIL: «es_UY 1,5: Ronda estándar ▸ en una linea. Expected 1, but was 2»; con la medición punto a punto, PASS |
+| PlayMode `MenuNavigationTests`, `UiTests`, `GameFlowTests`, `Session17PlayTests`, `RealInputTests` | PASS 67/67 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Auditoría de interfaz es_UY (`ui_audit.ps1 -Build UncleExtraction_S25S`, commit `931ec86`) | PASS 15/15, 0 problemas, con `lobby_code` en las 15 variantes; revisadas a ojo: rótulos arriba, desafío en una línea y el código debajo sin pisar nada |
+| Auditoría de interfaz en (`-Lang en -Quick`, misma build) | PASS 6/6, 0 problemas; «Standard round ▸» en una línea |
+| Sala por internet real (Relay) | BLOCKED: sin proyecto de Unity Cloud; el código se muestra con una sesión en loopback |
+| EditMode, bots, red y rendimiento | NOT_RUN: el cambio es la maquetación de la sala |
+
 ## Sesión 25 · el botón «Vista para captura» se lee en una línea · rama `claude/s25-boton-captura`
 
 Sobre `main` `5a2e560` (PR #69 fusionada).
