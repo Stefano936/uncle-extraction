@@ -17,6 +17,8 @@ namespace UncleExtraction
         public static string SelectedScene = GameScene;
         static bool argsForwarded;
         public enum Page { Main, Solo, Friends, Lan, HowTo, Options }
+        /// Ancho de las tarjetas de «Como jugar»; el panel de controles va a su derecha.
+        public const float CardWidth = 900f;
         public Page Current { get; private set; } = Page.Main;
         Canvas canvas; RectTransform pageRoot; Text status; OptionsView options;
         RectTransform errorBox; Text errorTitle, errorDetail; string shownError = ""; float shownUntil;
@@ -176,6 +178,49 @@ namespace UncleExtraction
                 if (!first) first = b.gameObject;
                 y -= h + 16; return b;
             }
+            // Panel de controles: titulo y una fila por accion con sus teclas (tinta oscura sobre la tecla clara del kit) y la
+            // accion alineada en una columna comun. Ancho de las teclas medido con el texto real (traducciones y remapeo).
+            // Va arriba, en x desde el borde de la pagina, y no corre y: la altura de la pagina la ponen las tarjetas. El ancho es
+            // lo que queda del lienzo a la derecha (4:3 es el caso justo); si no alcanza, la accion se achica con el ajuste del texto.
+            void Controls((string[] keys, string action)[] rows, float x0)
+            {
+                float canvasW = ((RectTransform)canvas.transform).rect.width; if (canvasW < 100f) canvasW = 1920f;
+                float rowH = Ui.K(40), pad = 16f, head = Ui.K(34), w = Mathf.Clamp(canvasW - 2f * Ui.Margin - x0, 420f, 640f + 160f * (Ui.TextScale - 1f));
+                float h = pad + head + rows.Length * rowH + pad;
+                var box = Ui.PanelBox("Controls", pageRoot, new Vector2(0, 1), new Vector2(x0, 0f), new Vector2(w, h)); box.pivot = new Vector2(0, 1);
+                var title = Ui.Label(Ui.Rect("Title", box, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(30, -pad), new Vector2(-54, head)), "T",
+                                     Loc.T("settings.controls"), Ui.FontHud, Ui.Focus, TextAnchor.MiddleLeft, true);
+                var keycap = UiSkin.Load() ? UiSkin.Load().keycap : null;
+                var chips = new System.Collections.Generic.List<(RectTransform rt, float width)>[rows.Length];
+                float column = 0f;
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    chips[i] = new System.Collections.Generic.List<(RectTransform, float)>();
+                    float top = pad + head + i * rowH, x = 30f;
+                    for (int k = 0; k < rows[i].keys.Length; k++)
+                    {
+                        if (k > 0)
+                        {
+                            var or = Ui.Rect("Or", box, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -top), new Vector2(22, rowH));
+                            Ui.Label(or, "T", "/", Ui.FontHud, Ui.Muted, TextAnchor.MiddleCenter); x += 22f;
+                        }
+                        var chip = Ui.Rect("Key", box, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -(top + 4f)), new Vector2(rowH, rowH - 8f));
+                        var img = chip.gameObject.AddComponent<Image>(); img.sprite = keycap; img.type = Image.Type.Sliced; img.color = keycap ? Color.white : Ui.Panel; img.raycastTarget = false;
+                        var kt = Ui.Label(chip, "T", rows[i].keys[k], Ui.FontHud, Ui.FieldInk(img), TextAnchor.MiddleCenter, true);
+                        float cw = Mathf.Max(rowH - 8f, kt.preferredWidth + 22f); chip.sizeDelta = new Vector2(cw, rowH - 8f); x += cw;
+                    }
+                    column = Mathf.Max(column, x);
+                }
+                // la accion empieza en la misma columna para todas las filas, siempre despues de las teclas mas anchas (antes se
+                // limitaba al 55 % del panel y en 4:3 al 150 % «Clic der.» tapaba la accion); si queda angosta, el texto se achica
+                column += 20f;
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    float top = pad + head + i * rowH;
+                    var at = Ui.Rect("Action", box, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(column, -top), new Vector2(w - column - 24f, rowH));
+                    Ui.Label(at, "T", rows[i].action, Ui.FontHud + 2, Ui.Text, TextAnchor.MiddleLeft);
+                }
+            }
             Text Note(string text, float h = 70)
             {
                 h = Ui.K(h);
@@ -229,9 +274,21 @@ namespace UncleExtraction
                     B("button.back", () => Show(p == Page.Lan ? Page.Friends : Page.Main));
                     break;
                 case Page.HowTo:
+                    // sesion 25: los controles en filas, cada tecla en su tecla clara (antes una linea gris de 560 px que cortaba
+                    // «Mantené / para agarrar» y mezclaba seis acciones separadas por puntos). Van a la derecha de las tarjetas:
+                    // debajo no entraban sin achicar toda la pagina (600 px de alto al 100 %, 720 al 150 %)
+                    Controls(new[]
+                    {
+                        (new[] { InputBindings.MoveDisplay(), Loc.T("howto.arrows") }, Loc.T("howto.move")),
+                        (new[] { InputBindings.Display(Act.GrabLeft), InputBindings.Display(Act.GrabRight) }, Loc.T(GrabIntent.Toggle ? "hud.tap_grab" : "hud.hold_grab")),
+                        (new[] { InputBindings.Display(Act.ReleaseAll) }, Loc.T("action.ReleaseAll")),
+                        (new[] { InputBindings.Display(Act.Effort) }, Loc.T("hud.effort")),
+                        (new[] { InputBindings.Display(Act.Interact) }, Loc.T("action.Interact")),
+                        (new[] { InputBindings.Display(Act.Mark) }, Loc.T("howto.mark")),
+                    }, CardWidth + 24f);
                     foreach (var (t, d) in new[] { ("tutorial.grab", "tutorial.grab_detail"), ("tutorial.watch", "tutorial.watch_detail"), ("tutorial.move", "tutorial.move_detail") })
                     {
-                        var card = Ui.PanelBox(t, pageRoot, new Vector2(0, 1), new Vector2(0, y), new Vector2(900, 72 + 60 * Ui.TextScale)); card.pivot = new Vector2(0, 1);
+                        var card = Ui.PanelBox(t, pageRoot, new Vector2(0, 1), new Vector2(0, y), new Vector2(CardWidth, 72 + 60 * Ui.TextScale)); card.pivot = new Vector2(0, 1);
                         var tt = Ui.Label(card, "T", Loc.T(t), Ui.FontSection, Ui.Focus, TextAnchor.UpperLeft, true); tt.rectTransform.offsetMin = new Vector2(24, 72 + 60 * Ui.TextScale - 12 - Ui.K(44)); tt.rectTransform.offsetMax = new Vector2(-24, -12);
                         var dd = Ui.Label(card, "D", Loc.T(d), Ui.FontHud + 2, Ui.Text, TextAnchor.UpperLeft); dd.rectTransform.offsetMin = new Vector2(24, 12); dd.rectTransform.offsetMax = new Vector2(-24, -(12 + Ui.K(44)));
                         // sesion 24: el texto va pegado a su titulo (antes quedaba abajo de la tarjeta, lejos) y una franja ambar a la
@@ -240,7 +297,6 @@ namespace UncleExtraction
                         tt.rectTransform.offsetMin += new Vector2(6, 0); dd.rectTransform.offsetMin += new Vector2(6, 0);
                         y -= 72 + 60 * Ui.TextScale + 10;
                     }
-                    Note($"{InputBindings.MoveDisplay()} / {Loc.T("howto.arrows")}: {Loc.T("howto.move")}  ·  {InputBindings.Display(Act.GrabLeft)} / {InputBindings.Display(Act.GrabRight)}: {Loc.T(GrabIntent.Toggle ? "hud.tap_grab" : "hud.hold_grab")}  ·  {InputBindings.Display(Act.ReleaseAll)}: {Loc.T("action.ReleaseAll")}  ·  {InputBindings.Display(Act.Effort)}: {Loc.T("hud.effort")}  ·  {InputBindings.Display(Act.Interact)}: {Loc.T("action.Interact")}  ·  {InputBindings.Display(Act.Mark)}: {Loc.T("howto.mark")}", 80);
                     B("button.back", () => Show(Page.Main));
                     break;
                 case Page.Options:

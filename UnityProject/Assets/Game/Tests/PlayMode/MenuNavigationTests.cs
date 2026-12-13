@@ -33,6 +33,83 @@ namespace UncleExtraction.Tests
             yield return null; yield return null; yield return null;
         }
 
+        static readonly Color KeycapFace = new Color(243f / 255f, 231f / 255f, 207f / 255f); // centro de Art/UI/Sprites/keycap.png
+        /// Contraste WCAG entre dos colores opacos (1 a 21).
+        static float Contrast(Color x, Color y)
+        {
+            static float Lum(Color c) { float L(float v) => v <= 0.03928f ? v / 12.92f : Mathf.Pow((v + 0.055f) / 1.055f, 2.4f); return 0.2126f * L(c.r) + 0.7152f * L(c.g) + 0.0722f * L(c.b); }
+            float a = Lum(x), b = Lum(y); return (Mathf.Max(a, b) + 0.05f) / (Mathf.Min(a, b) + 0.05f);
+        }
+
+        /// Sesion 25: «Como jugar» mostraba los controles en una linea gris que cortaba «Mantené / para agarrar». Ahora es un
+        /// panel con una fila por accion: cada tecla en su tecla clara, legible, dentro del panel y sin pisar la accion.
+        [UnityTest]
+        public IEnumerator HowTo_ListsEachControlWithItsKeys()
+        {
+            yield return OpenMenu();
+            var menu = Object.FindAnyObjectByType<FrontendMenu>();
+            float s0 = Ui.TextScale, g0 = GameSettings.TextScale; string l0 = Loc.Language;
+            // lienzo del ancho de 4:3 (1663 unidades con la referencia 1920x1080 y mezcla 0,5): el caso justo de ancho; la
+            // pantalla de las pruebas es mas ancha y ahi el panel siempre tiene lugar
+            var scaler = Object.FindObjectsByType<CanvasScaler>(FindObjectsSortMode.None).Single(c => c.name == "Menu");
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize; scaler.scaleFactor = Screen.width / 1663f;
+            yield return null; yield return null;
+            Debug.Log($"[HowTo] pantalla {Screen.width}x{Screen.height}, lienzo {((RectTransform)scaler.transform).rect.width:0}");
+            try
+            {
+                // al 150 % y en español («Clic izq.» / «Clic der.») las teclas se ensanchan: es donde la columna de acciones
+                // quedaba encima de «Clic der.»
+                foreach (string lang in new[] { "es_UY", "en" })
+                    foreach (float scale in new[] { 1f, 1.5f })
+                    {
+                        Loc.SetLanguage(lang); Ui.TextScale = scale; GameSettings.TextScale = scale;
+                        menu.Show(FrontendMenu.Page.HowTo); yield return null; yield return null;
+                        CheckControls($"{lang} {scale}");
+                    }
+            }
+            finally { Ui.TextScale = s0; GameSettings.TextScale = g0; Loc.SetLanguage(l0); }
+        }
+
+        static void CheckControls(string scale)
+        {
+            var panel = GameObject.Find("Controls"); Assert.IsNotNull(panel, "panel de controles");
+            var box = (RectTransform)panel.transform;
+            var actions = box.Cast<Transform>().Where(t => t.name == "Action").Select(t => (RectTransform)t).ToList();
+            var keys = box.Cast<Transform>().Where(t => t.name == "Key").Select(t => (RectTransform)t).ToList();
+            Assert.AreEqual(6, actions.Count, "mover, agarrar, soltar, esfuerzo, interactuar, marcar");
+            Assert.AreEqual(8, keys.Count, "mover y agarrar llevan dos teclas cada una");
+            Assert.AreEqual(Loc.T("action.ReleaseAll"), actions[2].GetComponentInChildren<Text>().text);
+            static Rect Local(RectTransform r) => new Rect((Vector2)r.localPosition + r.rect.position, r.rect.size);
+            Debug.Log($"[HowTo] texto {scale}: panel {box.rect.width:0}, teclas hasta {keys.Max(k => Local(k).xMax - box.rect.xMin):0}, acciones desde {actions.Min(a => Local(a).xMin - box.rect.xMin):0}; "
+                      + string.Join(", ", keys.Select(k => $"{k.GetComponentInChildren<Text>().text}={k.rect.width:0} ({k.GetComponentInChildren<Text>().font.name} {k.GetComponentInChildren<Text>().fontSize})")));
+            foreach (var k in keys)
+            {
+                var kr = Local(k); var t = k.GetComponentInChildren<Text>(); var img = k.GetComponent<Image>();
+                Assert.IsNotEmpty(t.text);
+                Assert.IsTrue(box.rect.Contains(kr.min) && box.rect.Contains(kr.max), $"la tecla «{t.text}» {kr} queda dentro del panel {box.rect}");
+                foreach (var a in actions)
+                {
+                    var ar = Local(a);
+                    Assert.IsFalse(kr.Overlaps(ar), $"texto {scale}: la tecla «{t.text}» {kr} no pisa la accion {ar}");
+                    // en su fila, la accion empieza despues de la tecla con aire (el diseño deja 20)
+                    if (kr.yMin < ar.yMax && kr.yMax > ar.yMin)
+                        Assert.GreaterOrEqual(ar.xMin - kr.xMax, 8f, $"texto {scale}: entre «{t.text}» y su accion queda aire");
+                }
+                Assert.LessOrEqual(t.preferredWidth, k.rect.width, $"el nombre «{t.text}» entra en su tecla");
+                Assert.GreaterOrEqual(Contrast(img.sprite ? KeycapFace * img.color : img.color, t.color), 4.5f, $"«{t.text}» se lee sobre su tecla");
+            }
+            // a la derecha de las tarjetas (debajo achicaba toda la pagina) y dentro de la pantalla
+            static Rect World(RectTransform r) { var c = new Vector3[4]; r.GetWorldCorners(c); return Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y); }
+            var pr = World(box);
+            foreach (var key in new[] { "tutorial.grab", "tutorial.watch", "tutorial.move" })
+            {
+                var card = World((RectTransform)GameObject.Find(key).transform);
+                Assert.Greater(pr.xMin, card.xMax, $"el panel queda a la derecha de la tarjeta {key}");
+            }
+            var screen = World((RectTransform)box.GetComponentInParent<Canvas>().transform);
+            Assert.LessOrEqual(pr.xMax, screen.xMax + 0.5f, $"el panel {pr} entra en la pantalla {screen}");
+        }
+
         /// Sesion 25: los campos de texto (IP, puerto, codigo de sala, nombre) escribian en crema sobre la tecla clara del kit,
         /// cuya cara es del mismo crema: el texto no se veia. Cada campo de cada pagina contrasta al menos 4,5:1 con su fondo.
         [UnityTest]
@@ -40,8 +117,7 @@ namespace UncleExtraction.Tests
         {
             yield return OpenMenu();
             var menu = Object.FindAnyObjectByType<FrontendMenu>(); Assert.IsNotNull(menu);
-            var keycapFace = new Color(243f / 255f, 231f / 255f, 207f / 255f); // centro de Art/UI/Sprites/keycap.png
-            static float Lum(Color c) { float L(float v) => v <= 0.03928f ? v / 12.92f : Mathf.Pow((v + 0.055f) / 1.055f, 2.4f); return 0.2126f * L(c.r) + 0.7152f * L(c.g) + 0.0722f * L(c.b); }
+            var keycapFace = KeycapFace;
             int seen = 0;
             foreach (var page in new[] { FrontendMenu.Page.Friends, FrontendMenu.Page.Lan, FrontendMenu.Page.Options })
             {
@@ -52,7 +128,7 @@ namespace UncleExtraction.Tests
                 {
                     var box = (Image)f.targetGraphic;
                     Color bg = box.sprite ? keycapFace * box.color : box.color, ink = f.textComponent.color;
-                    float a = Lum(bg), b = Lum(ink), ratio = (Mathf.Max(a, b) + 0.05f) / (Mathf.Min(a, b) + 0.05f);
+                    float ratio = Contrast(bg, ink);
                     Assert.GreaterOrEqual(ratio, 4.5f, $"{page}/{f.transform.parent.name}: texto {ink} sobre {bg} contrasta {ratio:0.0}:1");
                     seen++;
                 }
