@@ -1,5 +1,29 @@
 # Estado del proyecto
 
+## Sesión 25 · auditoría de interfaz de la build nueva y textos del parte · rama `claude/s25-auditoria-ui`
+
+Sobre `main` `9ee9dd9` (PR #57 fusionada).
+
+- **`ui_audit.ps1 -Build <carpeta>`:** antes la auditoría solo podía revisar `Builds\UncleExtraction`, la build de referencia, que no se pisa. Ahora recibe la carpeta. El valor por defecto sigue siendo la de referencia, y el preflight revisa la build elegida.
+- **Auditoría sobre una build limpia de este código** (`UncleExtraction_S25U`, commit `83865af`, en español): PASS en las 15 variantes (720p, 1080p, 21:9, 16:10 y 4:3, con texto al 100/125/150 %). Ningún texto fuera de pantalla, recortado, encimado ni tapado.
+- **Revisión a ojo de las capturas** (720p con texto al 150 %, y 1080p al 100 %). Lo que la auditoría automática no ve:
+  - El parte decía «El tío: 1 ataques (0 frenados) y 0 golpes.», y en inglés «1 attacks». Ahora cada cantidad concuerda con su sustantivo («1 ataque», «1 golpe», «1 frenado»; «1 attack», «1 hit»). Lo mismo en los destacados: «1 levantada», «2 golpes frenados». Los frenados solo aparecen si hubo alguno. Esto usa `Loc.Count(clave, n)` con claves `_one` y `_other`.
+  - Cuando algo tapaba la puerta de la camioneta, el aviso mostraba el nombre interno del objeto: «Transport_Cart bloquea la puerta», también en inglés. Ahora viaja una clave (`object.cart`, `object.glass` u `object.thing`) que cada jugador traduce: «El carrito bloquea la puerta» o «The cart is blocking the van door». El bot reconoce el aviso por la clave nueva.
+  - La pantalla de prueba de marcadores de la auditoría usaba el nombre guardado («Jugador 1»), no el que se muestra. Ahora usa el que se muestra.
+- **Nuevas pruebas en EditMode:** `VanDoorMessageTests` (carrito, vaso y objeto cualquiera en los dos idiomas) y dos en `ReportStyleTests` (concordancia del renglón del tío y de los destacados).
+
+| Comprobación | Resultado |
+| --- | --- |
+| Auditoría de interfaz (`UncleExtraction_S25U`, español, 15 variantes) | PASS 15/15, 0 problemas |
+| EditMode | PASS 103/104 (9 pruebas nuevas) |
+| PlayMode completo | PASS 355/366, 0 fallas |
+| Materiales tras PlayMode | 0 reescritos |
+| Bot sin gráficos (build `UncleExtraction_S25U2`) | PASS: bar 25,4 s arrastre y 37,0 s carrito; laboratorio 56,5 s y 30,5 s; sin excepciones |
+| Red en dos procesos sin ventana (localhost) | PASS: anfitrión en Success a los 18,4 s, 0 excepciones en los dos procesos |
+| Parte final con ventana, español e inglés | «El tío: 2 ataques y 1 golpe.» y «The uncle: 4 attacks, 4 hits.» ([captura](docs/capturas/sesion25/parte_plurales.jpg)) |
+
+- **Queda sin cambiar:** el destacado «Desenganchador: Jugador 1 (1)» muestra la cantidad sin sustantivo, igual que antes. Se entiende, pero podría decir «1 mano».
+
 ## Sesión 25 · el bot de carrito ya no se queda quieto con el asa en el borde del alcance · rama `claude/s25-bot-borde-alcance`
 
 Sobre `main` `c287f14` (PR #56 fusionado). Es el pendiente que dejó la ciudad: la falla intermitente de `SoloAttempt_Cart_Normal_Succeeds`.
