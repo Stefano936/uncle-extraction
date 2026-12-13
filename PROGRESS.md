@@ -1,5 +1,29 @@
 # Estado del proyecto
 
+## Sesión 25 · los faroles de la ciudad alumbran la vereda · rama `claude/s25-faroles`
+
+Sobre `main` `a7e7d42` (PR #58 fusionada).
+
+- **Antes:** los seis faroles que trajo la ciudad solo tenían la luminaria encendida, y la calle seguía oscura debajo.
+- **Ahora:** cada farol tiene un foco hacia abajo, igual al de la vereda del bar (`BarDressing`, `Street_Light`): sodio, intensidad 13 y apertura de 105°. Tiene un alcance un poco menor (11 m en vez de 12) y no da sombra, así que seis luces más en Forward+ cuestan poco. Quedan sobre el cordón, en x = ±19, ±33 y ±47, fuera de la calle jugable. Deja un charco cálido en la vereda y en el borde de la calle ([antes y ahora](docs/capturas/sesion25/faroles.jpg)).
+- **Escena** regenerada con `BarShell.UpdateScene` y comparada con HEAD: solo 6 objetos `City_Lamp_Light` nuevos (GameObject, Transform y Light). No cambió ninguna posición, rotación, escala, collider ni intensidad de luz anterior.
+- **Prueba nueva** (PlayMode) `CityBackdropTests.CityLamps_LightTheSidewalk_LikeTheBarLamp_WithoutShadows`: seis focos en esas posiciones, hacia abajo, sin sombra, sobre el borde de la calle, con el mismo color e intensidad que el farol del bar y sin superar su alcance.
+
+| Comprobación | Resultado |
+| --- | --- |
+| EditMode | PASS 103/104 |
+| PlayMode completo | PASS 356/367, 0 fallas; la prueba nueva de los faroles da PASS |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Bot sin gráficos (build `UncleExtraction_S25F2`, commit `2d1bca7`) | bar: PASS, arrastre 22,1 s y carrito 33,4 s. Laboratorio: carrito PASS en 50,3 s; arrastre **FAIL (TIMEOUT a los 645 s)**, y después **PASS 5/5** (15,6–37,5 s) |
+| Red en dos procesos sin ventana (localhost) | PASS: anfitrión en Success a los 47,1 s, 0 excepciones en los dos procesos |
+| Rendimiento sin vsync, RTX, calidad alta (S25U2 sin faroles → S25F2) | 403 / 383 → 392 / 380 fps; GPU 2,22 / 2,37 → 2,30 / 2,41 ms (+0,04 a 0,08 ms) |
+| Rendimiento sin vsync, Iris Xe, calidad baja | 234,6 / 235,6 → 234,4 / 235,0 fps; GPU 3,55 ms en las dos |
+
+- **El TIMEOUT del arrastre en el laboratorio no viene de este cambio:** la rama no toca el laboratorio ni el código del juego, solo la escena del bar. Queda como intermitente conocido del bot (1 de 6 corridas):
+  - El bot arrastró al tío **de pie** desde el antebrazo y el hombro hasta la abertura trasera de la camioneta. El tío quedó con la pelvis en z ≈ −9,0, justo afuera de la abertura (−9,25), y a 1,21 m de altura.
+  - El jugador quedó adentro, en z ≈ −10,75, tirando hacia la cabina. El tío nunca entró: «trabado… se corre de costado» cada 5–10 s y «QUIETO 15 s» 22 veces, durante 600 s.
+  - Probablemente el tío de pie no pasa por la abertura y el bot no tiene un plan para eso, como esperar a que caiga o tomarlo de los tobillos. Es lo próximo a revisar (registro: `.local-setup/logs/s25f/headless_PhysicsLab_drag.log`).
+
 ## Sesión 25 · auditoría de interfaz de la build nueva y textos del parte · rama `claude/s25-auditoria-ui`
 
 Sobre `main` `9ee9dd9` (PR #57 fusionada).
