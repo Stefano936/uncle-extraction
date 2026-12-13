@@ -158,6 +158,9 @@ namespace UncleExtraction
         {
             string p = Path(id);
             if (p.StartsWith("<Mouse>/")) { string k = "input.mouse_" + p.Substring(8); if (Loc.Has(k)) return Loc.T(k); }
+            // sesion 25: teclas especiales con nombre propio y corto. El de Windows depende del idioma del sistema, no del juego
+            // («Mayusculas» sin tilde tambien en ingles, «Barra Espaciadora» que obligaba a achicar el boton de Opciones)
+            if (p.StartsWith("<Keyboard>/")) { string k = "input.key_" + p.Substring(11); if (Loc.Has(k)) return Loc.T(k); }
 #if UE_INPUT_SYSTEM
             var c = Control(p); if (c != null) return c.displayName;
 #endif

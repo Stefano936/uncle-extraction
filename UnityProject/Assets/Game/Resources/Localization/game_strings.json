@@ -438,6 +438,66 @@
    "es_UY": "Botón 5"
   },
   {
+   "key": "input.key_leftShift",
+   "en": "Shift",
+   "es_UY": "Mayús"
+  },
+  {
+   "key": "input.key_rightShift",
+   "en": "Right Shift",
+   "es_UY": "Mayús der."
+  },
+  {
+   "key": "input.key_leftCtrl",
+   "en": "Ctrl",
+   "es_UY": "Ctrl"
+  },
+  {
+   "key": "input.key_rightCtrl",
+   "en": "Right Ctrl",
+   "es_UY": "Ctrl der."
+  },
+  {
+   "key": "input.key_leftAlt",
+   "en": "Alt",
+   "es_UY": "Alt"
+  },
+  {
+   "key": "input.key_rightAlt",
+   "en": "AltGr",
+   "es_UY": "Alt Gr"
+  },
+  {
+   "key": "input.key_space",
+   "en": "Space",
+   "es_UY": "Espacio"
+  },
+  {
+   "key": "input.key_tab",
+   "en": "Tab",
+   "es_UY": "Tab"
+  },
+  {
+   "key": "input.key_enter",
+   "en": "Enter",
+   "es_UY": "Enter"
+  },
+  {
+   "key": "input.key_escape",
+   "en": "Esc",
+   "es_UY": "Esc"
+  },
+  {
+   "key": "input.key_backspace",
+   "en": "Backspace",
+   "es_UY": "Retroceso"
+  },
+  {
+   "key": "input.key_capsLock",
+   "en": "Caps Lock",
+   "es_UY": "Bloq Mayús"
+  },
+  {
    "key": "dialogue.uncle",
    "en": "UNCLE",
    "es_UY": "TÍO"

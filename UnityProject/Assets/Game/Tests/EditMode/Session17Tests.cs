@@ -65,6 +65,29 @@ namespace UncleExtraction.Tests
             Assert.AreNotEqual("LT", InputBindings.Display(Act.GrabLeft), "con teclado y raton vuelve a la asignacion");
         }
 
+        /// Sesion 25: las teclas especiales llevan nombre propio en el idioma del juego. Antes salia el de Windows: «Mayusculas»
+        /// sin tilde aun con el juego en ingles, y «Barra Espaciadora», que no entraba en el boton de Opciones.
+        [Test] public void SpecialKeys_HaveShortNamesInTheGameLanguage()
+        {
+            string lang0 = Loc.Language;
+            InputBindings.ResetAll();
+            try
+            {
+                Loc.SetLanguage(Loc.EsUY);
+                Assert.AreEqual("Mayús", InputBindings.Display(Act.Effort)); Assert.AreEqual("Espacio", InputBindings.Display(Act.Dodge)); Assert.AreEqual("Ctrl", InputBindings.Display(Act.Crouch));
+                Assert.AreEqual("Clic izq.", InputBindings.Display(Act.GrabLeft), "el raton sigue con sus nombres");
+                Loc.SetLanguage(Loc.En);
+                Assert.AreEqual("Shift", InputBindings.Display(Act.Effort)); Assert.AreEqual("Space", InputBindings.Display(Act.Dodge)); Assert.AreEqual("Ctrl", InputBindings.Display(Act.Crouch));
+                foreach (var k in new[] { "leftShift", "rightShift", "leftCtrl", "rightCtrl", "leftAlt", "rightAlt", "space", "tab", "enter", "escape", "backspace", "capsLock" })
+                    foreach (var l in new[] { Loc.En, Loc.EsUY })
+                    {
+                        Loc.SetLanguage(l);
+                        Assert.IsTrue(Loc.Has("input.key_" + k), k); Assert.LessOrEqual(Loc.T("input.key_" + k).Length, 11, $"{k} ({l}): nombre corto para la tecla");
+                    }
+            }
+            finally { Loc.SetLanguage(lang0); InputBindings.ResetAll(); }
+        }
+
         /// Sesion 20: regenerar escenas (UiKitImporter) pisaba los catalogos con la fuente del kit y borraba textos del juego.
         [Test] public void Catalogs_KeepGameOwnedLines()
         {
