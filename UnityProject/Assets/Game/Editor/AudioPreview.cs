@@ -31,6 +31,10 @@ namespace UncleExtraction.EditorTools
                 for (int v = 0; v < 3; v++) { var c = SfxSynth.Get($"step_{f}_{v}"); var x = new float[c.samples]; c.GetData(x, 0); steps.AddRange(x); steps.AddRange(new float[SfxSynth.Rate / 3]); }
             var sc = SfxSynth.Get("drag_scrape"); var y = new float[sc.samples]; sc.GetData(y, 0); steps.AddRange(y); steps.AddRange(y);
             Write(Path.Combine(dir, "pasos_y_arrastre.wav"), steps.ToArray(), SfxSynth.Rate);
+            // balbuceo del tio: cinco lineas del catalogo, con el largo de su texto en castellano
+            var bab = new System.Collections.Generic.List<float>();
+            foreach (var l in UncleDialogue.Load().FindAll(x => x.speaker == "uncle").GetRange(0, 5)) { bab.AddRange(UncleBabble.Render(l.id, UncleBabble.Syllables(l.es.Length))); bab.AddRange(new float[UncleBabble.Rate / 2]); }
+            Write(Path.Combine(dir, "balbuceo_tio.wav"), bab.ToArray(), UncleBabble.Rate);
             Debug.Log($"[AudioPreview] WAV en {dir}");
         }
 

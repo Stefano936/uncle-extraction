@@ -1,5 +1,27 @@
 # Estado del proyecto
 
+## Sesión 25 · el tío balbucea cuando habla · rama `claude/s25-balbuceo`
+
+Sobre `main` `5e28254` (PR #48 fusionado).
+
+- **`UncleBabble`** (solo presentación y local). Las líneas del tío eran solo subtítulos: el catálogo no tiene voz grabada (`NOT_RECORDED`) y la voz final necesita un actor. Ahora, cuando dice algo, balbucea desde la cabeza, en 3D: un murmullo de borracho que no forma palabras.
+  - **Síntesis por formantes:** pulso de garganta Rosenberg y cuatro resonadores en cascada (Klatt) que se deslizan entre cinco vocales.
+  - **El tono** es grave, baja a lo largo de la frase, tiene acentos y se bambolea; hay vocales estiradas, algún hipo y algunas consonantes de ruido.
+  - **Duración:** depende del largo del texto (de 3 a 12 sílabas). Cada línea suena siempre igual, porque la semilla sale del id.
+  - **Preparación de un ataque:** baja a 0,4 (de 0,6) para no tapar el aviso.
+  - **Otros personajes:** las líneas del cantinero no se balbucean.
+
+  Medido sobre cinco líneas: 91 % de la energía por debajo de 1 kHz y 6,7 % entre 1 y 3 kHz (voz apagada, sin siseo). `-ueNoBabble` lo apaga; `AudioPreview` exporta `balbuceo_tio.wav`.
+- **Error de prueba encontrado y corregido.** La prueba de PlayMode tomaba el tío y el diálogo de la escena anterior: `SceneManager.LoadScene` surte efecto en el cuadro siguiente. Falló en la tanda completa (por la escena que dejaba la clase anterior) y pasó sola. Ahora espera un cuadro y comprueba que el tío es de la escena activa. Se reprodujo con `AttackSignalTests` + `BabblePlayTests`: falla antes de corregir y pasa después (103/103).
+
+| Comprobación | Resultado |
+| --- | --- |
+| EditMode | PASS 88/89 (1 omitida), con `BabbleTests`: voz silábica (cruces por cero, cortes entre sílabas), largo según el texto, determinista y distinta por línea |
+| PlayMode completo | 348/360 con 1 FAIL: la prueba nueva, por el error de arriba. Corregida; `AttackSignalTests` + `BabblePlayTests` PASS 103/103 |
+| Bot sin gráficos (build `UncleExtraction_S25B`) | PASS: arrastre 29,2 s y carrito 40,3 s, sin excepciones; 16 líneas de diálogo por ronda |
+| Red en dos procesos sin ventana (localhost, misma build) | PASS: anfitrión e invitado en Success a los 17,1 s, convergencia 0,00 s, 0 excepciones en ambos (pasos, balbuceo y cámara activos en el invitado) |
+| Materiales tras PlayMode | 54 reescritos; restaurados |
+
 ## Sesión 25 · pasos y arrastre · rama `claude/s25-pasos`
 
 Sobre `main` `7c53517` (PR #47 fusionado).

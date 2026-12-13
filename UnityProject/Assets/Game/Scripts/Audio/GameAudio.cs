@@ -217,8 +217,11 @@ namespace UncleExtraction
         float nextStepsScan;
         void WireFootsteps()
         {
-            if (Time.unscaledTime < nextStepsScan || !Footsteps.Enabled) return;
+            if (Time.unscaledTime < nextStepsScan) return;
             nextStepsScan = Time.unscaledTime + 0.5f;
+            // el tio balbucea cuando dice algo (sus lineas no tienen voz grabada)
+            if (body && UncleBabble.Enabled && !body.GetComponent<UncleBabble>()) body.gameObject.AddComponent<UncleBabble>();
+            if (!Footsteps.Enabled) return;
             foreach (var pm in PlayerMotor.All)
             {
                 if (!pm || pm.GetComponent<Footsteps>()) continue;
