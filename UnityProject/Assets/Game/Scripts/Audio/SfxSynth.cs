@@ -11,7 +11,8 @@ namespace UncleExtraction
     {
         public const int Rate = 44100;
         static readonly Dictionary<string, AudioClip> cache = new Dictionary<string, AudioClip>();
-        public static readonly string[] Ids = { "grab", "release", "release_neutral", "impact", "whoosh", "cue_slap", "cue_push", "cue_kick", "cue_shake", "van_close", "door_creak", "success", "timeout", "ui", "ping", "grab_try", "slip", "strain", "cart_roll", "cart_bump", "latch", "ambience", "win_sting", "clink", "glass_crash", "bell", "grab_reject", "grab_far", "van_blocked" };
+        public static readonly string[] Ids = { "grab", "release", "release_neutral", "impact", "whoosh", "cue_slap", "cue_push", "cue_kick", "cue_shake", "van_close", "door_creak", "success", "timeout", "ui", "ping", "grab_try", "slip", "strain", "cart_roll", "cart_bump", "latch", "ambience", "win_sting", "clink", "glass_crash", "bell", "grab_reject", "grab_far", "van_blocked",
+            "step_tile_0", "step_tile_1", "step_tile_2", "step_street_0", "step_street_1", "step_street_2", "step_van_0", "step_van_1", "step_van_2", "drag_scrape" };
 
         public static AudioClip Get(string id)
         {
@@ -31,6 +32,9 @@ namespace UncleExtraction
             var rng = new System.Random(id.GetHashCode());
             float N() => (float)(rng.NextDouble() * 2.0 - 1.0);
             float[] b; float lp = 0f;
+            // ---- sesion 25: pasos (tres variantes por piso; la semilla sale del id) y raspado del arrastre ----
+            if (id.StartsWith("step_")) return Step(id.Substring(5, id.LastIndexOf('_') - 5), rng);
+            if (id == "drag_scrape") return DragScrape(rng);
             switch (id)
             {
                 case "grab":   // tela que se tensa: ruido filtrado corto
@@ -104,6 +108,56 @@ namespace UncleExtraction
                 default: b = Tones(new[] { 1000f }, 0.03f, 0f); break;                               // ui
             }
             return b;
+        }
+
+        /// Un paso: golpe del taco (y apoyo de la punta) mas lo que suena el piso, con cuerpo en los medios (en un parlante
+        /// chico un golpe grave solo no se oye). Baldosa: chasquido seco. Vereda: arenilla. Camioneta: madera hueca.
+        static float[] Step(string floor, System.Random rng)
+        {
+            float N() => (float)(rng.NextDouble() * 2.0 - 1.0);
+            float jit = 1f + 0.07f * N(), toeAt = 0.042f + 0.012f * (float)rng.NextDouble();
+            var b = Buf(floor == "van" ? 0.3f : 0.2f); float hi = 0f, lo = 0f, last = 0f, ph = 0f, ph2 = 0f;
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = i / (float)Rate, toe = t - toeAt;
+                float n = N(); hi += 0.435f * (n - hi); lo += 0.095f * (n - lo); float band = hi - lo;   // ~700 Hz a 4 kHz
+                float spark = hi - last; last = hi;
+                float f = 112f * jit * (1f + 0.5f * Mathf.Exp(-60f * t)); ph += 2f * Mathf.PI * f / Rate;
+                float thump = (Mathf.Sin(ph) + 0.35f * Mathf.Sin(2.4f * ph) * Mathf.Exp(-40f * t)) * Mathf.Exp(-45f * t) * 0.42f
+                            + (toe > 0f ? Mathf.Sin(ph * 1.3f) * Mathf.Exp(-55f * toe) * 0.18f : 0f);
+                float v;
+                if (floor == "tile")
+                    v = thump + band * (Mathf.Exp(-110f * t) * 1.5f + (toe > 0f ? Mathf.Exp(-140f * toe) * 0.75f : 0f)) + spark * Mathf.Exp(-260f * t) * 0.3f;
+                else if (floor == "street")
+                    v = thump * 0.9f + band * (Mathf.Exp(-42f * t) * 0.75f + (toe > 0f ? Mathf.Exp(-28f * toe) * 0.45f : 0f)) * (0.45f + 0.55f * Mathf.Abs(N()))
+                        + spark * Mathf.Exp(-70f * t) * 0.15f;
+                else
+                {   // madera hueca: dos modos de la caja y el golpe en los medios
+                    ph2 += 2f * Mathf.PI * 205f * jit / Rate;
+                    v = thump * 1.1f + Mathf.Sin(ph2) * Mathf.Exp(-22f * t) * 0.34f + Mathf.Sin(ph2 * 2.07f) * Mathf.Exp(-30f * t) * 0.22f
+                        + band * Mathf.Exp(-85f * t) * 0.9f + (toe > 0f ? Mathf.Sin(ph2 * 1.1f) * Mathf.Exp(-40f * toe) * 0.14f : 0f);
+                }
+                b[i] = v * Mathf.Clamp01(t / 0.0015f) * Mathf.Clamp01((b.Length - i) / 400f);
+            }
+            return b;
+        }
+
+        /// Cuerpo arrastrado por el piso: tela y suelas que rozan a tirones (medios, no siseo). Bucle de 2 s sin costura.
+        static float[] DragScrape(System.Random rng)
+        {
+            float N() => (float)(rng.NextDouble() * 2.0 - 1.0);
+            const float len = 2f, fade = 0.4f; var b = Buf(len + fade); int n = (int)(len * Rate), f = (int)(fade * Rate);
+            float hi = 0f, hi2 = 0f, lo = 0f;
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = i / (float)Rate, x = N();
+                hi += 0.3f * (x - hi); hi2 += 0.3f * (hi - hi2); lo += 0.042f * (x - lo);   // ~300 Hz a 2,5 kHz
+                // tirones irregulares pero periodicos en 2 s (frecuencias multiplos de 0,5 Hz)
+                float grain = 0.55f + 0.25f * Mathf.Sin(2f * Mathf.PI * 3f * t) + 0.15f * Mathf.Sin(2f * Mathf.PI * 7.5f * t + 1.3f) + 0.1f * Mathf.Sin(2f * Mathf.PI * 11.5f * t + 0.4f);
+                b[i] = (hi2 - lo) * grain * 2.6f;
+            }
+            for (int i = 0; i < f; i++) { float w = i / (float)f * Mathf.PI * 0.5f; b[i] = b[i] * Mathf.Sin(w) + b[n + i] * Mathf.Cos(w); }
+            var o = new float[n]; System.Array.Copy(b, o, n); return o;
         }
 
         static float[] Tones(float[] f, float each, float gap)

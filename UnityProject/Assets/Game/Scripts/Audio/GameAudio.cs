@@ -213,9 +213,29 @@ namespace UncleExtraction
         }
         void Count(string id) { Played.TryGetValue(id, out int n); Played[id] = n + 1; }
 
+        /// Sesion 25: pasos de cada jugador (el propio mas bajo y cerca) y del tio (pesado; raspa si lo arrastran).
+        float nextStepsScan;
+        void WireFootsteps()
+        {
+            if (Time.unscaledTime < nextStepsScan || !Footsteps.Enabled) return;
+            nextStepsScan = Time.unscaledTime + 0.5f;
+            foreach (var pm in PlayerMotor.All)
+            {
+                if (!pm || pm.GetComponent<Footsteps>()) continue;
+                var m = pm; var f = Footsteps.Attach(m.gameObject, 1f, m.IsOwner);
+                f.walking = () => m && m.State != PlayerState.Fallen; f.gain = () => m && m.Crouching ? 0.45f : 1f;
+            }
+            if (body && body.pelvis && !body.GetComponent<Footsteps>())
+            {
+                var nb = body; var f = Footsteps.Attach(nb.gameObject, 1.6f, false, nb.pelvis);
+                f.walking = () => nb && nb.Posture == NpcPosture.Upright; f.dragged = () => nb && nb.Posture == NpcPosture.Fallen;
+            }
+        }
+
         void Update()
         {
             LoopSources();
+            WireFootsteps();
             if (npc && body)
             {
                 var st = npc.State;
