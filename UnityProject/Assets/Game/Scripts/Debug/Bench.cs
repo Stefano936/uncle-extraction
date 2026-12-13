@@ -61,7 +61,7 @@ namespace UncleExtraction
             while (LevelLayout.Current == null || PlayerControls.Local == null || Camera.main == null) yield return null;
             var npc = FindAnyObjectByType<NpcBrain>(); if (npc) npc.brainEnabled = false;   // escena estable entre corridas
             var motor = FindAnyObjectByType<PlayerMotor>(); if (motor) motor.enabled = false;
-            var cam = Camera.main; cam.transform.SetParent(null, true);
+            var cam = Camera.main; CameraFeel.FreeCamera(cam); // sin la sacudida, que pisaba la vista (sesion 25)
             Debug.Log($"[Bench] condiciones {Conditions()}");
             cam.transform.SetPositionAndRotation(Views[0].pos, Quaternion.LookRotation(Views[0].look - Views[0].pos));
             float t0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - t0 < warmup) yield return null; // calentamiento: no se mide

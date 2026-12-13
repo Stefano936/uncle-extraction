@@ -81,7 +81,7 @@ namespace UncleExtraction
             float t0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - t0 < 2.5f) yield return null;
             // se usa la camara del jugador (con su posproceso), separada del cuerpo
             var cam = Camera.main; if (!cam) yield break;
-            var camGo = cam.gameObject; camGo.transform.SetParent(null, true);
+            var camGo = cam.gameObject; CameraFeel.FreeCamera(cam);
             var motor = FindAnyObjectByType<PlayerMotor>(); if (motor) motor.enabled = false;
             cam.fieldOfView = 70f;
             foreach (var r in camGo.GetComponentsInChildren<Renderer>()) r.enabled = false; // manos del jugador
