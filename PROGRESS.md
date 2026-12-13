@@ -1,5 +1,23 @@
 # Estado del proyecto
 
+## Sesión 25 · el reloj del HUD se lee sobre el techo claro · rama `claude/s25-reloj-hud`
+
+Sobre `main` `4d4d399` (PR #63 fusionada).
+
+- **Antes:** con el HUD contextual (el de fábrica), el reloj de la ronda va sin caja y en gris. Sobre el techo de chapa claro del bar casi desaparecía: contraste de ≈ 1,4:1 ([antes y ahora](docs/capturas/sesion25/reloj_hud.jpg)).
+- **Ahora:** cuando no tiene caja, lleva un borde oscuro. El HUD detallado y los últimos 30 s conservan la caja y no lo necesitan.
+- **Prueba nueva** (PlayMode) `UiTests.Hud_BareTimer_HasADarkEdge`:
+  - Contextual: sin caja y con borde oscuro.
+  - Detallado: con caja y sin borde.
+
+| Comprobación | Resultado |
+| --- | --- |
+| PlayMode de interfaz, flujo y parte (`UiTests`, `GameFlowTests`, `Session17PlayTests`) | PASS 11/11; la prueba nueva da PASS |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Auditoría de interfaz (`ui_audit.ps1 -Build UncleExtraction_S25T -Lang es_UY`, commit `a72563c`) | PASS 15/15, 0 problemas |
+| Captura del HUD a 1080p y 720p, antes y ahora | El reloj sin caja se lee sobre el techo de chapa |
+| EditMode, PlayMode completo, bots, red y rendimiento | NOT_RUN: el cambio es un borde de texto del HUD, sin física, red ni escena |
+
 ## Sesión 25 · el parte final con jerarquía: reconocimientos destacados · rama `claude/s25-parte-jerarquia`
 
 Sobre `main` `8218af3` (PR #62 fusionada).
