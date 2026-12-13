@@ -1,5 +1,26 @@
 # Estado del proyecto
 
+## Sesión 25 · pasos y arrastre · rama `claude/s25-pasos`
+
+Sobre `main` `7c53517` (PR #47 fusionado).
+
+- **`Footsteps`** (solo presentación y local en cada par). Antes nadie hacía ruido al caminar. Ahora:
+  - cada jugador y el tío pisan según el piso: baldosa en el bar (taco seco), vereda (arenilla) o la caja de la camioneta (madera hueca);
+  - hay tres variantes por piso, con tono al azar;
+  - el tío pisa más grave, más fuerte y con pasos más cortos;
+  - el jugador propio se oye más bajo y, agachado, todavía más bajo;
+  - al tío tirado y arrastrado se le oye un raspado en bucle, con volumen y tono según la velocidad. En el carrito no raspa.
+
+  Cuentan la distancia recorrida por la posición que ya se ve (replicada); no agregan nada a la red. Cada personaje tiene su propia fuente, así que los pasos no le roban la fuente a un aviso de ataque. `-ueNoSteps` los apaga.
+- Sintetizados en `SfxSynth` (`step_tile|street|van_0..2`, `drag_scrape`). Se escuchan juntos en `.local-setup/audio/pasos_y_arrastre.wav` (exportación de audio). Medido: cada paso tiene entre 25 y 35 % de energía por encima de 500 Hz (se oye en parlantes chicos); el raspado concentra el 55 % entre 500 Hz y 2 kHz (roce, no siseo).
+
+| Comprobación | Resultado |
+| --- | --- |
+| EditMode | PASS 87/88 (1 omitida); `Sfx_AllClipsAudible` cubre los 10 sonidos nuevos |
+| PlayMode completo (con `FootstepsTests`) | PASS 348/359 (11 omitidas), sin fallas. La prueba nueva controla que el jugador local y el tío tienen pasos y que el tío pisa más pesado. También clasifica el piso (salón, vereda, caja de la camioneta) y comprueba que caminar 6 m da entre 4 y 12 pasos, que sin caminar no hay pasos y que arrastrado raspa y no pisa |
+| Bot sin gráficos (build `UncleExtraction_S25P`) | PASS: arrastre 21,0 s y carrito 47,1 s, sin excepciones |
+| Materiales tras PlayMode | 54 reescritos; restaurados |
+
 ## Sesión 25 · los golpes se sienten en la vista · rama `claude/s25-camara`
 
 Sobre `main` `b42e545` (PR #46 fusionado).

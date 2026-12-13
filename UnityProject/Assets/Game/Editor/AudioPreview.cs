@@ -25,6 +25,12 @@ namespace UncleExtraction.EditorTools
             Write(Path.Combine(dir, "rocola.wav"), JukeboxSynth.Render(), JukeboxSynth.Rate);
             var amb = SfxSynth.Get("ambience"); var d = new float[amb.samples]; amb.GetData(d, 0);
             Write(Path.Combine(dir, "ambiente_bar.wav"), d, SfxSynth.Rate);
+            // pasos (baldosa, vereda, camioneta; tres variantes cada uno) separados por silencio, y el raspado del arrastre
+            var steps = new System.Collections.Generic.List<float>();
+            foreach (var f in new[] { "tile", "street", "van" })
+                for (int v = 0; v < 3; v++) { var c = SfxSynth.Get($"step_{f}_{v}"); var x = new float[c.samples]; c.GetData(x, 0); steps.AddRange(x); steps.AddRange(new float[SfxSynth.Rate / 3]); }
+            var sc = SfxSynth.Get("drag_scrape"); var y = new float[sc.samples]; sc.GetData(y, 0); steps.AddRange(y); steps.AddRange(y);
+            Write(Path.Combine(dir, "pasos_y_arrastre.wav"), steps.ToArray(), SfxSynth.Rate);
             Debug.Log($"[AudioPreview] WAV en {dir}");
         }
 
