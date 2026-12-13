@@ -1,5 +1,42 @@
 # Estado del proyecto
 
+## Sesión 25 · la ciudad sigue más allá de la cuadra del bar · rama `claude/s25-ciudad`
+
+Sobre `main` `77c4d96` (PR #55 fusionado). Con las vistas fijas corregidas se vio el problema visual más grande que quedaba: desde la vereda y la camioneta, el mundo terminaba en x = ±17,6. Después del último local se veía la parte de abajo del cielo, sin piso ni edificios.
+
+- **Las dos cuadras siguen** hasta x ±57 (`BarShell.City`, determinista con semilla fija):
+  - edificios de ladrillo, revoque y ocre, de 5,5 a 12,5 m;
+  - parapeto y cornisa sobre los locales;
+  - en planta baja, persiana baja, vidriera encendida o puerta oscura;
+  - ventanas por piso: la mayoría oscuras, algunas con luz cálida, fría o el azul de una tele.
+- **La calle termina contra una cuadra de frente** en cada punta (x ±58).
+- **Silueta de ciudad lejana** detrás de la cuadra de enfrente, detrás del bar y a los costados (entre 42 y 96 m): edificios de 12 a 38 m, con ventanas sueltas encendidas y una baliza roja en los más altos. La niebla los apaga con la distancia.
+- **Piso, vereda, cordón, línea amarilla y faroles.**
+  - El asfalto y la vereda del bar siguen, con la misma densidad de textura que el piso y la vereda existentes, y el cordón y la línea amarilla continúan.
+  - Hay seis faroles sobre el cordón, cada 14 m, con solo la luminaria encendida (sin luz real).
+- **Costo y seguridad.**
+  - Todo va en 16 mallas, una por material, sin colisiones, sombras ni luces.
+  - Ningún vértice de edificio cae dentro de la calle jugable (|x| < 17,5, z entre −20,1 y −2,4), y el piso queda plano. Lo comprueba `CityBackdropTests`.
+  - La escena se actualizó con `BarShell.UpdateScene` (el camino del menú). Por nombres, solo se agregaron los 16 objetos `shell_city_*` y no se quitó nada.
+- **Tres materiales** (`Amb_Jukebox_Amber`, `Amb_Jukebox_Pink`, `Amb_Neon_Red`) cambian solo el canal alfa del color de emisión, que el shader no usa. Ahora coinciden con lo que escribe el generador; en la PR #50 los RGB se habían ajustado a mano.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `CityBackdropTests` | PASS |
+| EditMode | PASS 94/95 |
+| PlayMode completo | 354/366, 11 omitidas, **1 FAIL intermitente**: `SoloAttempt_Cart_Normal_Succeeds` quedó «moviendo el carrito a un lugar abierto» junto a la puerta durante 300 s, sin moverse, con el tío de vuelta en la barra. Sola, en la misma rama: **PASS 3/3** (27,9, 31,8 y 57,7 s) |
+| Escena antes y después | Posiciones, rotaciones, escalas y tamaños de colisión idénticos; solo se suman los 16 objetos de la ciudad, en el origen. Cambia el orden interno de los objetos regenerados |
+| Materiales tras PlayMode | Solo los 3 de alfa de emisión, ya mencionados |
+| Bot sin gráficos (build `UncleExtraction_S25C`) | PASS: arrastre 29,8 s y carrito 55,3 s, sin excepciones |
+| Red en dos procesos sin ventana (localhost) | PASS: anfitrión en Success a los 20,0 s, 0 excepciones |
+| Banco, sin vsync, contra la misma build sin la ciudad (`S25H`) | GPU automática, calidad alta: 380–392 contra 388–408 fps (GPU +0,1 ms). Iris Xe, calidad baja: 236 contra 241–242 fps (GPU +0,1 ms) |
+
+**Pendiente (bot, no juego):** el autopiloto de carrito puede quedar trabado junto a la puerta: repite «moviendo el carrito a un lugar abierto» con movimiento nulo y nunca se rinde. Ya figuraba como intermitencia en PhysicsLab; ahora apareció también en el bar. Conviene que ese estado tenga un tiempo máximo y un plan alternativo, igual que los demás estados del bot.
+
+Captura: `docs/capturas/sesion25/ciudad.jpg`.
+- Arriba: la vereda antes (el mundo terminaba detrás del árbol) y después.
+- Abajo: la calle hacia el oeste y la cuadra de enfrente con la ciudad detrás.
+
 ## Sesión 25 · las vistas fijas vuelven a ser las pedidas: recorrido de capturas y banco de rendimiento · rama `claude/s25-herramientas-camara`
 
 Sobre `main` `4d0de87` (PR #54 fusionado).

@@ -37,6 +37,7 @@ namespace UncleExtraction.EditorTools
             VanCargo(env);
             VanBody(env);
             StreetBlock();
+            City(hx);
             Stains(hx, backZ, front);
             Lights(hx);
             Grade();
@@ -523,6 +524,106 @@ namespace UncleExtraction.EditorTools
             Wire(new Vector3(-6.2f, 3.25f, -3.1f), new Vector3(-10.4f, 5.7f, face + 0.1f), 1.15f);
             Wire(new Vector3(6.8f, 3.25f, -3.1f), new Vector3(10.4f, 6.1f, face + 0.1f), 0.8f);
             Wire(new Vector3(-17f, 5.6f, face + 0.12f), new Vector3(17.4f, 5.5f, face + 0.12f), 0.05f);
+        }
+
+        // ------------------------------------------------------------------ la ciudad sigue (sesion 25)
+        /// Desde la vereda y la camioneta, el mundo terminaba en x = +-17,6. Despues del ultimo local se veia la parte de abajo del
+        /// cielo, sin piso ni edificios. Ahora las dos cuadras siguen hasta x = +-57, la calle termina contra una cuadra de frente
+        /// en cada punta y detras asoma una silueta de edificios altos con algunas ventanas encendidas y balizas rojas.
+        /// Todo esta lejos del area jugable: sin colisiones, sin sombras ni luces, en pocas mallas (una por material). La niebla
+        /// lo apaga con la distancia.
+        static void City(float hx)
+        {
+            var rnd = new System.Random(25);
+            float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+            Material Asset(string n) => AssetDatabase.LoadAssetAtPath<Material>($"Assets/Game/Art/Materials/Bar/{n}.mat");
+            Batch Glow(string n, Color c, float e) => On("city_" + n, () => { var m = M("City_" + n, c * 0.35f, 0.5f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * e); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; EditorUtility.SetDirty(m); return m; });
+            var brick = On("city_brick", () => M("City_Brick", new Color(0.2f, 0.115f, 0.09f), 0.12f));
+            var stucco = On("city_stucco", () => M("City_Stucco", new Color(0.16f, 0.165f, 0.18f), 0.12f));
+            var ochre = On("city_ochre", () => M("City_Ochre", new Color(0.24f, 0.19f, 0.12f), 0.12f));
+            var far = On("city_far", () => M("City_Far", new Color(0.045f, 0.05f, 0.07f), 0.1f));
+            var warm = Glow("win_warm", new Color(1f, 0.72f, 0.42f), 1.5f);
+            var cold = Glow("win_cold", new Color(0.55f, 0.72f, 1f), 1.1f);
+            var tv = Glow("win_tv", new Color(0.4f, 0.55f, 1f), 0.8f);
+            var farLit = Glow("win_far", new Color(1f, 0.76f, 0.48f), 2.4f);
+            var beacon = Glow("beacon", new Color(1f, 0.08f, 0.05f), 3.5f);
+            var dark = On("city_win_dark", () => M("City_Win_Dark", new Color(0.03f, 0.035f, 0.05f), 0.85f));
+            var shutter = On("city_shutter", () => M("City_Shutter", new Color(0.19f, 0.19f, 0.2f), 0.3f, 0.6f));
+            var asphalt = On("city_asphalt", () => Asset("Asphalt") ?? M("City_Asphalt", new Color(0.12f, 0.12f, 0.13f), 0.32f));
+            var concrete = On("city_concrete", () => Asset("Concrete_Slabs") ?? M("City_Concrete", new Color(0.45f, 0.44f, 0.42f), 0.12f));
+            var curb = On("city_curb", () => Asset("Curb") ?? M("City_Curb", new Color(0.62f, 0.6f, 0.56f), 0.1f));
+            var paint = On("city_paint", () => Asset("Road_Paint") ?? M("City_Paint", new Color(0.85f, 0.72f, 0.25f), 0.3f));
+
+            // piso: un marco alrededor del suelo general (x +-15, z +-22), con la misma densidad de textura (asfalto cada 2 m)
+            void Ground(Batch b, float x0, float x1, float z0, float z1, float y, float sx, float sz)
+                => b.Quad(new Vector3(x0, y, z0), new Vector3(x1, y, z0), new Vector3(x1, y, z1), new Vector3(x0, y, z1), Vector3.up,
+                          new Vector2(x0 / sx, z0 / sz), new Vector2(x1 / sx, z0 / sz), new Vector2(x1 / sx, z1 / sz), new Vector2(x0 / sx, z1 / sz));
+            Ground(asphalt, -64f, -15f, -64f, 54f, -0.001f, 30f, 44f); Ground(asphalt, 15f, 64f, -64f, 54f, -0.001f, 30f, 44f);
+            Ground(asphalt, -15f, 15f, -64f, -22f, -0.001f, 30f, 44f); Ground(asphalt, -15f, 15f, 22f, 54f, -0.001f, 30f, 44f);
+            // la vereda del bar y su cordon siguen a los dos lados (la del frente del bar mide x +-7)
+            foreach (float s in new[] { -1f, 1f })
+            {
+                Ground(concrete, s > 0 ? 7f : -58f, s > 0 ? 58f : -7f, -8.5f, -2.5f, 0.02f, 14f, 6f);
+                curb.Box(new Vector3(s * 32.5f, 0.012f, -8.62f), new Vector3(51f, 0.026f, 0.25f), null, 0.004f);
+            }
+            for (float x = 16f; x < 58f; x += 3f) foreach (float s in new[] { -1f, 1f }) paint.Box(new Vector3(s > 0 ? x : -x - 1f, 0.006f, -16.8f), new Vector3(1.6f, 0.012f, 0.14f), null, 0.002f);
+            // faroles sobre el cordon, cada 14 m: solo la luminaria encendida (sin luz real), para que la calle tenga ritmo
+            var lamp = Glow("lamp", new Color(1f, 0.62f, 0.3f), 4f);
+            foreach (float s in new[] { -1f, 1f })
+                foreach (float x in new[] { 19f, 33f, 47f })
+                {
+                    var p = new Vector3(s * x, 0f, -8.25f);
+                    Iron.Cyl(p, p + Vector3.up * 4.4f, 0.06f, 8);
+                    Iron.Box(p + new Vector3(0f, 4.35f, -0.7f), new Vector3(0.07f, 0.07f, 1.5f), null, 0.004f);
+                    Iron.Box(p + new Vector3(0f, 4.31f, -1.35f), new Vector3(0.32f, 0.12f, 0.6f), null, 0.02f);
+                    lamp.Box(p + new Vector3(0f, 4.245f, -1.35f), new Vector3(0.2f, 0.02f, 0.42f), null, 0.004f);
+                }
+
+            // un edificio: pie del frente en 'foot', frente hacia 'n'; ventanas por piso, y abajo persiana o vidriera si da a la calle
+            void Building(Vector3 foot, Vector3 n, float w, float h, float d, Batch wall, bool near)
+            {
+                var rot = Quaternion.LookRotation(n); Vector3 right = Vector3.Cross(Vector3.up, n), up = Vector3.up;
+                wall.Box(foot - n * d * 0.5f + up * h * 0.5f, new Vector3(w, h, d), rot, near ? 0.03f : 0f);
+                if (near)
+                {
+                    wall.Box(foot - n * 0.15f + up * (h + 0.3f), new Vector3(w + 0.08f, 0.6f, 0.3f), rot, 0.02f); // parapeto
+                    wall.Box(foot + n * 0.07f + up * 3.05f, new Vector3(w, 0.14f, 0.16f), rot, 0.02f);         // cornisa sobre los locales
+                }
+                void Win(Batch b, float x, float y, float ww, float wh)
+                {
+                    var o = foot + n * 0.03f + right * x + up * y; var hw = right * ww * 0.5f;
+                    b.Quad(o - hw, o + hw, o + hw + up * wh, o - hw + up * wh, n, Vector2.zero, Vector2.right, Vector2.one, Vector2.up);
+                }
+                float fh = near ? 2.7f : 3.2f; int cols = Mathf.Max(1, Mathf.FloorToInt(w / (near ? 2.3f : 2.9f)));
+                for (int fl = 1; fl * fh + 1.9f < h; fl++)
+                    for (int c = 0; c < cols; c++)
+                    {
+                        int k = rnd.Next(100); float x = (c + 0.5f) / cols * w - w * 0.5f, y = fl * fh + 0.45f;
+                        if (near) Win(k < 15 ? warm : k < 20 ? cold : k < 23 ? tv : dark, x, y, 1.05f, 1.25f);
+                        else if (k < 12) Win(farLit, x, y, 1.2f, 1.4f);
+                    }
+                if (!near) { if (h > 27f) beacon.Box(foot - n * d * 0.5f + up * (h + 0.25f), new Vector3(0.5f, 0.5f, 0.5f), rot, 0f); return; }
+                int g = rnd.Next(100); // planta baja: persiana baja (local cerrado), vidriera encendida o puerta oscura
+                if (g < 62) Win(shutter, 0f, 0.05f, w - 1.4f, 2.45f);
+                else if (g < 80) Win(warm, 0f, 0.4f, w - 1.8f, 1.9f);
+                else Win(dark, 0f, 0.05f, w - 1.6f, 2.4f);
+            }
+            Batch Wall() { int k = rnd.Next(3); return k == 0 ? brick : k == 1 ? stucco : ochre; }
+            foreach (float s in new[] { -1f, 1f })
+            {
+                // vereda de enfrente: siguen los locales despues de la ferreteria y la pizzeria
+                for (float x = 17.6f; x < 55f;) { float w = Mathf.Min(R(6f, 9f), 58f - x); Building(new Vector3(s * (x + w * 0.5f), 0f, -20.2f), Vector3.forward, w, R(5.5f, 11.5f), 8f, Wall(), true); x += w; }
+                // vereda del bar: siguen los vecinos
+                float bx = hx + 8.6f;
+                for (float x = bx; x < 55f;) { float w = Mathf.Min(R(7f, 10f), 58f - x); Building(new Vector3(s * (x + w * 0.5f), 0f, -2.3f), Vector3.back, w, R(5.5f, 12.5f), 12f, Wall(), true); x += w; }
+                // la calle termina contra una cuadra de frente
+                for (float z = -27f; z < 5f;) { float w = R(9f, 13f); Building(new Vector3(s * 58f, 0f, z + w * 0.5f), new Vector3(-s, 0f, 0f), w, R(8f, 15f), 10f, Wall(), true); z += w; }
+                // silueta de los costados
+                for (float z = -60f; z < 46f; z += R(11f, 16f)) Building(new Vector3(s * R(74f, 92f), 0f, z), new Vector3(-s, 0f, 0f), R(9f, 15f), R(12f, 30f), 10f, far, false);
+            }
+            // silueta detras de la cuadra de enfrente y detras del bar: asoma sobre los techos
+            for (float x = -96f; x < 96f; x += R(10f, 16f)) Building(new Vector3(x, 0f, -R(42f, 72f)), Vector3.forward, R(9f, 16f), R(14f, 38f), 10f, far, false);
+            for (float x = -84f; x < 84f; x += R(11f, 17f)) Building(new Vector3(x, 0f, R(30f, 56f)), Vector3.back, R(9f, 15f), R(12f, 30f), 10f, far, false);
         }
 
         // ------------------------------------------------------------------ canillas de cerveza sobre la barra (lado del cantinero)
