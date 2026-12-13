@@ -19,6 +19,7 @@ namespace UncleExtraction
         class HandUi { public RectTransform box; public Image icon; public Text title, state, socket; public Image tension; public HandState s; public float releasedUntil; public string lastHeld = ""; }
         readonly HandUi[] hand = new HandUi[2];
         Image energy, composure, timerPanel, promptPanel; RectTransform energyBox, composureBox, reticle; float composureShowUntil, lastComposure = 100f;
+        Outline timerEdge;
         Text timer, objective, objectiveDetail, prompt, toast, fallTitle, fallDetail, attackTitle, attackHint, attackSub, effortHint;
         Color promptPanelColor;
         Image promptBar, promptTrack, attackIcon, fallBar; RectTransform attackBox, promptBox, fallBox, toastBox, subBox; Text subtitle;
@@ -85,6 +86,9 @@ namespace UncleExtraction
             var tb = Ui.PanelBox("Timer", root, new Vector2(0.5f, 1f), new Vector2(0, -Ui.Margin * 0.5f), new Vector2(200, 64));
             timerPanel = tb.GetComponent<Image>();
             timer = Ui.Label(tb, "Text", "", Ui.FontTimer, Ui.Text, TextAnchor.MiddleCenter, true);
+            // sesion 25: en el HUD contextual el reloj va sin panel y en gris; sobre el techo de chapa claro casi no se leia.
+            // Un borde oscuro lo separa de cualquier fondo sin volver a ponerle la caja.
+            timerEdge = timer.gameObject.AddComponent<Outline>(); timerEdge.effectColor = new Color(0.03f, 0.05f, 0.06f, 0.85f); timerEdge.effectDistance = new Vector2(1.5f, -1.5f);
             var ob = Ui.PanelBox("Objective", root, new Vector2(0f, 1f), new Vector2(Ui.Margin, -Ui.Margin * 0.5f), new Vector2(460 + 160 * (Ui.TextScale - 1f), Ui.K(96)));
             objective = Ui.Label(ob, "Title", "", Ui.FontSection, Ui.Text, TextAnchor.UpperLeft, true); HalfRow(objective, 0f, 1f, 20f, 16f, 10f, Ui.K(44));
             objectiveDetail = Ui.Label(ob, "Detail", "", Ui.FontHud, Ui.Muted, TextAnchor.LowerLeft); Inset(objectiveDetail, 20, 0, 16, 12);
@@ -186,6 +190,7 @@ namespace UncleExtraction
                 timer.text = $"{(int)(left / 60f):0}:{(int)(left % 60f):00}";
                 timer.color = left < 30f ? Ui.Danger : contextual ? Ui.Muted : Ui.Text;
                 timerPanel.enabled = !contextual || left < 30f;
+                timerEdge.enabled = !timerPanel.enabled;
             }
 
             // ataque (prioridad: caida/control > ataque > ayuda contextual)
