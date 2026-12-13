@@ -347,7 +347,8 @@ namespace UncleExtraction
             var lab = Ui.Label(rt, "Label", label, Ui.FontHud + 2, Ui.Muted, TextAnchor.MiddleLeft); lab.rectTransform.offsetMax = new Vector2(-330, 0);
             var box = Ui.Rect("Box", rt, new Vector2(1, 0), new Vector2(1, 1), new Vector2(1, 0.5f), Vector2.zero, new Vector2(320, 0));
             var img = box.gameObject.AddComponent<Image>(); img.sprite = UiSkin.Load()?.keycap; img.type = Image.Type.Sliced; img.color = img.sprite ? Color.white : Ui.Panel;
-            var txt = Ui.Label(box, "Text", "", Ui.FontBody, Ui.Text, TextAnchor.MiddleCenter); txt.supportRichText = false; txt.raycastTarget = false;
+            // sesion 25: la tecla clara del kit tiene la cara del mismo crema que Ui.Text: el texto escrito no se veia (1:1)
+            var txt = Ui.Label(box, "Text", "", Ui.FontBody, Ui.FieldInk(img), TextAnchor.MiddleCenter); txt.supportRichText = false; txt.raycastTarget = false;
             var f = box.gameObject.AddComponent<InputField>(); f.textComponent = txt; f.targetGraphic = img; f.text = value; f.characterLimit = 40;
             y -= 72; return f;
         }

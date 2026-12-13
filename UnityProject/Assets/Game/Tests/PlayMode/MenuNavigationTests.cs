@@ -33,6 +33,33 @@ namespace UncleExtraction.Tests
             yield return null; yield return null; yield return null;
         }
 
+        /// Sesion 25: los campos de texto (IP, puerto, codigo de sala, nombre) escribian en crema sobre la tecla clara del kit,
+        /// cuya cara es del mismo crema: el texto no se veia. Cada campo de cada pagina contrasta al menos 4,5:1 con su fondo.
+        [UnityTest]
+        public IEnumerator TextFields_AreReadableOnTheirBackground()
+        {
+            yield return OpenMenu();
+            var menu = Object.FindAnyObjectByType<FrontendMenu>(); Assert.IsNotNull(menu);
+            var keycapFace = new Color(243f / 255f, 231f / 255f, 207f / 255f); // centro de Art/UI/Sprites/keycap.png
+            static float Lum(Color c) { float L(float v) => v <= 0.03928f ? v / 12.92f : Mathf.Pow((v + 0.055f) / 1.055f, 2.4f); return 0.2126f * L(c.r) + 0.7152f * L(c.g) + 0.0722f * L(c.b); }
+            int seen = 0;
+            foreach (var page in new[] { FrontendMenu.Page.Friends, FrontendMenu.Page.Lan, FrontendMenu.Page.Options })
+            {
+                menu.Show(page); yield return null; yield return null;
+                var fields = Object.FindObjectsByType<InputField>(FindObjectsSortMode.None).Where(f => f.gameObject.activeInHierarchy).ToList();
+                Assert.IsNotEmpty(fields, $"{page}: tiene campos de texto");
+                foreach (var f in fields)
+                {
+                    var box = (Image)f.targetGraphic;
+                    Color bg = box.sprite ? keycapFace * box.color : box.color, ink = f.textComponent.color;
+                    float a = Lum(bg), b = Lum(ink), ratio = (Mathf.Max(a, b) + 0.05f) / (Mathf.Min(a, b) + 0.05f);
+                    Assert.GreaterOrEqual(ratio, 4.5f, $"{page}/{f.transform.parent.name}: texto {ink} sobre {bg} contrasta {ratio:0.0}:1");
+                    seen++;
+                }
+            }
+            Assert.GreaterOrEqual(seen, 4, "codigo, IP, puerto y nombre");
+        }
+
         [UnityTest]
         public IEnumerator Gamepad_NavigatesPages_AndGoesBack()
         {
