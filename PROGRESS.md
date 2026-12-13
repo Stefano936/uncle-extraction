@@ -1,5 +1,30 @@
 # Estado del proyecto
 
+## Sesión 25 · los iconos del HUD dejan de tapar su texto · rama `claude/s25-iconos-hud`
+
+Sobre `main` `d84a4a6` (PR #64 fusionada).
+
+**Antes.** `Ui.Icon` usaba el ancla como pivote. Así, la posición que pasa cada llamada marcaba el borde izquierdo del icono, no su centro. Los cuatro iconos del HUD quedaban corridos medio ancho a la derecha, encima del texto de su caja:
+
+- **Mano:** el icono, en 46–110, tapaba «LIBRE», que empieza en 92.
+- **Energía:** el rayo tocaba «ENERGÍA» y la barra.
+- **Aviso de ataque:** el icono, en 60–132, tocaba «Hacete a un lado», que empieza en 120.
+
+**Ahora.** El pivote es el centro, que es lo que ya pasaba cada llamada ([antes y ahora](docs/capturas/sesion25/iconos_hud.jpg)).
+
+**Prueba nueva (PlayMode).** `UiTests.Hud_IconsStayClearOfTheirText` comprueba que cada uno de los cinco iconos del HUD queda dentro de su caja y no pisa ningún texto ni barra hermana. Con el pivote viejo falla en la mano izquierda («el icono (x:46 … width:64) pisa Title (x:92 …)»).
+
+La auditoría de interfaz compara textos entre sí, no iconos; por eso no lo había detectado.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Prueba nueva con el pivote viejo (restituido un momento, sin commitear) | FAIL como se esperaba: «LeftHand: el icono (x:46 … width:64) pisa Title (x:92 …)» |
+| PlayMode de interfaz, entrada, ataques y flujo (`UiTests`, `GameFlowTests`, `Session17PlayTests`, `RealInputTests`, `AttackSignalTests`; el filtro abarcó 160 casos) | 159/160 con la prueba buscando el lienzo en el lugar equivocado (0 iconos hallados); corregida la búsqueda, `UiTests` PASS 7/7 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Auditoría de interfaz (`ui_audit.ps1 -Build UncleExtraction_S25I -Lang es_UY`, commit `f55e8fa`) | PASS 14/15, 0 problemas. 4:3 al 125 %: NOT_RUN en la tanda (se quedó tras la captura `hud`, sin error, y el guardián la cortó a los 120 s); repetida sola, PASS en 26 s con 0 problemas en las 18 pantallas. En S25J y S25T esa variante pasó: queda como intermitencia de la herramienta, a vigilar |
+| Capturas a 1080p, antes y ahora | Mano, aviso de ataque y energía: el icono queda en su columna, sin tocar el texto |
+| EditMode, PlayMode completo, bots, red y rendimiento | NOT_RUN: el cambio mueve iconos del HUD, sin física, red ni escena |
+
 ## Sesión 25 · el reloj del HUD se lee sobre el techo claro · rama `claude/s25-reloj-hud`
 
 Sobre `main` `4d4d399` (PR #63 fusionada).
