@@ -54,6 +54,12 @@ En los menús, el mando navega con la cruceta o el stick, acepta con A/cruz y vu
 - **Desafíos** (menú o sala, botón Desafío): Ronda estándar, Sin carrito, Ruta estrecha y **Arranca en el karaoke** (el tío empieza aferrado a la baranda de la tarima, al otro lado del salón).
 - Al apuntar, el rótulo dice con qué botón agarrar (cambia solo si pasás de teclado a mando) y, si el punto está ocupado, quién lo tiene.
 - Tomarlo de los tobillos ayuda a entrarlo «con los pies primero»; si las piernas quedan afuera, no se puede cerrar.
+- **Con sonido se juega mejor.**
+  - Cada golpe tiene su aviso sonoro propio.
+  - La camioneta espera con el motor en marcha, así que afuera se la oye antes de verla.
+  - Los pasos suenan distinto en el bar, en la vereda y en la caja de la camioneta.
+  - El tío balbucea cuando dice algo: lo que dice está en el subtítulo.
+  - La rocola y la calle bajan en Opciones con el volumen de efectos.
 
 ## Prueba guiada
 
@@ -61,6 +67,6 @@ En los menús, el mando navega con la cruceta o el stick, acepta con A/cruz y vu
 
 ## Qué anotar
 
-Qué se sintió bien o mal, dónde te trabaste, si los ataques se leen a tiempo, si el carrito o el arrastre son demasiado fáciles o difíciles, y cualquier error con la hora aproximada. El registro del juego está en `%USERPROFILE%\AppData\LocalLow\Stefano936\Uncle Extraction\Player.log`.
+Qué se sintió bien o mal, dónde te trabaste, si los ataques se leen (y se oyen) a tiempo, si algún sonido ayuda o molesta, si el carrito o el arrastre son demasiado fáciles o difíciles, y cualquier error con la hora aproximada. El registro del juego está en `%USERPROFILE%\AppData\LocalLow\Stefano936\Uncle Extraction\Player.log`.
 
 Si no se puede crear una sala o entrar por internet, anotá el mensaje exacto, la hora, si eras anfitrión o invitado y si un segundo intento funcionó, y adjuntá el registro de cada jugador. El registro guarda solo las dos primeras letras del código de sala, para emparejar los registros de una misma partida. Puede tener datos del equipo y, en red local, la dirección IP: mandalo en privado.

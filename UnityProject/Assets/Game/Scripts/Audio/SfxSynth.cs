@@ -12,7 +12,7 @@ namespace UncleExtraction
         public const int Rate = 44100;
         static readonly Dictionary<string, AudioClip> cache = new Dictionary<string, AudioClip>();
         public static readonly string[] Ids = { "grab", "release", "release_neutral", "impact", "whoosh", "cue_slap", "cue_push", "cue_kick", "cue_shake", "van_close", "door_creak", "success", "timeout", "ui", "ping", "grab_try", "slip", "strain", "cart_roll", "cart_bump", "latch", "ambience", "win_sting", "clink", "glass_crash", "bell", "grab_reject", "grab_far", "van_blocked",
-            "step_tile_0", "step_tile_1", "step_tile_2", "step_street_0", "step_street_1", "step_street_2", "step_van_0", "step_van_1", "step_van_2", "drag_scrape" };
+            "step_tile_0", "step_tile_1", "step_tile_2", "step_street_0", "step_street_1", "step_street_2", "step_van_0", "step_van_1", "step_van_2", "drag_scrape", "street_night", "van_idle" };
 
         public static AudioClip Get(string id)
         {
@@ -35,6 +35,8 @@ namespace UncleExtraction
             // ---- sesion 25: pasos (tres variantes por piso; la semilla sale del id) y raspado del arrastre ----
             if (id.StartsWith("step_")) return Step(id.Substring(5, id.LastIndexOf('_') - 5), rng);
             if (id == "drag_scrape") return DragScrape(rng);
+            if (id == "street_night") return StreetNight(rng);
+            if (id == "van_idle") return VanIdle(rng);
             switch (id)
             {
                 case "grab":   // tela que se tensa: ruido filtrado corto
@@ -158,6 +160,80 @@ namespace UncleExtraction
             }
             for (int i = 0; i < f; i++) { float w = i / (float)f * Mathf.PI * 0.5f; b[i] = b[i] * Mathf.Sin(w) + b[n + i] * Mathf.Cos(w); }
             var o = new float[n]; System.Array.Copy(b, o, n); return o;
+        }
+
+        /// Calle de noche (sesion 25): bucle de 24 s sin costura. Retumbo lejano de la ciudad, viento suave que sube y baja y
+        /// tres autos que pasan a distintas distancias (el motor baja de tono al alejarse, como un Doppler). Los ruidos de fondo
+        /// se calculan 2 s de mas y la cola se funde con el principio; las pasadas estan lejos de la costura.
+        static float[] StreetNight(System.Random rng)
+        {
+            float N() => (float)(rng.NextDouble() * 2.0 - 1.0);
+            float A(float hz) => 1f - Mathf.Exp(-2f * Mathf.PI * hz / Rate);
+            const float len = 24f, fade = 2f; var b = Buf(len + fade); int n = (int)(len * Rate), f = (int)(fade * Rate);
+            var cars = new[] { (at: 5.0f, w: 2.4f, f0: 58f, g: 1.0f), (at: 12.6f, w: 3.2f, f0: 47f, g: 0.55f), (at: 19.2f, w: 1.9f, f0: 67f, g: 0.8f) };
+            float[] lo = new float[cars.Length], hi = new float[cars.Length], hl = new float[cars.Length], ph = new float[cars.Length];
+            float city = 0f, city2 = 0f, w1 = 0f, w2 = 0f, wl = 0f;
+            float aCity = A(120f), aW = A(900f), aWl = A(250f), aHi = A(5000f), aHl = A(1800f);
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = i / (float)Rate, x = N();
+                city += aCity * (x - city); city2 += aCity * (city - city2);                  // retumbo de la ciudad, muy grave
+                w1 += aW * (x - w1); w2 += aW * (w1 - w2); wl += aWl * (x - wl);            // viento: banda de 250 a 900 Hz
+                float gust = 0.35f + 0.65f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * 3f * t / len + 0.7f) * Mathf.Sin(2f * Mathf.PI * 5f * t / len + 2.1f), 2f);
+                float v = city2 * 2.4f + (w2 - wl) * gust * 0.5f;
+                for (int c = 0; c < cars.Length; c++)
+                {
+                    var car = cars[c]; float u = (t - car.at) / car.w, g = Mathf.Exp(-u * u) * car.g; if (g < 1e-4f) continue;
+                    // rueda sobre el asfalto: banda que se abre al acercarse; motor que baja de tono al pasar
+                    float cut = 260f + 1100f * g; lo[c] += A(cut) * (x - lo[c]);
+                    hi[c] += aHi * (x - hi[c]); hl[c] += aHl * (x - hl[c]);
+                    float fq = car.f0 * (1f - 0.07f * (float)System.Math.Tanh(u * 1.6f));
+                    ph[c] += 2f * Mathf.PI * fq / Rate;
+                    float engine = Mathf.Sin(ph[c]) * 0.5f + Mathf.Sin(ph[c] * 2f) * 0.3f + Mathf.Sin(ph[c] * 3f) * 0.12f;
+                    v += (lo[c] * 1.4f + (hi[c] - hl[c]) * 0.35f * g + engine * 0.1f) * g;
+                }
+                b[i] = v;
+            }
+            for (int i = 0; i < f; i++) { float w = i / (float)f * Mathf.PI * 0.5f; b[i] = b[i] * Mathf.Sin(w) + b[n + i] * Mathf.Cos(w); }
+            var o = new float[n]; System.Array.Copy(b, o, n);
+            float peak = 0f; foreach (var s in o) peak = Mathf.Max(peak, Mathf.Abs(s));
+            if (peak > 0f) for (int i = 0; i < n; i++) o[i] *= 0.8f / peak;
+            return o;
+        }
+
+        /// Motor diesel de la camioneta en ralenti (sesion 25): 4 cilindros a ~780 rpm, 26 explosiones por segundo, una
+        /// algo mas floja (le da caracter), con el golpeteo del diesel. Bucle de 2 s exacto: cada explosion se suma con la
+        /// vuelta al principio, asi el final empalma solo.
+        static float[] VanIdle(System.Random rng)
+        {
+            float N() => (float)(rng.NextDouble() * 2.0 - 1.0);
+            const float len = 2f; const int fires = 52; int n = (int)(len * Rate); var o = new float[n];
+            int pulse = (int)(0.09f * Rate);
+            for (int k = 0; k < fires; k++)
+            {
+                int start = (int)((k * len / fires + 0.0012f * N()) * Rate + n) % n;
+                float amp = (0.85f + 0.15f * N()) * (k % 4 == 2 ? 0.78f : 1f);
+                float ph = 0f, lp = 0f, lp2 = 0f;
+                for (int j = 0; j < pulse; j++)
+                {
+                    float tau = j / (float)Rate, x = N(); lp += 0.35f * (x - lp); lp2 += 0.12f * (x - lp2);
+                    ph += 2f * Mathf.PI * (78f + 30f * Mathf.Exp(-tau * 40f)) / Rate;
+                    float body = Mathf.Sin(ph) * Mathf.Exp(-tau * 38f) * 0.42f;
+                    // golpeteo del diesel en los medios: es lo que se oye en un parlante chico (el bombo grave solo no)
+                    float mid = (Mathf.Sin(ph * 5.4f) * 0.6f + Mathf.Sin(ph * 9.1f) * 0.4f) * Mathf.Exp(-tau * 75f) * 0.34f;
+                    float knock = (lp - lp2) * Mathf.Exp(-tau * 170f) * 1.1f;   // banda de ~900 Hz a 3 kHz
+                    o[(start + j) % n] += (body + mid + knock) * amp * Mathf.Clamp01(tau / 0.0008f);
+                }
+            }
+            // ronroneo continuo del bloque (bucle exacto: seno de 13 Hz entero en 2 s) y un poco de escape
+            // el escape es ruido: se calcula 0,3 s de mas y la cola se funde con el principio (si no, salta en cada vuelta)
+            int f = (int)(0.3f * Rate); var exs = new float[n + f]; float ex = 0f;
+            for (int i = 0; i < exs.Length; i++) { ex += 0.05f * (N() - ex); exs[i] = ex; }
+            for (int i = 0; i < f; i++) { float w = i / (float)f * Mathf.PI * 0.5f; exs[i] = exs[i] * Mathf.Sin(w) + exs[n + i] * Mathf.Cos(w); }
+            for (int i = 0; i < n; i++) { float t = i / (float)Rate; o[i] += Mathf.Sin(2f * Mathf.PI * 13f * t) * 0.05f + exs[i] * 0.25f; }
+            float peak = 0f; foreach (var s in o) peak = Mathf.Max(peak, Mathf.Abs(s));
+            if (peak > 0f) for (int i = 0; i < n; i++) o[i] *= 0.85f / peak;
+            return o;
         }
 
         static float[] Tones(float[] f, float each, float gap)
