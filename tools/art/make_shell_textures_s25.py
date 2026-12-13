@@ -105,4 +105,27 @@ rr = r * 2 + 0.30 * (noise(6) - 0.5) + 0.12 * (noise(20) - 0.5)
 ring = np.exp(-((rr - 0.72) / 0.045) ** 2) * 0.75 + np.exp(-((rr - 0.5) / 0.03) ** 2) * 0.4
 a = np.clip((ring + 0.30 * step(0.78, 0.5, rr)) * step(0.98, 0.85, r * 2), 0, 1)
 save("s25_damp.png", np.dstack([np.full((N, N, 3), [0.27, 0.17, 0.08]), a]))
+
+# ---------- charcos (atlas 2x2): agua quieta con su aureola de asfalto mojado y charquitos sueltos. Dos texturas:
+#   s25_puddles: alfa = cuanto oscurece el agua lo que tiene debajo (el asfalto se sigue viendo, mas oscuro);
+#   s25_puddles_spec: color = reflectancia (F0, en sRGB) y alfa = lisura. Fuera de la forma, las dos en cero: el quad no se ve.
+# Margen transparente para que el atlas no sangre.
+cells, specs = [], []
+for k in range(4):
+    u = (x - 0.5) + 0.22 * (noise(3, 3) - 0.5)
+    v = (y - 0.5) + 0.22 * (noise(3, 3) - 0.5)
+    d = np.sqrt((u / 0.33) ** 2 + (v / 0.25) ** 2) + 0.75 * (noise(3, 4) - 0.5) + 0.25 * (noise(9, 2) - 0.5)
+    n7 = noise(7, 3)
+    water = np.maximum(step(0.95, 0.85, d), step(0.68, 0.74, n7) * step(1.25, 1.0, d))
+    # para el brillo, la orilla del agua es nitida: una franja de lisura intermedia abre el brillo de la luna en un contorno
+    still = np.maximum(step(0.92, 0.9, d), step(0.71, 0.72, n7) * step(1.13, 1.12, d))
+    wet = step(1.4, 0.9, d) * (0.55 + 0.45 * noise(12, 3))
+    margin = step(0.485, 0.43, np.maximum(abs(x - 0.5), abs(y - 0.5)))
+    dry = 1 - water
+    cells.append(np.clip((water * (0.5 + 0.08 * noise(16, 2)) + dry * wet * 0.3) * margin, 0, 1))
+    f0 = (still * 0.05 + (1 - still) * wet * 0.022) * margin
+    specs.append(np.dstack([np.repeat((f0 ** (1 / 2.2))[..., None], 3, -1), np.clip((still * 0.93 + (1 - still) * wet * 0.3) * margin, 0, 1)]))
+atlas = np.block([[cells[0], cells[1]], [cells[2], cells[3]]])
+save("s25_puddles.png", np.dstack([np.ones(atlas.shape + (3,)), atlas]))
+save("s25_puddles_spec.png", np.concatenate([np.concatenate(specs[:2], 1), np.concatenate(specs[2:], 1)], 0))
 print("listo", os.listdir(OUT))

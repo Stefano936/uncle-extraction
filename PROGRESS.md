@@ -1,5 +1,42 @@
 # Estado del proyecto
 
+## Sesión 25 · charcos que reflejan la calle y sondas de la calle que no tapa la camioneta · rama `claude/s25-charcos`
+
+Sobre `main` `37af66b` (PR #60 fusionada).
+
+- **Charcos** ([antes y ahora](docs/capturas/sesion25/charcos.jpg)):
+  - **Antes:** tres discos opacos de borde duro, que parecían agujeros.
+  - **Ahora:** 22 charcos en el cordón, en la calle y algunos en las veredas. Cada uno es un quad transparente con forma irregular, tomada de un atlas 2×2 con aureola de asfalto mojado.
+  - **Cómo se ven:** el agua solo oscurece lo que tiene debajo (el asfalto se sigue viendo) y suma el reflejo entero, con mezcla premultiplicada.
+  - **Material:** flujo especular con mapa. Reflectancia y lisura valen cero fuera de la forma, así que el quad no brilla donde no hay agua.
+  - **Sin brillos directos:** donde la lisura pasa del agua a la aureola, la luna dibujaba un contorno brillante.
+  - **Qué se ve en el agua:** el reflejo de las sondas (farol de sodio, luces de la camioneta, ventanas de la fachada, la luna del cielo) en su lugar.
+  - **Texturas:** las genera `tools/art/make_shell_textures_s25.py`; las texturas anteriores salen idénticas byte a byte.
+  - **Solo presentación:** sin colisión ni sombra, lejos de la camioneta y de los autos. No se resbala.
+- **Reflejos de la calle:**
+  - **Antes:** una sola sonda, sin proyección de caja, 0,7 m arriba del techo de la camioneta. Media esfera veía chapa, así que charcos y pintura reflejaban cielo o techo en lugar de la calle.
+  - **Ahora:** dos sondas con proyección de caja, una a cada lado del eje de la camioneta. Se capturan en el carril a la altura de los ojos y van de la fachada del bar a la cuadra de enfrente (z −20,2).
+  - Se dibujan una vez al cargar, a 256 px.
+- **Escena** frente a `main`:
+  - Salen los tres `Puddle` y `Probe_Street`.
+  - Entran `shell_puddles`, `Probe_Street_W` y `Probe_Street_E`.
+  - Ningún collider cambia.
+- **Prueba nueva** (PlayMode) `PuddleTests`:
+  - Los charcos son planos y transparentes, sin colisión ni sombra, y no pisan la camioneta ni los autos.
+  - Los discos viejos ya no están.
+  - Las sondas de la calle están a la altura de los ojos, fuera de la camioneta, y cubren cada charco de la calzada.
+- **Corrección de pendientes:** el punto 4 decía que el código de sala no se podía escribir con mando. Sí se puede: hay teclado en pantalla desde `929f7a8`, con prueba en `MenuNavigationTests`.
+
+| Comprobación | Resultado |
+| --- | --- |
+| EditMode | PASS 103/104 |
+| PlayMode completo | PASS 358/369, 0 fallas; `PuddleTests` da PASS |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Bot sin gráficos (build `UncleExtraction_S25P2`, commit `353e2ea`) | PASS: bar 21,7 s arrastre y 42,1 s carrito; laboratorio 33,9 s y 31,4 s; sin excepciones |
+| Red en dos procesos sin ventana (localhost) | PASS: anfitrión en Success a los 18,8 s, 0 excepciones en los dos procesos |
+| Rendimiento sin vsync, RTX, calidad alta (S25K2 → S25P2) | 312 / 303 → 311 / 302 fps; GPU 2,24 / 2,29 → 2,28 / 2,35 ms (+0,04 a 0,06 ms). Las dos builds rindieron menos que en la tanda anterior (≈ 390 fps): la máquina estaba más cargada, y la comparación es en la misma tanda |
+| Rendimiento sin vsync, Iris Xe, calidad baja | 240,9 / 240,8 → 237,2 / 236,8 fps; GPU 3,49 → 3,56 ms (+0,07 ms; en calidad baja no hay sondas en tiempo real, así que es el costo de los quads transparentes) |
+
 ## Sesión 25 · cielo de noche propio para la calle · rama `claude/s25-cielo`
 
 Sobre `main` `6569ede` (PR #59 fusionada).
@@ -877,7 +914,7 @@ Resultados: `.local-setup/logs/unity/tests_*_s17*.xml`, `.local-setup/logs/net/n
 1. **Prueba con personas** (`docs/PRUEBA_HUMANA.md`): objetivo sin explicación, controles, ataques, carrito y atascos, camioneta, perder/reintentar, sala con amigos. Registrar en `docs/OBSERVACIONES_PRUEBAS.md`. No bloquea el desarrollo.
 2. **Internet:** Relay ya funciona en una PC. Falta verificar dos equipos por Relay en la misma red y dos equipos en **redes distintas** (por ejemplo, uno con datos del celular), anotando el código, la región y si se nota la latencia.
 3. **LAN real** con dos PC (conexión directa).
-4. **Revisión humana de la interfaz:** legibilidad y jerarquía a 720p, 21:9 y texto al 150 % (la auditoría automática solo detecta textos fuera de pantalla, cortados o encimados); escribir el código de sala con mando (no hay teclado en pantalla).
+4. **Revisión humana de la interfaz:** legibilidad y jerarquía a 720p, 21:9 y texto al 150 % (la auditoría automática solo detecta textos fuera de pantalla, cortados o encimados). El código de sala con mando ya se escribe con el teclado en pantalla (`929f7a8`, `MenuNavigationTests`); falta que una persona lo pruebe.
 5. **Audio de producción** (voz del tío, música, efectos grabados): necesita fuentes con licencia o actor; no bloquea la primera prueba con amigos.
 6. Fallos intermitentes del autopiloto (ver abajo): revisar solo cuando cambie su código.
 7. Steam e IL2CPP (bloqueados).
