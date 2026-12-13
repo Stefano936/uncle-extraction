@@ -1,5 +1,28 @@
 # Estado del proyecto
 
+## Sesión 25 · el parte final con jerarquía: reconocimientos destacados · rama `claude/s25-parte-jerarquia`
+
+Sobre `main` `8218af3` (PR #62 fusionada).
+
+- **Antes:** en el parte, los reconocimientos («Mano firme:», «Desenganchador:», «Cerrajero:») se leían igual que el resto del texto.
+- **Ahora** ([español e inglés](docs/capturas/sesion25/parte_jerarquia.jpg)):
+  - Sus títulos van en negrita, en el turquesa del encabezado del panel.
+  - La línea final de jugadores y dificultad va en gris: es contexto, no un logro.
+- El texto del parte no cambia: `RoundStats.Render` solo nombra su cantidad de reconocimientos (`ShownBest`), y el estilo lo pone `GameFlowUI.StyleReport`.
+- **Prueba nueva** (EditMode) `ReportStyleTests.Awards_TitleHighlighted_TextUnchanged`:
+  - Solo los reconocimientos llevan el acento.
+  - El texto plano coincide con el parte.
+  - Sin reconocimientos, el estilo queda como antes.
+
+| Comprobación | Resultado |
+| --- | --- |
+| EditMode | PASS 105/106; la prueba nueva da PASS |
+| PlayMode del parte, el flujo y la interfaz (`GameFlowTests`, `ReplayFeatureTests`, `Session17PlayTests`, `UiTests`) | PASS 13/13 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Auditoría de interfaz (`ui_audit.ps1 -Build UncleExtraction_S25J -Lang es_UY`, commit `d103023`) | PASS 15/15 (5 aspectos × texto al 100, 125 y 150 %), 0 problemas; incluye el parte (`results`) |
+| Parte con ventana, ronda real del bot, español e inglés | Títulos en turquesa y negrita, configuración en gris, «Desenganchador: Jugador 1 (1 vez)» / «Unhooker: Player 1 (1 time)» |
+| PlayMode completo, bots, red y rendimiento | NOT_RUN: el cambio es estilo de texto del parte, sin física, red ni escena |
+
 ## Sesión 25 · el desenganchador dice cuántas veces · rama `claude/s25-parte-vez`
 
 Sobre `main` `d8a1ab8` (PR #61 fusionada).
