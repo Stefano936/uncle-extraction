@@ -1,5 +1,35 @@
 # Estado del proyecto
 
+## Sesión 25 · «Cómo jugar» muestra los controles con sus teclas · rama `claude/s25-controles`
+
+Sobre `main` `8961258` (PR #67 fusionada).
+
+- **Antes:** los controles de «Cómo jugar» eran una sola línea gris de 560 px con seis acciones separadas por puntos. Cortaba en medio de una acción («Mantené / para agarrar») y costaba recorrerla con la vista.
+- **Ahora:** un panel CONTROLES a la derecha de las tarjetas de pasos, con una fila por acción ([antes y ahora](docs/capturas/sesion25/controles.jpg)):
+  - Las teclas van en teclas claras del kit, en tinta oscura.
+  - Cada tecla se mide con su nombre real, así que entran traducciones, teclas remapeadas y nombres del mando.
+  - Las acciones quedan alineadas en una columna común.
+- **Primer intento descartado:** con el panel debajo de las tarjetas, la página pasaba su alto (600 px al 100 %, 720 al 150 %) y `FitContent` la achicaba entera a ≈ 70 %, con el texto de los pasos más chico que antes. Lo vio la auditoría (build `UncleExtraction_S25K3`, commit `4d0d1b7`), aunque dio PASS porque nada se pisaba ni se cortaba. Al costado no suma alto: la página conserva su tamaño, y en 21:9 se achica menos que con la línea vieja. El ancho es lo que deja el lienzo, entre 420 y 640 px (más con texto grande); 4:3 es el caso justo, con 611 px. Tapa parte del tío del fondo, como ya lo hace Opciones.
+- **Segundo arreglo:** la columna de acciones estaba limitada al 55 % del panel. En 4:3 con texto al 150 % en español, «Clic izq.» / «Clic der.» llegan a 353 unidades y la acción empezaba en 336: la tecla tapaba «Mantené para agarrar». Lo mostraron las capturas de la auditoría (build `UncleExtraction_S25K4`, commit `b0b5e24`), aunque dio PASS porque compara textos entre sí y no imágenes. Ahora la columna empieza siempre 20 unidades después de las teclas más anchas; si queda poco lugar, la acción se achica con el ajuste del texto.
+- **Prueba nueva (PlayMode):** `MenuNavigationTests.HowTo_ListsEachControlWithItsKeys` comprueba:
+  - Seis acciones y ocho teclas.
+  - Cada tecla dentro del panel y sin pisar su acción.
+  - Cada nombre entra en su tecla, con contraste de al menos 4,5:1.
+  - El panel queda a la derecha de las tres tarjetas y dentro de la pantalla.
+  - Corre en español e inglés, con texto al 100 y al 150 %, sobre un lienzo del ancho de 4:3 (la pantalla de las pruebas es de 640×480), y exige al menos 8 unidades de aire entre cada tecla y su acción. Con el límite del 55 % falla en «Clic der.» (es_UY, 150 %): teclas hasta 353, acciones desde 336.
+  - El cálculo de contraste se comparte con la prueba de los campos de texto.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Prueba nueva con el límite viejo de la columna (restituido un momento, sin commitear) | FAIL como se esperaba en es_UY al 150 %: «Clic der.» pisa la acción (teclas hasta 353, acciones desde 336) |
+| PlayMode de menús e interfaz (`MenuNavigationTests`, `UiTests`) | 14/15 en la tanda final: falló `Gamepad_TogglesCaptureView_AndRestoresResultsFocus` («Expected: True», línea 205: los resultados no aparecieron en los 3 s de espera). Corrió antes de la prueba nueva y no toca nada de este cambio; `MenuNavigationTests` repetida entera dos veces: PASS 8/8 y 8/8. Queda como intermitente, a vigilar. La tanda anterior con el panel al costado: PASS 15/15 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Auditoría de interfaz es_UY (`ui_audit.ps1 -Build UncleExtraction_S25K5`, commit `ec7507a`) | PASS 15/15, 0 problemas; revisado a ojo: la página conserva su tamaño al 100 % y en 4:3 al 150 % la acción empieza después de las teclas |
+| Auditoría de interfaz en (`-Lang en -Quick`, misma build) | PASS 6/6, 0 problemas |
+| EditMode, PlayMode completo, bots, red y rendimiento | NOT_RUN: el cambio es la maquetación de una página del menú |
+
+Pendiente aparte: los nombres de teclas que da Windows («Mayusculas» sin tilde, también en inglés; «Barra Espaciadora») se ven en el panel y en Opciones. Va en la próxima rama con nombres propios y cortos.
+
 ## Sesión 25 · lo que se escribe en IP, puerto, código de sala y nombre se lee · rama `claude/s25-campos-texto`
 
 Sobre `main` `a6010ac` (PR #66 fusionada).
