@@ -159,7 +159,7 @@ namespace UncleExtraction
         static string BestValue(Best b)
         {
             if (b.seconds) return b.v + " s";
-            string count = b.key == "help" ? "count.lift" : b.key == "cut" ? "count.hit_stopped" : null;
+            string count = b.key == "help" ? "count.lift" : b.key == "cut" ? "count.hit_stopped" : b.key == "unanchor" ? "count.time" : null;
             return count != null ? Loc.Count(count, b.v) : b.v.ToString();
         }
     }

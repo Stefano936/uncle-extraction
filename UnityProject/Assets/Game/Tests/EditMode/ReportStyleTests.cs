@@ -83,5 +83,22 @@ namespace UncleExtraction.Tests
             }
             finally { Loc.SetLanguage(before); }
         }
+
+        /// Sesion 25: el desenganchador mostraba un numero pelado («Desenganchador: Jugador 1 (1)»).
+        [Test] public void Unhooker_SaysHowManyTimes()
+        {
+            string before = Loc.Language;
+            try
+            {
+                foreach (var (n, es, en) in new[] { (1, "Desenganchador: Ana (1 vez)", "Unhooker: Ana (1 time)"), (3, "Desenganchador: Ana (3 veces)", "Unhooker: Ana (3 times)") })
+                {
+                    var r = new RoundStats.Report { round = 1, win = true, time = 40f, left = 90f, challenge = "Standard" };
+                    r.best.Add(new RoundStats.Best { key = "unanchor", name = "Ana", v = n });
+                    Loc.SetLanguage(Loc.EsUY); CollectionAssert.Contains(RoundStats.Render(r).Split('\n'), es);
+                    Loc.SetLanguage(Loc.En); CollectionAssert.Contains(RoundStats.Render(r).Split('\n'), en);
+                }
+            }
+            finally { Loc.SetLanguage(before); }
+        }
     }
 }
