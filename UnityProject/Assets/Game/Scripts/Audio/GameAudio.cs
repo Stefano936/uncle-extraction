@@ -20,15 +20,68 @@ namespace UncleExtraction
         int previousGrabRound = -1;
         public const float StingDelay = 0.25f;
         float blockedAt = -1f, stingAt = -1f, vanAskedAt = -9f; int closingRound = -1;
-        float nextStrain; AudioSource amb, roll; Vector3 lastCartVel; float lastBump;
+        float nextStrain; AudioSource amb, roll; AudioLowPassFilter ambLp; Vector3 lastCartVel; float lastBump;
+
+        /// El que escucha (camara del jugador local) esta afuera del bar: vereda o camioneta.
+        static bool ListenerOutside
+        {
+            get
+            {
+                var layout = LevelLayout.Current; var cam = Camera.main;
+                return layout && cam && cam.transform.position.z < layout.doorZ;
+            }
+        }
+
+        // ---- rocola (sesion 25): musica propia (JukeboxSynth) que sale del aparato; se calcula en otro hilo al cargar el bar
+        AudioSource juke; AudioLowPassFilter jukeLp; System.Threading.Tasks.Task<float[]> jukeTask; Transform jukeBox;
+        static System.Threading.Tasks.Task<float[]> jukeRender; // una sola vez por proceso: el bar se recarga en cada ronda nueva
+        public bool JukeboxPlaying => juke && juke.isPlaying;
+        public AudioSource JukeboxSource => juke;
+        void Jukebox()
+        {
+            if (!jukeBox)
+            {
+                var go = GameObject.Find("Jukebox"); if (!go) return; jukeBox = go.transform;
+                if (QaArgs.Has("-ueNoJukebox")) return;
+                if (jukeRender == null || jukeRender.IsFaulted) jukeRender = System.Threading.Tasks.Task.Run(() => JukeboxSynth.Render());
+                jukeTask = jukeRender;
+            }
+            if (!juke && jukeTask != null && jukeTask.IsCompleted)
+            {
+                if (jukeTask.IsFaulted) { Debug.LogWarning("[Audio] rocola: " + jukeTask.Exception?.GetBaseException().Message); jukeTask = null; jukeRender = null; return; }
+                var d = jukeTask.Result; jukeTask = null;
+                var clip = AudioClip.Create("jukebox", d.Length, 1, JukeboxSynth.Rate, false); clip.SetData(d, 0);
+                // el grupo esta en el origen y las piezas en su lugar: el parlante va al centro de lo que se ve
+                var rs = jukeBox.GetComponentsInChildren<Renderer>(); Vector3 at = jukeBox.position;
+                if (rs.Length > 0) { var bb = rs[0].bounds; foreach (var r in rs) bb.Encapsulate(r.bounds); at = bb.center; }
+                var sp = new GameObject("Jukebox_Speaker"); sp.transform.SetParent(jukeBox, false); sp.transform.position = at;
+                juke = sp.AddComponent<AudioSource>(); juke.clip = clip; juke.loop = true; juke.playOnAwake = false;
+                juke.spatialBlend = 0.8f; juke.rolloffMode = AudioRolloffMode.Logarithmic; juke.minDistance = 3.5f; juke.maxDistance = 30f; juke.dopplerLevel = 0f;
+                jukeLp = sp.AddComponent<AudioLowPassFilter>(); jukeLp.cutoffFrequency = 22000f;
+                juke.Play(); Debug.Log($"[Audio] rocola: {clip.length:0.0} s en {at}");
+            }
+            if (!juke) return;
+            bool outside = ListenerOutside;
+            jukeLp.cutoffFrequency = Mathf.Lerp(jukeLp.cutoffFrequency, outside ? 700f : 22000f, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime));
+            juke.volume = (outside ? 0.22f : 0.3f) * GameSettings.EffectsVolume;
+        }
 
         /// Ambiente del bar (bucle, efectos) y ruedas del carrito (bucle 3D que sigue al carrito; volumen y tono por velocidad;
         /// golpe suave cuando frena de golpe contra algo). Solo presentacion, en todos los pares.
         void LoopSources()
         {
-            if (!amb) { amb = gameObject.AddComponent<AudioSource>(); amb.clip = SfxSynth.Get("ambience"); amb.loop = true; amb.spatialBlend = 0f; amb.playOnAwake = false; }
+            if (!amb)
+            {   // en un hijo propio: el filtro de "pared" solo apaga el murmullo, no los efectos de este objeto
+                var ag = new GameObject("Ambience"); ag.transform.SetParent(transform, false);
+                amb = ag.AddComponent<AudioSource>(); amb.clip = SfxSynth.Get("ambience"); amb.loop = true; amb.spatialBlend = 0f; amb.playOnAwake = false;
+                ambLp = ag.AddComponent<AudioLowPassFilter>(); ambLp.cutoffFrequency = 22000f;
+            }
             bool live = round && round.State == RoundState.Running;
-            amb.volume = 0.22f * GameSettings.EffectsVolume; if (live && !amb.isPlaying) amb.Play();
+            // sesion 25: en la vereda o en la camioneta el bar queda del otro lado de la pared (apagado y mas bajo)
+            float wall = Mathf.Lerp(ambLp.cutoffFrequency, ListenerOutside ? 900f : 22000f, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime));
+            ambLp.cutoffFrequency = wall;
+            amb.volume = (ListenerOutside ? 0.13f : 0.22f) * GameSettings.EffectsVolume; if (live && !amb.isPlaying) amb.Play();
+            Jukebox();
             var cart = TransportCart.Instance; if (!cart) return;
             if (!roll)
             {

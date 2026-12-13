@@ -1,5 +1,32 @@
 # Estado del proyecto
 
+## Sesión 25 · la rocola suena y el bar murmura · rama `claude/s25-audio`
+
+Sobre `main` `6f7f740` (PR #45 fusionado).
+
+- **Rocola** (`JukeboxSynth.cs`): un tema propio, una cumbia lenta en la menor a 92 negras por minuto. Son 16 compases (~42 s) en bucle sin costura:
+  - bajo de cumbia;
+  - piano eléctrico a contratiempo;
+  - güiro, bombo y aro;
+  - acordeón en la segunda mitad.
+
+  Pasa por un «parlante viejo» (filtros y saturación suave). Se calcula en otro hilo una sola vez por proceso y suena desde el aparato, en 3D. En la vereda o en la camioneta se oye apagada, como detrás de la pared. `-ueNoJukebox` la apaga.
+- **Ambiente** (`SfxSynth` «ambience»): era un bucle de 8 s con un bajón audible en cada vuelta. Ahora son 16 s sin costura, con seis voces en la banda de la voz (con sílabas y pausas), fondo grave y vasos sueltos. Afuera se oye apagado y más bajo.
+- **Mezcla revisada por análisis** (no se pudo escuchar):
+  - en la primera versión, el 87 % de la energía de la rocola estaba por debajo de 250 Hz y en una notebook casi no se oiría; ahora el bajo suena por sus armónicos y el acordeón domina su mitad;
+  - el ambiente tenía 24 % de siseo por encima de 3 kHz y ahora tiene 1 %.
+- **`AudioPreview`** (menú o `-executeMethod ...AudioPreview.ExportFromCommandLine`): exporta `rocola.wav` y `ambiente_bar.wav` a `.local-setup/audio` para escucharlos.
+
+| Comprobación | Resultado |
+| --- | --- |
+| EditMode (`JukeboxTests` incluidas) | PASS 87/88 (1 omitida), sin fallas. La primera versión de la prueba del ambiente era frágil (una ventana de 0,1 s contra la media) y destapó un defecto real: el fundido lineal bajaba a 2/3 en el empalme. Ahora el fundido es de potencia constante y la prueba controla que la vuelta no se apague, que no haya chasquido y que el tramo fundido conserve la potencia |
+| PlayMode completo (antes del arreglo del fundido) | 345/357, 1 falla: `Karaoke_StartsAcrossTheRoom...`. El bot quedó atrapado dentro de la camioneta, detrás del tío, tras su tercera caída. Corrida sola: PASS (gana en 24,5 s). Intermitente: el audio no toca la física |
+| PlayMode `JukeboxPlayTests` + karaoke | PASS 2/2: la rocola suena en bucle desde el aparato en (-2,60; 0,84; 9,66) |
+| Bot sin gráficos (build `UncleExtraction_S25A`) | PASS: arrastre 21,0 s y carrito 41,8 s, sin excepciones. La rocola arranca en las dos |
+| Costo | La rocola tarda ~1,3 s en calcularse, en otro hilo y una sola vez por proceso (~7 MB). El ambiente, ~19 ms, una vez |
+
+**Materiales y PlayMode:** la contaminación se acotó. Cualquier corrida de PlayMode que carga `Bar_LastRound` reescribe ~54 materiales y les quita `_EMISSION` (las de `PhysicsLab` sola no lo hacen). Se restauraron con `git checkout`; el juego no modifica materiales compartidos, así que la causa estaría en el editor o en URP. Pendiente.
+
 ## Sesión 25 · la camioneta se cierra aunque el juego vaya lento · rama `claude/s25-cierre-lento`
 
 Sobre `main` `2c02055` (PR #44 fusionado).
