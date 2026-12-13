@@ -84,6 +84,31 @@ namespace UncleExtraction.Tests
             finally { Loc.SetLanguage(before); }
         }
 
+        /// Sesion 25: los reconocimientos llevan el titulo en negrita y turquesa; el resto del parte y el texto no cambian.
+        [Test] public void Awards_TitleHighlighted_TextUnchanged()
+        {
+            var r = new RoundStats.Report { round = 1, win = true, time = 40f, left = 90f, challenge = "Standard", attacks = 2, hits = 1 };
+            r.moments.Add(new RoundStats.Moment { t = 5f, key = "first_grab", name = "Ana", who = 0 });
+            r.best.Add(new RoundStats.Best { key = "hold", name = "Ana", v = 12, seconds = true });
+            r.best.Add(new RoundStats.Best { key = "close", name = "Leo", v = 1 });
+            string before = Loc.Language;
+            try
+            {
+                Loc.SetLanguage(Loc.EsUY);
+                string raw = RoundStats.Render(r), styled = GameFlowUI.StyleReport(raw, r.best.Count);
+                var lines = styled.Split('\n'); string accent = "#" + ColorUtilityHex(Ui.Accent);
+                Assert.AreEqual($"<color={accent}><b>Mano firme:</b></color> Ana (12 s)", lines[lines.Length - 2]);
+                Assert.AreEqual($"<color={accent}><b>Cerrajero:</b></color> Leo", lines[lines.Length - 1]);
+                StringAssert.DoesNotContain(accent, string.Join("\n", lines, 0, lines.Length - 2), "solo los reconocimientos");
+                string plain = System.Text.RegularExpressions.Regex.Replace(styled, "<[^>]+>", "");
+                int k = raw.IndexOf("  ·  ", System.StringComparison.Ordinal);
+                Assert.AreEqual(raw.Substring(0, k) + "\n" + raw.Substring(k + 5), plain, "mismo texto (el titulo del resumen va en su renglon)");
+                Assert.AreEqual(GameFlowUI.StyleReport(raw), GameFlowUI.StyleReport(raw, 0), "sin reconocimientos, como antes");
+            }
+            finally { Loc.SetLanguage(before); }
+        }
+        static string ColorUtilityHex(UnityEngine.Color c) => UnityEngine.ColorUtility.ToHtmlStringRGB(c);
+
         /// Sesion 25: el desenganchador mostraba un numero pelado («Desenganchador: Jugador 1 (1)»).
         [Test] public void Unhooker_SaysHowManyTimes()
         {

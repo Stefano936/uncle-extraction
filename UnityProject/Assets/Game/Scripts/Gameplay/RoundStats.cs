@@ -141,7 +141,9 @@ namespace UncleExtraction
         }
 
         /// Parte traducido (cada jugador, en su idioma). Los valores se insertan como parametros: nada se parsea.
-        public static string Render(Report r, int maxBest = 3)
+        /// Reconocimientos que entran en el parte (son sus ultimos renglones).
+        public const int ShownBest = 3;
+        public static string Render(Report r, int maxBest = ShownBest)
         {
             if (r == null) return "";
             var o = new List<string> { Loc.T("report.summary", ("time", Clock(r.time)), ("falls", r.falls.ToString())) };
