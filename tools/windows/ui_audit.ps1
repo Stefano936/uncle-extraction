@@ -1,13 +1,15 @@
 # Auditoria automatica de la interfaz en la build: varias resoluciones/aspectos y texto al 100 % y 150 %.
-# Uso: powershell -ExecutionPolicy Bypass -File tools\windows\ui_audit.ps1 [-Out .local-setup\shots\ui_audit]
+# Uso: powershell -ExecutionPolicy Bypass -File tools\windows\ui_audit.ps1 [-Out .local-setup\shots\ui_audit] [-Build UncleExtraction]
+# -Build: carpeta bajo Builds\ (por defecto la build de referencia), para auditar una build nueva sin pisar la de referencia.
 # Cada variante abre la build en ventana sin bordes, recorre menu, error, sala, HUD, pausa, opciones y resultados
 # (UiAudit.cs), captura cada pantalla y registra textos fuera de pantalla, recortados o encimados.
 # Aspectos mayores que el monitor (2560x1080, 3440x1440) se prueban con una ventana del MISMO aspecto: el CanvasScaler
 # (1920x1080, match 0,5) escala uniformemente, asi que la disposicion en unidades de canvas es identica.
-param([string]$Out = '', [string]$Lang = '', [switch]$Quick, [switch]$NoPreflight)
+param([string]$Out = '', [string]$Lang = '', [string]$Build = 'UncleExtraction', [switch]$Quick, [switch]$NoPreflight)
 $ErrorActionPreference = 'Stop'
 $Repo = Resolve-Path (Join-Path $PSScriptRoot '..\..')
-$Exe = Join-Path $Repo 'Builds\UncleExtraction\UncleExtraction.exe'
+$Exe = Join-Path $Repo "Builds\$Build\UncleExtraction.exe"
+if (-not (Test-Path $Exe)) { throw "No existe $Exe" }
 if (-not $Out) { $Out = Join-Path $Repo '.local-setup\shots\ui_audit' }
 New-Item -ItemType Directory -Force $Out | Out-Null; $Out = (Resolve-Path $Out).Path
 $ver = if (Test-Path (Join-Path (Split-Path $Exe) 'VERSION.txt')) { ((Get-Content (Join-Path (Split-Path $Exe) 'VERSION.txt') -Raw) -replace '\s+', ' ').Trim() } else { 'sin VERSION.txt' }
@@ -22,7 +24,7 @@ if ($Quick) { $variants = @($variants[0], $variants[2]) }
 $langArgs = if ($Lang) { @('-ueLang', $Lang) } else { @() }
 $rows = @()
 Import-Module (Join-Path $PSScriptRoot 'Guard.psm1') -Force
-if (-not $NoPreflight) { Assert-Preflight -Builds @('UncleExtraction') }
+if (-not $NoPreflight) { Assert-Preflight -Builds @($Build) }
 Enter-BatchLock 'ui_audit'
 try {
 foreach ($v in $variants) { foreach ($ts in '1', '1.25', '1.5') {
