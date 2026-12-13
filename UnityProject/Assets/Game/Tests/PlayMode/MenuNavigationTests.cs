@@ -33,6 +33,41 @@ namespace UncleExtraction.Tests
             yield return null; yield return null; yield return null;
         }
 
+        static readonly Color KeycapFace = new Color(243f / 255f, 231f / 255f, 207f / 255f); // centro de Art/UI/Sprites/keycap.png
+        /// Contraste WCAG entre dos colores opacos (1 a 21).
+        static float Contrast(Color x, Color y)
+        {
+            static float Lum(Color c) { float L(float v) => v <= 0.03928f ? v / 12.92f : Mathf.Pow((v + 0.055f) / 1.055f, 2.4f); return 0.2126f * L(c.r) + 0.7152f * L(c.g) + 0.0722f * L(c.b); }
+            float a = Lum(x), b = Lum(y); return (Mathf.Max(a, b) + 0.05f) / (Mathf.Min(a, b) + 0.05f);
+        }
+
+        /// Sesion 25: «Como jugar» mostraba los controles en una linea gris que cortaba «Mantené / para agarrar». Ahora es un
+        /// panel con una fila por accion: cada tecla en su tecla clara, legible, dentro del panel y sin pisar la accion.
+        [UnityTest]
+        public IEnumerator HowTo_ListsEachControlWithItsKeys()
+        {
+            yield return OpenMenu();
+            var menu = Object.FindAnyObjectByType<FrontendMenu>();
+            menu.Show(FrontendMenu.Page.HowTo); yield return null; yield return null;
+            var panel = GameObject.Find("Controls"); Assert.IsNotNull(panel, "panel de controles");
+            var box = (RectTransform)panel.transform;
+            var actions = box.Cast<Transform>().Where(t => t.name == "Action").Select(t => (RectTransform)t).ToList();
+            var keys = box.Cast<Transform>().Where(t => t.name == "Key").Select(t => (RectTransform)t).ToList();
+            Assert.AreEqual(6, actions.Count, "mover, agarrar, soltar, esfuerzo, interactuar, marcar");
+            Assert.AreEqual(8, keys.Count, "mover y agarrar llevan dos teclas cada una");
+            Assert.AreEqual(Loc.T("action.ReleaseAll"), actions[2].GetComponentInChildren<Text>().text);
+            static Rect Local(RectTransform r) => new Rect((Vector2)r.localPosition + r.rect.position, r.rect.size);
+            foreach (var k in keys)
+            {
+                var kr = Local(k); var t = k.GetComponentInChildren<Text>(); var img = k.GetComponent<Image>();
+                Assert.IsNotEmpty(t.text);
+                Assert.IsTrue(box.rect.Contains(kr.min) && box.rect.Contains(kr.max), $"la tecla «{t.text}» {kr} queda dentro del panel {box.rect}");
+                foreach (var a in actions) Assert.IsFalse(kr.Overlaps(Local(a)), $"la tecla «{t.text}» no pisa la accion");
+                Assert.LessOrEqual(t.preferredWidth, k.rect.width, $"el nombre «{t.text}» entra en su tecla");
+                Assert.GreaterOrEqual(Contrast(img.sprite ? KeycapFace * img.color : img.color, t.color), 4.5f, $"«{t.text}» se lee sobre su tecla");
+            }
+        }
+
         /// Sesion 25: los campos de texto (IP, puerto, codigo de sala, nombre) escribian en crema sobre la tecla clara del kit,
         /// cuya cara es del mismo crema: el texto no se veia. Cada campo de cada pagina contrasta al menos 4,5:1 con su fondo.
         [UnityTest]
@@ -40,8 +75,7 @@ namespace UncleExtraction.Tests
         {
             yield return OpenMenu();
             var menu = Object.FindAnyObjectByType<FrontendMenu>(); Assert.IsNotNull(menu);
-            var keycapFace = new Color(243f / 255f, 231f / 255f, 207f / 255f); // centro de Art/UI/Sprites/keycap.png
-            static float Lum(Color c) { float L(float v) => v <= 0.03928f ? v / 12.92f : Mathf.Pow((v + 0.055f) / 1.055f, 2.4f); return 0.2126f * L(c.r) + 0.7152f * L(c.g) + 0.0722f * L(c.b); }
+            var keycapFace = KeycapFace;
             int seen = 0;
             foreach (var page in new[] { FrontendMenu.Page.Friends, FrontendMenu.Page.Lan, FrontendMenu.Page.Options })
             {
@@ -52,7 +86,7 @@ namespace UncleExtraction.Tests
                 {
                     var box = (Image)f.targetGraphic;
                     Color bg = box.sprite ? keycapFace * box.color : box.color, ink = f.textComponent.color;
-                    float a = Lum(bg), b = Lum(ink), ratio = (Mathf.Max(a, b) + 0.05f) / (Mathf.Min(a, b) + 0.05f);
+                    float ratio = Contrast(bg, ink);
                     Assert.GreaterOrEqual(ratio, 4.5f, $"{page}/{f.transform.parent.name}: texto {ink} sobre {bg} contrasta {ratio:0.0}:1");
                     seen++;
                 }
