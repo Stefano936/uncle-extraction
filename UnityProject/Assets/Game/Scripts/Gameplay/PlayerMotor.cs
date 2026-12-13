@@ -119,6 +119,7 @@ namespace UncleExtraction
             }
             Debug.Log($"[Player] spawn {playerName} owner={OwnerClientId} local={IsOwner} server={IsServer}");
             CrewAvatar.Attach(this); // sesion 25: cuerpo visible para los demas (solo presentacion)
+            if (IsOwner) CameraFeel.Attach(this); // sesion 25: la vista propia responde a los golpes (solo presentacion)
         }
 
         void Update()
