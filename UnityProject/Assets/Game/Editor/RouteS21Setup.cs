@@ -158,10 +158,10 @@ namespace UncleExtraction.EditorTools
             M("RS_Vinyl", new Color(0.5f, 0.07f, 0.06f), 0.58f, 0f);
             M("RS_Mirror", new Color(0.16f, 0.18f, 0.2f), 0.96f, 0.85f);
             M("RS_ShelfGlass", new Color(0.55f, 0.68f, 0.68f), 0.95f, 0.1f, alpha: 0.35f);
-            M("RS_BottleAmber", new Color(0.5f, 0.28f, 0.06f), 0.9f, 0f, glow: new Color(0.55f, 0.32f, 0.08f) * 0.35f);
-            M("RS_BottleGreen", new Color(0.1f, 0.3f, 0.12f), 0.9f, 0f, glow: new Color(0.12f, 0.35f, 0.15f) * 0.35f);
-            M("RS_BottleClear", new Color(0.65f, 0.68f, 0.64f), 0.9f, 0f, glow: new Color(0.75f, 0.78f, 0.72f) * 0.2f);
-            M("RS_BottleRed", new Color(0.4f, 0.06f, 0.08f), 0.9f, 0f, glow: new Color(0.45f, 0.08f, 0.1f) * 0.35f);
+            M("RS_BottleAmber", new Color(0.5f, 0.28f, 0.06f), 0.9f, 0f, glow: new Color(0.55f, 0.32f, 0.08f) * 0.12f); // sesion 25: menos brillo propio (vidrio, no pintura)
+            M("RS_BottleGreen", new Color(0.1f, 0.3f, 0.12f), 0.9f, 0f, glow: new Color(0.12f, 0.35f, 0.15f) * 0.12f); // sesion 25: menos brillo propio (vidrio, no pintura)
+            M("RS_BottleClear", new Color(0.65f, 0.68f, 0.64f), 0.9f, 0f, glow: new Color(0.75f, 0.78f, 0.72f) * 0.07f);
+            M("RS_BottleRed", new Color(0.4f, 0.06f, 0.08f), 0.9f, 0f, glow: new Color(0.45f, 0.08f, 0.1f) * 0.12f); // sesion 25: menos brillo propio (vidrio, no pintura)
             M("RS_Label", new Color(0.85f, 0.8f, 0.66f), 0.3f, 0f);
             M("RS_Paper", new Color(0.9f, 0.88f, 0.84f), 0.2f, 0f);
             M("RS_Carpet", new Color(0.32f, 0.12f, 0.36f), 0.05f, 0f, fabric, null, 0.5f, 2f);

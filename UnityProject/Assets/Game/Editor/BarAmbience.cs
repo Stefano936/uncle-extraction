@@ -405,7 +405,7 @@ namespace UncleExtraction.EditorTools
                 L("Window_Spill", w, LightType.Spot, new Vector3(x, Y + 0.2f, outer - 0.15f), new Color(1f, 0.72f, 0.45f), 1.4f, 5f, new Vector3(x, 0f, outer - 2.6f), 95f);
                 if (x < doorX)
                 {   // neon ABIERTO con una letra que falla (son las cuatro de la manana)
-                    var neonRed = Glow("Neon_Red", new Color(1f, 0.15f, 0.12f), 5f);
+                    var neonRed = Glow("Neon_Red", new Color(1f, 0.15f, 0.12f), 2f); // sesion 25: con 5 salia blanco
                     var box = B("Open_Neon_Frame", w, new Vector3(x, Y + 0.05f, outer - 0.03f), new Vector3(0.95f, 0.3f, 0.01f), Mat("Neon_Backing", new Color(0.03f, 0.02f, 0.02f), 0.5f));
                     var t = Text("Open_Neon", w, "ABIERTO", new Vector3(x, Y + 0.05f, outer - 0.04f), Quaternion.identity, new Color(1f, 0.3f, 0.25f), 0.016f, null);
                     t.GetComponent<MeshRenderer>().sharedMaterial = PaintedText("Neon_Text_Red", FontBold(), 2.6f);
@@ -450,8 +450,8 @@ namespace UncleExtraction.EditorTools
             {
                 var j = Group("Jukebox", g); float x = -2.6f, z = backZ - 0.3f, front = backZ - 0.56f;
                 var cab = Mat("Jukebox_Wood", new Color(0.28f, 0.1f, 0.05f), 0.65f);
-                var glowA = Glow("Jukebox_Amber", new Color(1f, 0.6f, 0.2f), 3.2f);
-                var glowP = Glow("Jukebox_Pink", new Color(1f, 0.25f, 0.6f), 3.2f);
+                var glowA = Glow("Jukebox_Amber", new Color(1f, 0.6f, 0.2f), 1.5f); // sesion 25: con 3,2 era un bloque plano
+                var glowP = Glow("Jukebox_Pink", new Color(1f, 0.25f, 0.6f), 1.5f);
                 var grille = Mat("Jukebox_Grille", new Color(0.06f, 0.04f, 0.03f), 0.3f);
                 var window = Glow("Jukebox_Window", new Color(0.25f, 0.45f, 0.6f), 0.22f); window.SetFloat("_Smoothness", 0.95f);
                 B("Cabinet", j, new Vector3(x, 0.6f, z), new Vector3(0.9f, 1.2f, 0.52f), cab);

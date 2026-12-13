@@ -31,7 +31,27 @@ Sobre `main` `42c7e18` (PR #49 fusionado).
 | Regenerar el bar (`BarShell.UpdateScene`) | Sin cambios de materiales; la escena regenerada se descartó (sin cambios buscados) |
 | Bot sin gráficos (build `UncleExtraction_S25M`) | PASS: arrastre 22,1 s y carrito 41,3 s |
 | Red en dos procesos sin ventana (localhost) | PASS: anfitrión e invitado Success a los 17,0 s, 0 excepciones |
-| Comparación visual | NOT_RUN: la sesión de Windows sigue bloqueada (~4 fps con ventana) |
+| Comparación visual (recorrido de 16 vistas, build anterior S25B contra S25M2) | Hecha: las capturas funcionan aunque la sesión esté bloqueada. Ver abajo |
+
+**Lo que mostró la comparación.** Las builds anteriores **ya salían sin esa emisión**: la build también carga y valida los materiales en el editor. Ventanas, faroles, lamparitas, rocola y tiras LED estaban apagados en el juego desde que se generaron. Con el arreglo se encienden:
+
+- la ventana cálida de la vereda;
+- las lamparitas del techo y del colgante;
+- la rocola con sus tubos;
+- la tira del escenario de karaoke;
+- los faroles junto a la puerta.
+
+Algunas intensidades se habían elegido sin verlas nunca en una build, así que se ajustaron en el generador y en el material:
+
+| Material | Antes | Ahora | Motivo |
+| --- | --- | --- | --- |
+| Neón rosa del cartel | 6 | 2,2 | Con 6 salía blanco |
+| Neón rojo | 5 | 2 | Con 5 salía blanco |
+| Rocola | 3,2 | 1,5 | Era un bloque plano |
+| Botellas | 0,35 | 0,12 | Parecían pintadas, no vidrio |
+| Botella transparente | 0,2 | 0,07 | Ídem |
+
+Comparación de tres columnas (anterior, sin ajuste, ajustada): `docs/capturas/sesion25/emision_restaurada_cartel.jpg` y `emision_restaurada_salon.jpg`.
 
 ## Sesión 25 · el tío balbucea cuando habla · rama `claude/s25-balbuceo`
 
