@@ -220,13 +220,15 @@ namespace UncleExtraction
                 || pad?.buttonSouth.wasPressedThisFrame == true;
         }
 
-        static readonly string MutedHex = ColorUtility.ToHtmlStringRGB(Ui.Muted), FocusHex = ColorUtility.ToHtmlStringRGB(Ui.Focus);
+        static readonly string MutedHex = ColorUtility.ToHtmlStringRGB(Ui.Muted), FocusHex = ColorUtility.ToHtmlStringRGB(Ui.Focus), AccentHex = ColorUtility.ToHtmlStringRGB(Ui.Accent);
         const string Sep = "  ·  "; // separador de report.summary en los dos idiomas
         /// Sesion 24: jerarquia del parte sin tocar su texto (RoundStats.Render esta probado tal cual): resumen en negrita y la hora
         /// de cada momento en ambar. Los nombres ya llegan sin < ni >, asi que no inyectan etiquetas.
         /// Sesion 25: el titulo del resumen va solo en su renglon y el tiempo y las caidas debajo; antes el renglon entero se
         /// cortaba donde caia ("... Tiempo 0:46 ·" / "Caidas 0").
-        public static string StyleReport(string rep)
+        /// Sesion 25: los reconocimientos (`awards`, los ultimos renglones) llevan su titulo en negrita y en el turquesa del
+        /// encabezado («Mano firme:», «Cerrajero:»); antes se mezclaban con el resto del parte.
+        public static string StyleReport(string rep, int awards = 0)
         {
             var lines = rep.Split('\n');
             for (int i = 0; i < lines.Length; i++)
@@ -241,6 +243,11 @@ namespace UncleExtraction
                 if (!l.StartsWith("  ")) continue;
                 string t = l.TrimStart(); int sp = t.IndexOf("  ", System.StringComparison.Ordinal);
                 if (sp > 0) lines[i] = $"  <color=#{FocusHex}>{t.Substring(0, sp)}</color>{t.Substring(sp)}";
+            }
+            for (int i = Mathf.Max(1, lines.Length - awards); i < lines.Length; i++)
+            {
+                int c = lines[i].IndexOf(": ", System.StringComparison.Ordinal);
+                if (c > 0 && !lines[i].StartsWith("  ")) lines[i] = $"<color=#{AccentHex}><b>{lines[i].Substring(0, c + 1)}</b></color>{lines[i].Substring(c + 1)}";
             }
             return string.Join("\n", lines);
         }
@@ -271,7 +278,7 @@ namespace UncleExtraction
             var report = RoundStats.Last != null && RoundStats.Last.round == round.Restarts ? RoundStats.Last : null; // solo el parte de ESTA ronda
             string rep = RoundStats.Render(report);
             string feat = RoundStats.Featured(report); if (feat != "") resDetail.text = feat; // destacado de la ronda (hecho real)
-            if (rep != "") resStats.text = StyleReport(rep) + "\n" + Loc.T(round.PartySize == 1 ? "lobby.players_one" : "lobby.players_other", ("count", round.PartySize.ToString())) + " · " + Loc.T(round.CurrentDifficulty == Difficulty.Relaxed ? "lobby.relaxed" : round.CurrentDifficulty == Difficulty.Hard ? "lobby.hard" : "lobby.normal") + (win ? "" : $"\n<color=#{MutedHex}>{Loc.T("round.hint")}</color>");
+            if (rep != "") resStats.text = StyleReport(rep, Mathf.Min(report.best.Count, RoundStats.ShownBest)) + $"\n<color=#{MutedHex}>" + Loc.T(round.PartySize == 1 ? "lobby.players_one" : "lobby.players_other", ("count", round.PartySize.ToString())) + " · " + Loc.T(round.CurrentDifficulty == Difficulty.Relaxed ? "lobby.relaxed" : round.CurrentDifficulty == Difficulty.Hard ? "lobby.hard" : "lobby.normal") + "</color>" + (win ? "" : $"\n<color=#{MutedHex}>{Loc.T("round.hint")}</color>");
             else resStats.text = $"{Loc.T("round.time")}:  {time}\n{Loc.T("round.falls")}:  {falls}\n{Loc.T("lobby.difficulty")}:  {Loc.T(round.CurrentDifficulty == Difficulty.Relaxed ? "lobby.relaxed" : round.CurrentDifficulty == Difficulty.Hard ? "lobby.hard" : "lobby.normal")}\n{Loc.T(round.PartySize == 1 ? "lobby.players_one" : "lobby.players_other", ("count", round.PartySize.ToString()))}"
                             + (win ? "" : "\n\n" + Loc.T("round.hint"));
             // reintentar: el anfitrion decide; un invitado espera al anfitrion (o sale)
