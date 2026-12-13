@@ -99,6 +99,17 @@ namespace UncleExtraction
             yaw = transform.eulerAngles.y; spawnPos = transform.position; spawnRot = transform.rotation;
         }
 
+        /// Sesion 25: el nombre por defecto ("Jugador N") viaja como texto a todos y se guarda asi en el parte; al mostrarlo se
+        /// traduce en cada cliente ("Player N" en ingles). Un nombre elegido se muestra tal cual.
+        public static string DisplayName(string name)
+        {
+            const string Default = "Jugador ";
+            if (string.IsNullOrEmpty(name) || !name.StartsWith(Default, System.StringComparison.Ordinal) || name.Length == Default.Length) return name;
+            for (int i = Default.Length; i < name.Length; i++) if (name[i] < '0' || name[i] > '9') return name;
+            return Loc.T("player.default", ("n", name.Substring(Default.Length)));
+        }
+        public string ShownName => DisplayName(playerName);
+
         public override void OnNetworkSpawn()
         {
             playerName = $"Jugador {OwnerClientId + 1}";

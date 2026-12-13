@@ -77,7 +77,7 @@ namespace UncleExtraction
             foreach (var pm in PlayerMotor.All)
             {
                 if (!pm) continue; var pc = pm.Controls;
-                string name = Sanitize(pm.playerName);
+                string name = Sanitize(pm.ShownName);
                 string role = pc && pc.IsHostPlayer ? Loc.T("lobby.host") : Loc.T("lobby.joined");
                 string you = pc && pc == local ? $"  ({Loc.T("lobby.you")})" : "";
                 string ready = pc && pc.Ready ? "✓ " + Loc.T("button.ready") : "· " + Loc.T("button.not_ready"); // forma y texto, no solo color
@@ -101,7 +101,7 @@ namespace UncleExtraction
             bool all = RoundDirector.AllReady(out string waiting);
             startBtn.interactable = host && all;
             startBtn.GetComponentInChildren<Text>().text = Loc.T(host ? "button.start" : "button.wait_host");
-            reason.text = all ? (host ? "" : Loc.T("button.wait_host")) : Loc.T("lobby.waiting_player", ("player", Sanitize(waiting)));
+            reason.text = all ? (host ? "" : Loc.T("button.wait_host")) : Loc.T("lobby.waiting_player", ("player", Sanitize(PlayerMotor.DisplayName(waiting))));
             leaveBtn.GetComponentInChildren<Text>().text = Loc.T("button.leave_lobby");
             bool code = NetSession.Online && !string.IsNullOrEmpty(NetSession.JoinCode);
             codeLabel.gameObject.SetActive(code); codeText.gameObject.SetActive(code); copyBtn.gameObject.SetActive(code);

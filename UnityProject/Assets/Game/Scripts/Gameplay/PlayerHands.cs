@@ -68,7 +68,7 @@ namespace UncleExtraction
         public static string HolderName(GrabSocket s, PlayerHands except)
         {
             if (!s) return "";
-            foreach (var pm in PlayerMotor.All) { if (!pm) continue; var h = pm.GetComponent<PlayerHands>(); if (!h || h == except) continue; for (int k = 0; k < 2; k++) if (h.HeldSocketId(k) == s.socketId) return h.OwnerName; }
+            foreach (var pm in PlayerMotor.All) { if (!pm) continue; var h = pm.GetComponent<PlayerHands>(); if (!h || h == except) continue; for (int k = 0; k < 2; k++) if (h.HeldSocketId(k) == s.socketId) return PlayerMotor.DisplayName(h.OwnerName); }
             return "";
         }
         public string LastFeedback { get; private set; } = "";
@@ -416,7 +416,7 @@ namespace UncleExtraction
             switch (kind)
             {
                 case InteractKind.HelpUp:
-                    interactLabel = Loc.Code("interact.help_up", ("player", mate.playerName));
+                    interactLabel = Loc.Code("interact.help_up", ("player", mate.ShownName));
                     if (holdingE) RoundStats.Assisting(this, mate);
                     if (holdingE && mate.AssistGetUp(Time.deltaTime)) interactProgress = Mathf.Clamp01(1f - mate.StateTimeLeft / LabBalance.FallLockMax);
                     else if (!holdingE) interactProgress = 0f;
