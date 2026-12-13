@@ -164,6 +164,45 @@ namespace UncleExtraction.Tests
             Assert.AreEqual("<Keyboard>/q", InputBindings.Path(Act.ReleaseAll));
         }
     
+        /// Sesion 25: la columna de botones de la pausa con un solo tamaño de letra. Los botones median 520 fijos dentro de un panel que
+        /// crece con el texto; al 150 % el ajuste automatico achicaba solo los rotulos largos («REPETIR PRIMEROS PASOS»).
+        [UnityTest]
+        public IEnumerator Pause_ButtonsShareOneTextSize()
+        {
+            float ts0 = Ui.TextScale, gs0 = GameSettings.TextScale;
+            CanvasScaler scaler = null; CanvasScaler.ScaleMode mode0 = default; float factor0 = 1f;
+            try
+            {
+                yield return LoadGame("Bar_LastRound");
+                var gf = GameFlowUI.Instance; gf.SetPaused(true); yield return null;
+                // medidas en unidades del lienzo: con la pantalla chica de las pruebas el redondeo en pixeles taparia diferencias
+                scaler = GameObject.Find("Pause").GetComponentInParent<Canvas>().rootCanvas.GetComponent<CanvasScaler>();
+                mode0 = scaler.uiScaleMode; factor0 = scaler.scaleFactor;
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize; scaler.scaleFactor = 1f;
+                foreach (var (lang, ts) in new[] { ("es_UY", 1f), ("en", 1f), ("es_UY", 1.5f), ("en", 1.5f) })
+                {
+                    Loc.SetLanguage(lang); Ui.TextScale = ts; GameSettings.TextScale = ts;
+                    for (int f = 0; f < 4; f++) yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    var pause = GameObject.Find("Pause"); Assert.IsNotNull(pause, $"{lang} {ts}: pausa abierta");
+                    var labels = new[] { "Resume", "Settings", "Retry", "Guide", "Leave" }.Select(n => pause.transform.Find(n))
+                        .Where(t => t && t.gameObject.activeInHierarchy).Select(t => t.Find("Text").GetComponent<Text>()).ToArray();
+                    Assert.GreaterOrEqual(labels.Length, 4, "botones de la pausa");
+                    string sizes = string.Join(", ", labels.Select(l => $"{l.text}={l.cachedTextGenerator.fontSizeUsedForBestFit}"));
+                    foreach (var l in labels) Assert.AreEqual(1, l.cachedTextGenerator.lineCount, $"{lang} {ts}: «{l.text}» en una linea");
+                    int min = labels.Min(l => l.cachedTextGenerator.fontSizeUsedForBestFit), max = labels.Max(l => l.cachedTextGenerator.fontSizeUsedForBestFit);
+                    Assert.LessOrEqual(max - min, 1, $"{lang} {ts}: un solo tamaño de letra en la columna ({sizes})");
+                    Assert.GreaterOrEqual(min, Mathf.RoundToInt(Ui.FontButton * ts) - 1, $"{lang} {ts}: los rotulos no se achican ({sizes})");
+                }
+            }
+            finally
+            {
+                if (scaler) { scaler.uiScaleMode = mode0; scaler.scaleFactor = factor0; }
+                Ui.TextScale = ts0; GameSettings.TextScale = gs0;
+                if (GameFlowUI.Instance) GameFlowUI.Instance.SetPaused(false);
+            }
+        }
+
         static Rect WorldRect(Transform t) { var c = new Vector3[4]; ((RectTransform)t).GetWorldCorners(c); return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y); }
 
         /// Sesion 25: la columna derecha de la sala, con el codigo de sala a la vista (partida por internet). Antes el rotulo del
