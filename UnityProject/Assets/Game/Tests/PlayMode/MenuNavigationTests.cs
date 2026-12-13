@@ -267,6 +267,19 @@ namespace UncleExtraction.Tests
                     Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(line, @"^[\d:]+$"), $"la linea {i} es solo un numero, separado de su etiqueta: '{line}' en:\n{stats.text}");
                 }
                 Assert.IsTrue(stats.text.Contains("Caídas "), "el numero va pegado a «Caídas» con un espacio que no corta");
+
+                // sesion 25: el boton de captura en una sola linea, entero dentro del boton y del panel, en los dos idiomas
+                // (antes partia «VISTA PARA / CAPTURA» en dos lineas chicas y quedaba sobre el borde del panel)
+                foreach (var lang in new[] { "es_UY", "en" })
+                {
+                    Loc.SetLanguage(lang); yield return null; yield return null; Canvas.ForceUpdateCanvases();
+                    var snap = (RectTransform)panel.transform.Find("Snapshot"); var label = snap.GetComponentInChildren<Text>();
+                    Assert.AreEqual(1, label.cachedTextGenerator.lineCount, $"{lang}: «{label.text}» en una linea");
+                    Assert.LessOrEqual(label.preferredWidth, ((RectTransform)label.transform).rect.width, $"{lang}: «{label.text}» entra en el boton");
+                    Rect sr = ScreenRect(snap), pr = ScreenRect(panel.transform), mr = ScreenRect(panel.transform.Find("Menu"));
+                    Assert.IsTrue(pr.Contains(sr.min) && pr.Contains(sr.max), $"{lang}: el boton de captura queda dentro del panel");
+                    Assert.IsFalse(sr.Overlaps(mr), $"{lang}: no pisa «Volver al menu»");
+                }
             }
             finally { Loc.SetLanguage(l0); }
             NetSession.LeaveToMenu();

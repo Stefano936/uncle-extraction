@@ -84,7 +84,8 @@ namespace UncleExtraction
             pauseRoot.gameObject.SetActive(false);
         }
 
-        const float SnapshotMargin = 16f, SnapshotH = 48f;
+        // sesion 25: margen 24 (con 16 el boton quedaba sobre el borde del panel)
+        const float SnapshotMargin = 24f, SnapshotH = 48f;
 
         void BuildResults()
         {
@@ -101,7 +102,11 @@ namespace UncleExtraction
             resMenu = Btn(resultsRoot, "Menu", "button.back_menu", retryY - 90, () => NetSession.LeaveToMenu());
             // vista limpia para capturas: solo el parte, sin botones ni HUD; cualquier tecla o clic vuelve
             resSnapshot = Ui.Button(resultsRoot, "Snapshot", "", new Vector2(1f, 0f), new Vector2(-SnapshotMargin, SnapshotMargin), new Vector2(Ui.K(210), Ui.K(SnapshotH)), () => CleanView(true)); // abajo a la derecha: no pisa el titulo
-            resSnapshot.GetComponent<RectTransform>().pivot = new Vector2(1f, 0f); var st = resSnapshot.GetComponentInChildren<Text>(); st.fontSize = Ui.FontHud; st.gameObject.AddComponent<LocText>().key = "report.snapshot";
+            resSnapshot.GetComponent<RectTransform>().pivot = new Vector2(1f, 0f); var st = resSnapshot.GetComponentInChildren<Text>(); st.gameObject.AddComponent<LocText>().key = "report.snapshot";
+            // sesion 25: una sola linea al tamaño del HUD (escalado con el texto); antes el ajuste automatico seguia con el maximo
+            // del boton grande y partia «VISTA PARA / CAPTURA» en dos lineas chicas dentro de 210 px. El ancho sigue al texto.
+            st.fontSize = Mathf.RoundToInt(Ui.K(Ui.FontHud)); st.resizeTextMaxSize = st.fontSize; st.resizeTextMinSize = Mathf.Max(10, st.fontSize * 2 / 3);
+            st.horizontalOverflow = HorizontalWrapMode.Overflow; st.resizeTextForBestFit = false;
             resultsRoot.gameObject.SetActive(false);
         }
 
@@ -252,8 +257,20 @@ namespace UncleExtraction
             return string.Join("\n", lines);
         }
 
+        string snapshotFitFor;
+        /// Ancho del boton de captura segun su texto en el idioma actual (en ingles es mas largo), con aire a los costados.
+        void FitSnapshot()
+        {
+            var st = resSnapshot ? resSnapshot.GetComponentInChildren<Text>() : null;
+            if (!st || st.text == snapshotFitFor) return;
+            snapshotFitFor = st.text;
+            var rt = (RectTransform)resSnapshot.transform;
+            rt.sizeDelta = new Vector2(Mathf.Max(Ui.K(210), st.preferredWidth + Ui.K(40)), Ui.K(SnapshotH));
+        }
+
         void UpdateResults(bool ended)
         {
+            FitSnapshot();
             if (CleanViewOn && (!ended || (Time.frameCount != cleanViewOpenedFrame && CaptureDismissed())))
             {
                 CleanView(false);
