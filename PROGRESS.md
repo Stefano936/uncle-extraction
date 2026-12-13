@@ -1,5 +1,38 @@
 # Estado del proyecto
 
+## Sesión 25 · la calle de noche y el motor de la camioneta · rama `claude/s25-calle`
+
+Sobre `main` `aeedef5` (PR #50 fusionado).
+
+- **Calle de noche** (`street_night`, bucle de 24 s). Ciudad lejana, ráfagas de viento y tres autos que pasan con el motor subiendo y bajando. Sonido sintetizado, original.
+  - Afuera suena a 0,26.
+  - Adentro baja a 0,06 detrás de un pasabajos de 1,1 kHz (la pared), como el bar visto desde la vereda.
+  - Fundido de potencia constante en la vuelta.
+- **Motor de la camioneta** (`van_idle`, bucle exacto de 2 s). Ralentí diésel de 26 explosiones por segundo, con un cilindro más flojo, retumbe y escape.
+  - Es 3D: sale de debajo del capó, delante de la mampara de la cabina. Desde la puerta del bar se la oye antes de verla y orienta hacia dónde ir.
+  - Al cerrar las puertas, el chofer acelera un momento (tono +55 %, 2,4 s).
+  - El golpeteo va en la banda de 0,9 a 3 kHz, para que se oiga también en parlantes chicos (con solo el bombo grave no se oía).
+  - El ruido del escape se calcula de más y se funde con el principio, para que el bucle no salte.
+- **Alcance.** Solo presentación, igual en todos los pares. `-ueNoStreet` apaga las dos cosas; `AudioPreview` exporta `calle_noche.wav` y `motor_camioneta.wav`.
+- **Guía del jugador** (`docs/COMO_PROBAR.md`, que la build copia como `LEEME.txt`): un consejo sobre el sonido (avisos de golpe, motor, pasos por piso, balbuceo). También pide anotar si algún sonido ayuda o molesta.
+- **Resumen.** «Qué se puede jugar» ya no dice «sin voz ni música».
+- **Error de prueba corregido antes de subir.** La prueba de PlayMode usaba `Camera.main` para escuchar desde adentro y desde la vereda. En la tanda completa no había cámara principal en ese momento. Ahora la cámara de prueba se queda con la etiqueta (se la saca a cualquier otra que aparezca) y verifica que es la que escucha.
+
+Medido:
+
+| Sonido | Bandas de energía | Otros datos |
+| --- | --- | --- |
+| Calle | 20–80 Hz 24 %, 80–250 Hz 16 %, 250 Hz–1 kHz 17 %, 1–3 kHz 15 %, más de 3 kHz 17 % | La envolvente sube de 0,06 a 0,23 con cada auto |
+| Motor | 80–250 Hz 52 %, 250 Hz–1 kHz 15 % | Autocorrelación a 1/26 s de 0,46 |
+
+| Comprobación | Resultado |
+| --- | --- |
+| EditMode | PASS 91/92 (1 omitida), con `StreetSoundTests`: autos que pasan, costura sin bajón ni clic, 26 Hz y medios audibles |
+| PlayMode completo | 349/361 con 1 FAIL: la prueba nueva, por `Camera.main` (arriba). Corregida; `StrappedUncleTests_Lab` + `StreetPlayTests` PASS 13/13 |
+| Materiales tras PlayMode | 0 reescritos (el arreglo de la rama de materiales se sostiene) |
+| Bot sin gráficos (build `UncleExtraction_S25S`) | PASS: arrastre 25,1 s y carrito 30,9 s, sin excepciones |
+| Red en dos procesos sin ventana (localhost, misma build) | PASS: anfitrión en Success a los 18,1 s, 0 excepciones en los dos, 10 líneas de diálogo en cada uno |
+
 ## Sesión 25 · PlayMode ya no reescribe materiales · rama `claude/s25-materiales`
 
 Sobre `main` `42c7e18` (PR #49 fusionado).
@@ -456,7 +489,7 @@ El [guion A/B y las hipótesis de la sesión 18](docs/PRUEBA_HUD_S18.md) reúnen
 
 **Build para probar** (local, no versionada): `Builds/UncleExtraction/UncleExtraction.exe`, con `VERSION.txt` (commit, cambios sin commitear, fecha, tipo), `LEEME.txt` (cómo jugar, controles) y `PRUEBA_HUMANA.txt` (guion corto de prueba con planilla). `Builds/UncleExtraction_Dev/` es la de desarrollo (simulador de red). Build de referencia anterior: `2fc2d5d` (respaldo local en `Builds/UncleExtraction_Backup_2fc2d5d/`).
 
-**Qué se puede jugar:** Bar_LastRound solo o en cooperativo de 2 a 4 (internet por Relay con código de sala; red local por IP). Tío articulado de 11 cuerpos con poses de ataque; bar de noche con techo, luces cálidas, neones y calle; camioneta con carrocería propia; carrito con modelo propio; tío con ropa, materiales y gorro de fiesta; vaso señuelo, ayuda para levantarse, extracción con puertas. Interfaz del kit (menú, sala, HUD, pausa, opciones, resultados, errores), EN/es_UY, controles reasignables, opciones guardadas, mando en menús y juego. Sonido sintetizado y subtítulos del tío; sin voz ni música.
+**Qué se puede jugar:** Bar_LastRound solo o en cooperativo de 2 a 4 (internet por Relay con código de sala; red local por IP). Tío articulado de 11 cuerpos con poses de ataque; bar de noche con techo, luces cálidas, neones y calle; camioneta con carrocería propia; carrito con modelo propio; tío con ropa, materiales y gorro de fiesta; vaso señuelo, ayuda para levantarse, extracción con puertas. Interfaz del kit (menú, sala, HUD, pausa, opciones, resultados, errores), EN/es_UY, controles reasignables, opciones guardadas, mando en menús y juego. Sonido sintetizado y original: subtítulos del tío con balbuceo (sin voz grabada), rocola con cumbia propia, murmullo del bar, pasos por piso, calle de noche y motor de la camioneta (sesión 25).
 
 **Niveles de evidencia:** PM = PlayMode en el editor; EM = EditMode; AUTO = partida completa con entradas de jugador simuladas; NET = procesos de la build en **localhost**; VIS = auditoría y capturas reales de la build. Las pruebas humanas históricas tienen su propio [registro](docs/OBSERVACIONES_PRUEBAS.md).
 

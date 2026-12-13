@@ -35,6 +35,11 @@ namespace UncleExtraction.EditorTools
             var bab = new System.Collections.Generic.List<float>();
             foreach (var l in UncleDialogue.Load().FindAll(x => x.speaker == "uncle").GetRange(0, 5)) { bab.AddRange(UncleBabble.Render(l.id, UncleBabble.Syllables(l.es.Length))); bab.AddRange(new float[UncleBabble.Rate / 2]); }
             Write(Path.Combine(dir, "balbuceo_tio.wav"), bab.ToArray(), UncleBabble.Rate);
+            // calle de noche (24 s) y motor de la camioneta (2 s, cuatro vueltas)
+            var st = SfxSynth.Get("street_night"); var sd = new float[st.samples]; st.GetData(sd, 0); Write(Path.Combine(dir, "calle_noche.wav"), sd, SfxSynth.Rate);
+            var vi = SfxSynth.Get("van_idle"); var vd = new float[vi.samples]; vi.GetData(vd, 0);
+            var v4 = new float[vd.Length * 4]; for (int k = 0; k < 4; k++) System.Array.Copy(vd, 0, v4, k * vd.Length, vd.Length);
+            Write(Path.Combine(dir, "motor_camioneta.wav"), v4, SfxSynth.Rate);
             Debug.Log($"[AudioPreview] WAV en {dir}");
         }
 

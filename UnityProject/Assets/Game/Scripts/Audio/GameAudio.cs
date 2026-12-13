@@ -66,6 +66,45 @@ namespace UncleExtraction
             juke.volume = (outside ? 0.22f : 0.3f) * GameSettings.EffectsVolume;
         }
 
+        // ---- calle de noche y motor de la camioneta (sesion 25) ----
+        // Afuera solo se oia el bar apagado. Ahora la vereda tiene su propio fondo (ciudad lejana, viento, autos que pasan) y la
+        // camioneta espera con el motor en ralenti: se oye desde el frente y orienta hacia donde ir. Al cerrar con el tio
+        // adentro, el chofer acelera un momento. Solo presentacion, en todos los pares. -ueNoStreet: sin esto (comparar).
+        AudioSource street, idle; AudioLowPassFilter streetLp; VanDoors.Phase idlePhase; float revAt = -10f;
+        public AudioSource StreetSource => street;
+        public AudioSource VanIdleSource => idle;
+        public float StreetCutoff => streetLp ? streetLp.cutoffFrequency : 0f;
+        void StreetAndVan(bool live)
+        {
+            if (QaArgs.Has("-ueNoStreet")) return;
+            if (!street)
+            {
+                var sg = new GameObject("Street"); sg.transform.SetParent(transform, false);
+                street = sg.AddComponent<AudioSource>(); street.clip = SfxSynth.Get("street_night"); street.loop = true; street.spatialBlend = 0f; street.playOnAwake = false;
+                streetLp = sg.AddComponent<AudioLowPassFilter>(); streetLp.cutoffFrequency = 1100f;
+            }
+            bool outside = ListenerOutside;
+            // adentro la calle queda del otro lado de la pared: baja y apagada (como el bar visto desde afuera)
+            streetLp.cutoffFrequency = Mathf.Lerp(streetLp.cutoffFrequency, outside ? 22000f : 1100f, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime));
+            street.volume = (outside ? 0.26f : 0.06f) * GameSettings.EffectsVolume;
+            if (live && !street.isPlaying) street.Play();
+
+            var van = VanDoors.Instance; var layout = LevelLayout.Current; if (!van || !layout) return;
+            if (!idle)
+            {   // el motor va bajo el capot, delante de la mampara de la cabina
+                var ig = new GameObject("Van_Engine"); ig.transform.position = new Vector3(layout.vanAxisX, 0.7f, layout.vanCabZ - 1f);
+                ig.transform.SetParent(van.transform, true);
+                idle = ig.AddComponent<AudioSource>(); idle.clip = SfxSynth.Get("van_idle"); idle.loop = true; idle.playOnAwake = false;
+                idle.spatialBlend = 1f; idle.rolloffMode = AudioRolloffMode.Logarithmic; idle.minDistance = 2f; idle.maxDistance = 26f; idle.dopplerLevel = 0f;
+                idlePhase = van.CurrentPhase;
+            }
+            var ph = van.CurrentPhase; if (ph != idlePhase && ph == VanDoors.Phase.Closed) revAt = Time.time; idlePhase = ph;
+            float s = Time.time - revAt, rev = s < 0f || s > 2.4f ? 0f : Mathf.Clamp01(s / 0.25f) * Mathf.Clamp01((2.4f - s) / 2.1f);
+            idle.pitch = 1f + 0.55f * rev; idle.volume = (0.34f + 0.3f * rev) * GameSettings.EffectsVolume;
+            if (live && !idle.isPlaying) idle.Play();
+        }
+        public float VanRev => Mathf.Clamp01(idle ? (idle.pitch - 1f) / 0.55f : 0f);
+
         /// Ambiente del bar (bucle, efectos) y ruedas del carrito (bucle 3D que sigue al carrito; volumen y tono por velocidad;
         /// golpe suave cuando frena de golpe contra algo). Solo presentacion, en todos los pares.
         void LoopSources()
@@ -82,6 +121,7 @@ namespace UncleExtraction
             ambLp.cutoffFrequency = wall;
             amb.volume = (ListenerOutside ? 0.13f : 0.22f) * GameSettings.EffectsVolume; if (live && !amb.isPlaying) amb.Play();
             Jukebox();
+            StreetAndVan(live);
             var cart = TransportCart.Instance; if (!cart) return;
             if (!roll)
             {
