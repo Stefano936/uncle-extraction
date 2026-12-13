@@ -1,5 +1,22 @@
 # Estado del proyecto
 
+## Sesión 25 · lo que se escribe en IP, puerto, código de sala y nombre se lee · rama `claude/s25-campos-texto`
+
+Sobre `main` `a6010ac` (PR #66 fusionada).
+
+- **Antes:** los campos de texto usan la tecla clara del kit de interfaz (`keycap.png`), cuya cara es `#F3E7CF`. Ese es justo `Ui.Text`, el crema con el que se escribía. La IP, el puerto, el código de sala y el nombre del jugador quedaban crema sobre crema, con contraste 1:1; solo el sombreado de la tecla los insinuaba ([antes y ahora](docs/capturas/sesion25/campos_texto.jpg), puerto e IP de Red local).
+- **Ahora:** con la tecla del kit escriben en `Ui.Ink` (`#10171D`, ≈ 15:1), mediante el nuevo `Ui.FieldInk`. Sin el kit siguen en crema sobre el panel oscuro.
+- **Prueba nueva (PlayMode):** `MenuNavigationTests.TextFields_AreReadableOnTheirBackground` abre Amigos, Red local y Opciones, y exige que cada campo contraste al menos 4,5:1 con su fondo. Con el color viejo falla: «Friends/Code … contrasta 1,0:1».
+
+| Comprobación | Resultado |
+| --- | --- |
+| Prueba nueva con el color viejo (restituido un momento, sin commitear) | FAIL como se esperaba: «Friends/Code: texto … sobre … contrasta 1,0:1» |
+| PlayMode de menús e interfaz (`MenuNavigationTests`, `UiTests`) | PASS 14/14 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Auditoría de interfaz (`ui_audit.ps1 -Build UncleExtraction_S25C -Lang es_UY`, commit `5576df2`) | PASS 15/15, 0 problemas |
+| Capturas de Red local a 1080p, antes y ahora | «7777» y «127.0.0.1» se leen en tinta oscura; antes apenas se adivinaban |
+| EditMode, PlayMode completo, bots, red y rendimiento | NOT_RUN: el cambio es el color del texto de cuatro campos de menú |
+
 ## Sesión 25 · las manos se cierran con dedos de dos falanges · rama `claude/s25-manos`
 
 Sobre `main` `ba96dac` (PR #65 fusionada).
