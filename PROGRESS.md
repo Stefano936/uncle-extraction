@@ -8,7 +8,7 @@ Sobre `main` `5183dae` (PR #53 fusionado). Dos detalles vistos en las capturas r
   - sobre el cartel «Conectando…»;
   - sobre el parte final (tapaba «cerró las puertas»);
   - en juego, encima de la mira del HUD.
-  
+
   El HUD del juego (`GameHud`) ya tiene su propia mira, que se oculta con avisos, paneles y sin control. Ahora el «+» solo se dibuja cuando no hay HUD del juego, como el resto de los textos de depuración.
   - Las capturas del recorrido no lo mostraban porque apagan `LabDebugHud`; las del autopiloto y la de conexión, sí.
 - **Encabezado del parte.** «PARTE DE EXTRACCIÓN · Tiempo 0:46 · Caídas 0» se cortaba donde caía: «… Tiempo 0:46 ·» / «Caídas 0». Ahora el título va solo en su renglón, en negrita, y el tiempo y las caídas en el siguiente.
