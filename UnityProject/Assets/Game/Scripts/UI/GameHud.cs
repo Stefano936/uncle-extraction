@@ -21,6 +21,7 @@ namespace UncleExtraction
         Image energy, composure, timerPanel, promptPanel; RectTransform energyBox, composureBox, reticle; float composureShowUntil, lastComposure = 100f;
         Outline timerEdge;
         Text timer, objective, objectiveDetail, prompt, toast, fallTitle, fallDetail, attackTitle, attackHint, attackSub, effortHint;
+        string objectiveKey; const float ObjectiveInsetX = 36f; // margen izquierdo (20) y derecho (16) del detalle del objetivo
         Color promptPanelColor;
         Image promptBar, promptTrack, attackIcon, fallBar; RectTransform attackBox, promptBox, fallBox, toastBox, subBox; Text subtitle;
         public string SubtitleText => subBox && subBox.gameObject.activeSelf ? subtitle.text : "";
@@ -92,7 +93,8 @@ namespace UncleExtraction
             timerEdge = timer.gameObject.AddComponent<Outline>(); timerEdge.effectColor = new Color(0.03f, 0.05f, 0.06f, 0.85f); timerEdge.effectDistance = new Vector2(1.5f, -1.5f);
             var ob = Ui.PanelBox("Objective", root, new Vector2(0f, 1f), new Vector2(Ui.Margin, -Ui.Margin * 0.5f), new Vector2(460 + 160 * (Ui.TextScale - 1f), Ui.K(96)));
             objective = Ui.Label(ob, "Title", "", Ui.FontSection, Ui.Text, TextAnchor.UpperLeft, true); HalfRow(objective, 0f, 1f, 20f, 16f, 10f, Ui.K(44));
-            objectiveDetail = Ui.Label(ob, "Detail", "", Ui.FontHud, Ui.Muted, TextAnchor.LowerLeft); Inset(objectiveDetail, 20, 0, 16, 12);
+            objectiveDetail = Ui.Label(ob, "Detail", "", Ui.FontHud, Ui.Muted, TextAnchor.LowerLeft); Inset(objectiveDetail, 20, 0, ObjectiveInsetX - 20, 12);
+            objectiveKey = null;
             // aviso de ataque (arriba, debajo del reloj): prioridad sobre ayuda contextual
             attackBox = Ui.PanelBox("Attack", root, new Vector2(0.5f, 1f), new Vector2(0, -Mathf.Max(150f, Ui.Margin * 0.5f + Ui.K(96) + 14f)), new Vector2(760, AttackH), true);
             attackIcon = Ui.Icon(attackBox, "Icon", "warning", new Vector2(0, 0.5f), new Vector2(60, 0), 72, Ui.Danger);
@@ -145,7 +147,7 @@ namespace UncleExtraction
             if (!root) return;
             hand[0].title.text = Loc.T("hud.left"); hand[1].title.text = Loc.T("hud.right");
             root.Find("Energy/EnergyLabel").GetComponent<Text>().text = Loc.T("hud.energy");
-            objective.text = Loc.T("hud.objective"); objectiveDetail.text = Loc.T("hud.objective_detail");
+            objective.text = Loc.T("hud.objective"); ShowObjectiveDetail(Loc.T("hud.objective_detail"));
             fallTitle.text = Loc.T("hud.fall_title");
         }
 
@@ -288,8 +290,28 @@ namespace UncleExtraction
             objective.transform.parent.gameObject.SetActive(show);
             if (!show) return;
             bool close = contextual && readyAnnounced && zone && zone.AllPointsInside;
-            objectiveDetail.text = Loc.T(close ? "hud.goal_close" : challenge == ChallengeMode.Standard
-                ? "hud.objective_detail" : "challenge.hint_" + challenge.ToString().ToLowerInvariant());
+            ShowObjectiveDetail(Loc.T(close ? "hud.goal_close" : challenge == ChallengeMode.Standard
+                ? "hud.objective_detail" : "challenge.hint_" + challenge.ToString().ToLowerInvariant()));
+        }
+
+        /// Sesion 25 (capturas en cooperativo): con el detalle largo («El tío está adentro. Cerrá la camioneta desde afuera.»,
+        /// el desafio del karaoke) el texto se partia en dos lineas y la primera se montaba sobre el titulo: la caja tenia alto
+        /// fijo y el detalle crecia hacia arriba desde el borde de abajo. Ahora la caja crece hacia abajo lo que ocupan las
+        /// lineas de mas, a la letra entera, y el margen con el titulo queda igual que con una linea. En el HUD detallado el
+        /// aviso de ataque baja con ella.
+        public void ShowObjectiveDetail(string text)
+        {
+            objectiveDetail.text = text;
+            var box = (RectTransform)objectiveDetail.transform.parent;
+            string key = text + "|" + box.sizeDelta.x + "|" + objectiveDetail.resizeTextMaxSize;
+            if (key == objectiveKey) return;
+            objectiveKey = key;
+            var gs = objectiveDetail.GetGenerationSettings(new Vector2(box.sizeDelta.x - ObjectiveInsetX, 0f));
+            gs.resizeTextForBestFit = false; gs.fontSize = objectiveDetail.resizeTextMaxSize;
+            var gen = objectiveDetail.cachedTextGeneratorForLayout; float ppu = objectiveDetail.pixelsPerUnit;
+            float need = gen.GetPreferredHeight(text, gs) / ppu, one = gen.GetPreferredHeight("Ág", gs) / ppu;
+            box.sizeDelta = new Vector2(box.sizeDelta.x, Ui.K(96) + Mathf.Max(0f, need - one));
+            if (attackBox) attackBox.anchoredPosition = new Vector2(0f, -AttackTop(GameSettings.Hud == HudProfile.Contextual)); // el aviso, debajo
         }
 
         void UpdateEnergy(PlayerMotor motor, PlayerHands hands, bool contextual, bool control)
@@ -405,7 +427,9 @@ namespace UncleExtraction
         /// unidades del borde y el titulo a 14; con texto grande casi tocaba el borde. Las tres franjas conservan su alto.
         public const float AttackPad = 14f;
         static float AttackH => 2f * AttackPad + 2f + Ui.K(44) + Ui.K(34) + Ui.K(28);
-        static float AttackTop(bool contextual) => contextual ? Ui.Margin * 0.5f + 64f + 12f : Mathf.Max(150f, Ui.Margin * 0.5f + Ui.K(96) + 14f);
+        /// En el HUD detallado el aviso va debajo de la caja del objetivo, que crece con un detalle de dos lineas.
+        float AttackTop(bool contextual) => contextual ? Ui.Margin * 0.5f + 64f + 12f : Mathf.Max(150f, Ui.Margin * 0.5f + ObjectiveHeight + 14f);
+        float ObjectiveHeight => objectiveDetail ? ((RectTransform)objectiveDetail.transform.parent).sizeDelta.y : Ui.K(96);
 
         /// El subtitulo no tapa la cara del tio (sesion 14): en su lugar bajo quedaba sobre la barbilla con el tio de cerca.
         /// Si la cabeza proyectada se cruza con ese lugar, sube debajo del reloj y del aviso de ataque (1,5 s de histeresis).

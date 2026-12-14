@@ -271,6 +271,51 @@ namespace UncleExtraction.Tests
             finally { Ui.TextScale = ts0; GameSettings.TextScale = gs0; }
         }
 
+        /// Sesion 25 (capturas en cooperativo): «El tío está adentro. Cerrá la camioneta desde afuera.» y el desafio del karaoke
+        /// se parten en dos lineas en la caja del objetivo, y la primera se montaba sobre el titulo. Mide las lineas que se
+        /// dibujan (las del generador de texto, despues de armar el lienzo): entre el titulo y el detalle queda aire, el detalle
+        /// termina dentro de la caja y no se achica; en el HUD detallado, el aviso de ataque queda debajo de la caja. En es_UY y
+        /// en, con texto al 100 % y al 150 %.
+        [UnityTest]
+        public IEnumerator Hud_ObjectiveDetail_OnTwoLines_StaysClearOfTheTitle()
+        {
+            float ts0 = Ui.TextScale, gs0 = GameSettings.TextScale; string l0 = Loc.Language; var hud0 = GameSettings.Hud;
+            try
+            {
+                yield return LoadGame("Bar_LastRound");
+                GameSettings.Hud = HudProfile.Detailed; // despues de cargar: la escena vuelve a leer las opciones guardadas
+                var hud = Object.FindAnyObjectByType<GameHud>(); Assert.IsNotNull(hud);
+                foreach (var (lang, ts) in new[] { ("es_UY", 1f), ("en", 1f), ("es_UY", 1.5f), ("en", 1.5f) })
+                {
+                    Loc.SetLanguage(lang); Ui.TextScale = ts; GameSettings.TextScale = ts;
+                    for (int f = 0; f < 4; f++) yield return null;
+                    foreach (var key in new[] { "hud.goal_close", "challenge.hint_karaoke", "hud.objective_detail" })
+                    {
+                        var box = Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                            .Single(r => r.name == "Objective" && r.Find("Detail"));
+                        box.gameObject.SetActive(true);
+                        var title = box.Find("Title").GetComponent<Text>(); var detail = box.Find("Detail").GetComponent<Text>();
+                        hud.ShowObjectiveDetail(Loc.T(key));
+                        Canvas.ForceUpdateCanvases();
+                        float Y(Text t, float y) => box.InverseTransformPoint(t.rectTransform.TransformPoint(new Vector3(0f, y / t.pixelsPerUnit, 0f))).y;
+                        var tl = title.cachedTextGenerator.lines; var dl = detail.cachedTextGenerator.lines;
+                        Assert.Greater(tl.Count, 0); Assert.Greater(dl.Count, 0);
+                        float titleBottom = Y(title, tl[tl.Count - 1].topY - tl[tl.Count - 1].height), detailTop = Y(detail, dl[0].topY);
+                        float detailBottom = Y(detail, dl[dl.Count - 1].topY - dl[dl.Count - 1].height), boxBottom = -box.rect.height;
+                        int used = detail.cachedTextGenerator.fontSizeUsedForBestFit, full = Mathf.FloorToInt(detail.resizeTextMaxSize * detail.pixelsPerUnit); // en pixeles de pantalla
+                        Debug.Log($"[Objetivo] {lang} {ts}: {key} en {dl.Count} lineas, aire con el titulo {titleBottom - detailTop:0.0}, abajo {detailBottom - boxBottom:0.0}, caja {box.rect.height:0}, letra {used}/{full} px");
+                        Assert.GreaterOrEqual(titleBottom - detailTop, 2f, $"{lang} {ts}: «{key}» se monta sobre el titulo ({dl.Count} lineas)");
+                        Assert.GreaterOrEqual(detailBottom - boxBottom, 4f, $"{lang} {ts}: «{key}» se sale por abajo de la caja");
+                        Assert.GreaterOrEqual(used, Mathf.Min(full, Mathf.FloorToInt(full * 0.95f)), $"{lang} {ts}: «{key}» se achico a {used} px de {full}");
+                        var attack = Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None).Single(r => r.name == "Attack" && r.Find("Subtitle"));
+                        float attackTop = -attack.anchoredPosition.y, objectiveBottom = -box.anchoredPosition.y + box.sizeDelta.y;
+                        Assert.GreaterOrEqual(attackTop - objectiveBottom, 8f, $"{lang} {ts}: con «{key}» el aviso de ataque (arriba en {attackTop}) toca la caja del objetivo (abajo en {objectiveBottom})");
+                    }
+                }
+            }
+            finally { Ui.TextScale = ts0; GameSettings.TextScale = gs0; Loc.SetLanguage(l0); GameSettings.Hud = hud0; }
+        }
+
         /// Sesion 25: con texto grande, en la sala el subtitulo del modo se partia en cualquier palabra y la segunda linea
         /// («sacarlo.») quedaba sobre el borde de la lista de jugadores; y la fila de cada jugador («Jugador 1 (VOS) — Anfitrión»)
         /// se partia. Ni el modo ni la lista se parten por donde caiga, ninguno se achica mas del 15 % (achicarlos hasta que

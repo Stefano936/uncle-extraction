@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `ceaee89`, con las PR #63 a #85 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `31d2f63`, con las PR #63 a #86 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -21,7 +21,34 @@
 - **Candidatos siguientes:**
   - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus`: la espera ahora va en dos tramos y anota los tiempos; si vuelve a fallar, el mensaje dice en qué tramo.
   - Los brazos propios ya no reciben la luz de relleno del tío. Ahora los alumbra solo el bar y se ven más oscuros (jean azul marino, manos tostadas). Si molesta en las zonas con poca luz, probar una luz suave propia de los brazos, en su propia capa de render y a distancia fija de la cámara.
+  - `-ueQuitOnEnd` cierra el juego solo después de que arrancó el autopiloto. Si `-ueAutopilotDelay` es más largo que `-ueRoundTime`, la ronda termina y el proceso queda abierto: en una captura sola, usar una espera más corta que la ronda o cortarlo con `timeout`. No se cambió porque esa misma condición evita que cierre en la sala.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · el detalle del objetivo en dos líneas ya no se monta sobre el título · rama `claude/s25-objetivo-dos-lineas`
+
+Sobre `main` `31d2f63` (PR #86 fusionada).
+
+- **Visto en:** capturas de una partida cooperativa en localhost (anfitrión con autopiloto y un cliente que mira). Al final de la ronda, la caja del objetivo decía «El tío está adentro. Cerrá la camioneta desde afuera.».
+- **Antes:** la caja del objetivo tenía alto fijo y el detalle se escribía desde el borde de abajo hacia arriba. Con dos líneas, la primera se montaba sobre el título «SACALO DEL BAR»: quedaba a 0,8 px.
+  - Pasa con el texto de cierre en es_UY y con el desafío del karaoke en los dos idiomas. Con texto al 150 %, también con el de cierre en inglés.
+- **Ahora:**
+  - `GameHud.ShowObjectiveDetail` mide las líneas del detalle a la letra entera y agranda la caja hacia abajo lo que ocupan las de más. El aire con el título queda igual que con una línea: 21,6 px al 100 % y 39,1 px al 150 %.
+  - En el HUD detallado, el aviso de ataque va debajo de la caja, así que baja con ella. En el contextual, el aviso va al centro y no cambia.
+  - Con el detalle corto («Subilo a la camioneta.») la caja tiene el mismo tamaño que antes.
+- **Prueba nueva:** `UiTests.Hud_ObjectiveDetail_OnTwoLines_StaysClearOfTheTitle`.
+  - Recorre es_UY y en, con texto al 100 % y al 150 %, en el HUD detallado.
+  - Muestra el texto de cierre, el del karaoke y el corto.
+  - Mide las líneas que dibuja el generador de texto. Comprueba que el detalle tiene al menos 2 px de aire con el título, termina dentro de la caja y no se achica. También que el aviso de ataque queda al menos 8 px debajo de la caja.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `Hud_ObjectiveDetail_OnTwoLines_StaysClearOfTheTitle` | PASS en las 12 combinaciones: dos líneas con 21,6 px de aire (39,1 px al 150 %), caja de 117 px (178 px al 150 %), letra entera |
+| La misma sin agrandar la caja | FAIL, como corresponde: «hud.goal_close» en es_UY se monta sobre el título (0,8 px) |
+| PlayMode: estándar y `AttackSignalTests` | PASS 179/179 |
+| Build `Builds/UncleExtraction_S25OB` (`d833ed9`), captura con `-ueChallenge Karaoke` contra `S25LD` | PASS. [Antes y ahora](docs/capturas/sesion25/objetivo_dos_lineas.jpg) |
+| Auditoría de interfaz con `S25OB`: es_UY (15 variantes) y en (`-Quick`, 6) | PASS 21/21, 0 problemas. Revisadas a ojo las del aviso de ataque y del HUD detallado con texto grande |
+| Dos procesos en localhost con `S25OB` (anfitrión con autopiloto, cliente que mira) | PASS: éxito en 29,3 s y 47,1 s, 0 excepciones en los dos. No coincidió ninguna captura con el texto de cierre, porque el final cambia de una partida a otra; ese texto lo cubre la prueba |
+| Bots, red y rendimiento | NOT_RUN: cambia solo el tamaño de una caja del HUD |
 
 ## Sesión 25 · la luz de relleno del tío ya no quema los brazos propios ni sus piernas · rama `claude/s25-luz-brazos`
 
