@@ -1,6 +1,7 @@
 ﻿# UNCLE EXTRACTION - pruebas de humo de red con DOS PROCESOS en la misma PC (localhost, 127.0.0.1).
 # No es una prueba LAN ni de internet: registrar esos resultados por separado.
-# Uso: powershell -ExecutionPolicy Bypass -File tools\windows\net_smoke.ps1 [-Scenario <lista separada por comas>|all] [-Scene Bar_LastRound|PhysicsLab] [-Runs 1]
+# Uso: powershell -ExecutionPolicy Bypass -File tools\windows\net_smoke.ps1 [-Scenario <lista separada por comas>|all] [-Scene Bar_LastRound|PhysicsLab] [-Runs 1] [-Build UncleExtraction]
+#   -Build: carpeta bajo Builds con la build a probar (por defecto la de referencia, Builds\UncleExtraction).
 #   Escenarios: coop, repeat, lose, netsim, race, hostleave, clientdrop, loaddrop, closedrop, party3, party4, latejoin,
 #   guesttoggle(_sim), marks, grace, graceend (sesion 14: sondas con mouse/teclado virtuales y desconexion con gracia)
 #   party3/party4: un anfitrion y 2/3 clientes en procesos separados (sala, inicio con todos listos, ronda completa).
@@ -8,10 +9,10 @@
 #   netsim usa la build de desarrollo: el simulador de red de NGO solo existe en editor y builds de desarrollo.
 # Codigo de salida: 0 = TODOS los escenarios pedidos dieron PASS; 1 = hubo algun FAIL; 2 = ejecucion incompleta
 #   (algun BLOCKED o NOT_RUN, o no se ejecuto nada). Un 0 nunca encubre escenarios sin correr.
-param([string]$Scenario = 'all', [string]$Scene = 'Bar_LastRound', [int]$Runs = 1, [switch]$NoPreflight)
+param([string]$Scenario = 'all', [string]$Scene = 'Bar_LastRound', [int]$Runs = 1, [switch]$NoPreflight, [string]$Build = 'UncleExtraction')
 $ErrorActionPreference = 'Continue'
 $Repo   = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$Exe    = Join-Path $Repo 'Builds\UncleExtraction\UncleExtraction.exe'
+$Exe    = Join-Path $Repo "Builds\$Build\UncleExtraction.exe" # -Build: carpeta bajo Builds (por defecto la de referencia)
 $ExeDev = Join-Path $Repo 'Builds\UncleExtraction_Dev\UncleExtraction.exe'
 $RefExe = Join-Path $Repo 'Builds\UncleExtraction_Ref_s16\UncleExtraction.exe' # compatibilidad: demo anterior (sesion 17)
 $Log    = Join-Path $Repo '.local-setup\logs\net'
@@ -26,7 +27,9 @@ $Wanted = if ($Scenario -eq 'all') { $All } elseif ($Scenario -eq 'qa') { $Qa } 
 $results = @()
 # Guardia (sesion 12): sintaxis y VERSION.txt al dia, una sola tanda a la vez, y al cancelar se cierran SOLO sus procesos
 Import-Module (Join-Path $PSScriptRoot 'Guard.psm1') -Force
-if (-not $NoPreflight) { try { Assert-Preflight -Builds @('UncleExtraction','UncleExtraction_Dev') } catch { Write-Host $_ -ForegroundColor Red; exit 2 } }
+# Preflight sobre las builds que se van a usar: la elegida con -Build y la de desarrollo si algun escenario pedido la usa.
+$checked = @($Build) + $(if ($Wanted | Where-Object { $_ -in 'netsim','race_natural','guesttoggle_sim' }) { @('UncleExtraction_Dev') } else { @() })
+if (-not $NoPreflight) { try { Assert-Preflight -Builds $checked } catch { Write-Host $_ -ForegroundColor Red; exit 2 } }
 try { Enter-BatchLock 'net_smoke' } catch { Write-Host $_ -ForegroundColor Red; exit 2 }
 # Sesion 17: NO se cierran procesos ajenos (un juego abierto a mano, otra copia). Esta tanda solo detiene los que lanzo
 # (Start-Tracked + finally). Si el puerto 7777 esta ocupado por otro, se usa el siguiente UDP libre y se informa.
@@ -163,8 +166,11 @@ for ($run = 1; $run -le $Runs; $run++) {
         # caida, muestra el motivo y vuelve al menu. Mide cuanto tarda en enterarse (tiempo de desconexion del transporte).
         $hostG = Start-Game "${tag}_host" (HostArgs @()); Start-Sleep 4
         $cliG = Start-Game "${tag}_client" (ClientArgs @('-ueAutopilot','drag','-ueAutopilotDelay','3'))
-        Start-Sleep 18
-        $held = (Grep $hostG 'NetDiag\] anfitrion: jugadores=2.*agarres=[1-9]').Count -gt 0
+        # Sesion 25: se esperaba 18 s fijos y el anfitrion informa agarres cada 5 s. Si la sacudida soltaba al invitado justo en
+        # una muestra, quedaba NOT_RUN aunque agarrara antes y despues. Ahora espera (hasta 40 s) una muestra con agarres y lo
+        # mata enseguida: el invitado esta agarrando de verdad al perder al anfitrion.
+        Start-Sleep 8; $held = $false; $waitAt = Get-Date
+        while (((Get-Date) - $waitAt).TotalSeconds -lt 40) { if ((Grep $hostG 'NetDiag\] anfitrion: jugadores=2.*agarres=[1-9]').Count -gt 0) { $held = $true; break }; Start-Sleep -Milliseconds 250 }
         $killedAt = Get-Date; $hostG.p.Kill()
         $seen = $null; while (((Get-Date) - $killedAt).TotalSeconds -lt 60) { if ((Grep $cliG 'error.host_left|Disconnect Event').Count -gt 0) { $seen = ((Get-Date) - $killedAt).TotalSeconds; break }; Start-Sleep -Milliseconds 250 }
         Start-Sleep 6; Stop-Game $cliG
