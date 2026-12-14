@@ -130,7 +130,15 @@ namespace UncleExtraction
             foreach (var t in group) if (t) SetSize(t, size);
         }
 
-        static void SetSize(Text t, int size) { t.fontSize = t.resizeTextMaxSize = size; t.resizeTextMinSize = Mathf.Min(t.resizeTextMinSize, size); }
+        public static void SetSize(Text t, int size) { t.fontSize = t.resizeTextMaxSize = size; t.resizeTextMinSize = Mathf.Min(t.resizeTextMinSize, size); }
+
+        /// Ancho en una linea de un texto cualquiera con la letra y el estilo de t, a un tamaño dado y sin ajuste automatico. Solo mide:
+        /// sirve para reservar lugar para textos que todavia no se muestran.
+        public static float WidthAt(Text t, string text, int size)
+        {
+            var g = t.GetGenerationSettings(Vector2.zero); g.fontSize = size; g.resizeTextForBestFit = false;
+            return t.cachedTextGeneratorForLayout.GetPreferredWidth(text, g) / t.pixelsPerUnit;
+        }
 
         public static Button Button(Transform parent, string name, string text, Vector2 anchor, Vector2 pos, Vector2 size, Action onClick)
         {

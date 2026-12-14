@@ -28,6 +28,7 @@ namespace UncleExtraction
         HudProfile shownProfile = (HudProfile)(-1);
         int shownRound = -1;
         bool readyAnnounced, energyLow;
+        Text energyLabel; string energyFitFor;
         float energyUntil, noticeSince;
         string notice = "";
 
@@ -75,7 +76,7 @@ namespace UncleExtraction
             var eb = energyBox = Ui.PanelBox("Energy", root, new Vector2(0.5f, 0f), new Vector2(0, Ui.Margin), new Vector2(420, energyH));
             Ui.Icon(eb, "Icon", "energy", new Vector2(0, 0.5f), new Vector2(36, 0), 44, Ui.Focus);
             // etiqueta a la izquierda y ayuda a la derecha, cada una en su mitad (con texto grande no se pisan)
-            var el = Ui.Label(eb, "Label", "", Ui.FontHud, Ui.Muted, TextAnchor.UpperLeft, true); el.name = "EnergyLabel";
+            var el = energyLabel = Ui.Label(eb, "Label", "", Ui.FontHud, Ui.Muted, TextAnchor.UpperLeft, true); el.name = "EnergyLabel"; energyFitFor = null;
             HalfRow(el, 0f, 0.42f, 70f, 6f, 8f, Ui.K(26));
             energy = Ui.Bar(eb, "Bar", new Vector2(0.5f, 0f), new Vector2(26, 14), new Vector2(320, 22), true, out _);
             effortHint = Ui.Label(eb, "EffortHint", "", Ui.FontHud, Ui.Muted, TextAnchor.UpperRight); HalfRow(effortHint, 0.42f, 1f, 6f, 14f, 8f, Ui.K(26));
@@ -303,6 +304,36 @@ namespace UncleExtraction
             else
                 effortHint.text = !control ? "" : hands.AnyHeld
                     ? $"{InputBindings.Display(Act.Effort)}: {Loc.T("hud.effort")}" : Loc.T("hud.grip_first");
+            FitEnergyRow();
+        }
+
+        /// Sesion 25: el rotulo «ENERGÍA» iba en una columna fija de unas 100 unidades y el ajuste automatico lo dejaba en su minimo,
+        /// mientras la ayuda de al lado crecia con el texto: al 150 % la ayuda salia la mitad mas grande que su rotulo. Ahora el rotulo
+        /// mide lo que ocupa, la ayuda toma el resto y los dos comparten un tamaño: el mas grande con el que entran el rotulo y la ayuda
+        /// mas larga que puede aparecer, asi el rotulo no cambia de tamaño al agarrar o al cansarse. La caja no se ensancha: en 4:3
+        /// con texto grande chocaria con las cajas de las manos.
+        void FitEnergyRow()
+        {
+            // la escala del lienzo entra en la clave: la letra se mide en pixeles redondeados y con otra ventana cambia el ancho
+            string key = energyLabel.text + "\n" + effortHint.text + "\n" + (canvas ? canvas.scaleFactor : 1f);
+            if (key == energyFitFor) return;
+            energyFitFor = key;
+            const float left = 70f, right = 14f, gap = 12f, top = 8f;
+            float room = energyBox.rect.width - left - right - gap, h = Ui.K(26), wl;
+            var hints = new[] { effortHint.text, Loc.T("hud.grip_first"), $"{InputBindings.Display(Act.Effort)}: {Loc.T("hud.effort")}",
+                Loc.T("hud.effort_spent"), Loc.T("hud.effort_low") };
+            int size = Mathf.RoundToInt(Ui.K(Ui.FontHud)), min = Mathf.Max(10, size * 2 / 3);
+            for (; ; size--)
+            {
+                wl = Ui.WidthAt(energyLabel, energyLabel.text, size) + 2f;
+                float wh = 0f; foreach (var t in hints) wh = Mathf.Max(wh, Ui.WidthAt(effortHint, t, size) + 2f);
+                if (size <= min || wl + wh <= room) break;
+            }
+            var lr = energyLabel.rectTransform; lr.anchorMin = lr.anchorMax = new Vector2(0f, 1f); lr.pivot = new Vector2(0f, 1f);
+            lr.offsetMin = new Vector2(left, -(top + h)); lr.offsetMax = new Vector2(left + wl, -top);
+            var hr = effortHint.rectTransform; hr.anchorMin = new Vector2(0f, 1f); hr.anchorMax = new Vector2(1f, 1f); hr.pivot = new Vector2(0.5f, 1f);
+            hr.offsetMin = new Vector2(left + wl + gap, -(top + h)); hr.offsetMax = new Vector2(-right, -top);
+            Ui.SetSize(energyLabel, size); Ui.SetSize(effortHint, size);
         }
 
         void ContextPrompt(PlayerHands hands, string interaction, string feedback, string intent, bool control)
