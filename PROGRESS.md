@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `7021c0f`, con las PR #63 a #92 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `fc4da6e`, con las PR #63 a #93 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -23,14 +23,37 @@
   - Los brazos propios ya no reciben la luz de relleno del tío. Ahora los alumbra solo el bar y se ven más oscuros (jean azul marino, manos tostadas). Si molesta en las zonas con poca luz, probar una luz suave propia de los brazos, en su propia capa de render y a distancia fija de la cámara.
   - `-ueQuitOnEnd` cierra el juego solo después de que arrancó el autopiloto. Si `-ueAutopilotDelay` es más largo que `-ueRoundTime`, la ronda termina y el proceso queda abierto: en una captura sola, usar una espera más corta que la ronda o cortarlo con `timeout`. No se cambió porque esa misma condición evita que cierre en la sala.
   - **El tío se engancha a veces en el umbral de la puerta del bar** (visto con el autopiloto: en 2 de 26 rondas, varias veces seguidas en la misma ronda; con la regla nueva el bot lo suelta y lo toma de otro lado y la ronda se gana). Mirar si a una persona le pasa igual en la prueba con jugadores; si molesta, revisar el marco y la hoja de la puerta, no al bot.
-- **Primer arranque de una build recién hecha que se detiene (observación, sin causa todavía):**
-  - De tres primeros arranques justo después de compilar, dos se detuvieron sin error en el registro y el tercero no.
-  - `S25CE`: el invitado dejó de escribir en el registro al cargar la escena, justo antes de la línea de inicio de ronda y de la rocola; no hizo capturas ni se desconectó en 34 s.
-  - `S25AI`: con tres procesos, el anfitrión se cortó a mitad de ronda.
-  - Repetidos enseguida, los dos casos anduvieron normalmente; el primer arranque de `S25CF` también.
-  - Hipótesis por descartar: OneDrive o el antivirus procesando la carpeta nueva (`Builds/` está dentro de OneDrive), o una espera de audio o de sombreadores en el primer uso. Para medirlo, copiar una build a una carpeta nueva fuera de OneDrive y arrancarla varias veces con capturas por tiempo.
+- **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · el primer arranque tarda más de 20 s sin ventana: es Windows Defender revisando cada DLL de Mono · rama `claude/s25-primer-arranque`
+
+Solo documentación: el arreglo queda BLOCKED.
+
+- **Síntoma:** la primera vez que se abre una build desde una carpeta nueva, durante 22 s no aparece ninguna ventana; después el juego abre normal. Del segundo arranque en adelante tarda 3,6 s. Un jugador vería que no pasa nada y volvería a hacer doble clic. Le pasaría en el primer arranque después de instalar o actualizar.
+  - Explica las dos trabas raras de antes (`S25CE` y `S25AI`): también eran primeros arranques de builds nuevas.
+- **Dónde se va el tiempo:** en el registro, «Loaded All Assemblies, in 20.381 seconds» en el primer arranque y 0,12 s en el segundo. Es la carga de las DLL de Mono.
+- **Por qué:** el antivirus (Windows Defender, el único instalado) revisa cada archivo ejecutable la primera vez que se abre desde un lugar nuevo, y después lo recuerda. Pasa también fuera de OneDrive (OneDrive no está corriendo).
+  - Leer todos los archivos antes de arrancar tardó 182 s, y después el arranque fue inmediato.
+  - El costo es por DLL, no por byte (lectura por primera vez, copia recién hecha):
+
+| Archivos | Cantidad | Tamaño | Tiempo |
+| --- | --- | --- | --- |
+| DLL administradas (Mono) | 171 | 35 MB | 25,8 s |
+| Datos (`.assets`, `.resS`) | 2 | 44 MB | 0,0 s |
+| DLL nativas | 5 | 49 MB | 0,7 s |
+
+| Arranque de `S25BT` (cuatro copias nuevas, cada una dos veces) | Captura pedida a los 4 s, hecha a los |
+| --- | --- |
+| Primero de cada copia | 27,8 / 29,1 / 29,1 / 28,1 s |
+| Segundo de cada copia | 7,6 / 7,6 / 7,7 / 7,6 s |
+
+- **Arreglo, BLOCKED:** compilar la build de jugadores con IL2CPP. El código queda en una sola DLL nativa (`GameAssembly.dll`) y no se incluye la carpeta de Mono. Necesita las herramientas de C++ de Visual Studio, con la carga de trabajo «Desarrollo para el escritorio con C++». Instalarlas implica aceptar la licencia de Microsoft: lo decide Stefano. El módulo IL2CPP de Unity ya está instalado, y `BuildTools` acepta `-ueBackend IL2CPP`.
+- **Alternativas descartadas por ahora:**
+  - Recortar código con Mono (`managedStrippingLevel`): saca pocas DLL (los ~80 módulos de UnityEngine se recortan solo con IL2CPP) y arriesga romper lo que se usa por reflexión (NGO, Unity Services, Newtonsoft).
+  - Firmar los binarios: requiere un certificado pago.
+- **Para medirlo de nuevo:** copiar la build a una carpeta nueva y arrancarla con `-ueShotMenu`. La captura pedida a los 4 s sale a los ~28 s en el primer arranque y a los ~7,6 s en el segundo.
 
 ## Sesión 25 · el autopiloto de arrastre ya no se queda quieto en la camioneta ni en la puerta del bar · rama `claude/s25-bot-camioneta`
 
