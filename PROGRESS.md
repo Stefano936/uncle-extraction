@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `07e3c74`, con las PR #63 a #109 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `98baf9b`, con las PR #63 a #110 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -24,10 +24,38 @@
   - `-ueQuitOnEnd` cierra el juego solo después de que arrancó el autopiloto. Si `-ueAutopilotDelay` es más largo que `-ueRoundTime`, la ronda termina y el proceso queda abierto: en una captura sola, usar una espera más corta que la ronda o cortarlo con `timeout`. No se cambió porque esa misma condición evita que cierre en la sala.
   - **El tío se engancha a veces en el umbral de la puerta del bar** (visto con el autopiloto: en 2 de 26 rondas, varias veces seguidas en la misma ronda; con la regla nueva el bot lo suelta y lo toma de otro lado y la ronda se gana). Mirar si a una persona le pasa igual en la prueba con jugadores; si molesta, revisar el marco y la hoja de la puerta, no al bot.
   - **El farol de la vereda y la mayoría de la escenografía de la calle se atraviesan.** Al probar una cápsula en la columna fallaron las dos variantes de cabeza en la abertura de `StuckRecoveryTests` (ver la sección del farol). Ese armado ya prueba varias distancias a la pared (PR #109); antes de darle colisión a la escenografía, correr `StuckRecoveryTests` completo.
+  - **Cromado pixelado de cerca:** la torre de canillas (y todo `RS_Chrome`, suavidad 0,85, metálico) refleja la sonda del salón (256, HDR, caja) en un mip de 64 a 128 px, y con las botellas detrás se ve un grano en bandas. Probar bajar la suavidad del cromado a 0,75 o una sonda de 512, con banco de rendimiento.
   - **Regenerar escenas cambia el orden de creación de los objetos,** y con él cómo se resuelven los solapes iniciales de la física. Toda PR que regenere escenas corre `StuckRecoveryTests` además del grupo de siempre.
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · una sola torre de canillas por lugar, con forma; el cenicero fuera de su base · rama `claude/s25-canilla`
+
+- **Defectos:**
+  - `bar_counter.fbx` tenía dos torres cromadas. La de x +0,45 de la barra (mundo x 4,95) quedaba encima de la torre de bronce en T de `BarShell.Taps` (5,05): dos torres y dos rejillas en el mismo lugar, visibles desde arriba.
+  - La otra, frente al cantinero (mundo x 3,8), era una columna de 16 lados con tapa en cono, picos rectos de 8 lados hacia los clientes y manijas que eran cajas.
+  - El servilletero de la barra era una caja cromada con un bloque blanco.
+  - El cenicero de la barra (`BarAmbience`, en 3,75, 8,92) estaba metido en la base de esa torre.
+- **Arreglos (`build_bar_s21.py`, función `tap_tower`):**
+  - Se sacó la torre que se superponía con la de bronce.
+  - La que queda tiene base, columna y cúpula torneadas (28 lados) y un travesaño con dos cuerpos de válvula.
+  - Picos en cuello de cisne hacia el cantinero, como los de la de bronce.
+  - Manijas torneadas de 15 cm, negra y bordó, y rejilla de goteo con ranuras bajo los picos.
+  - El servilletero es una base y dos placas con las servilletas paradas, como el de la caja.
+  - El cenicero pasa a (3,6, 8,70), del lado del cliente. Se regeneraron las escenas.
+  - `--preview` agrega dos vistas de cerca de la torre (`tap_cliente`, `tap_cantinero`).
+- **Visto y no cambiado:** el cromado de cerca muestra un grano en bandas (reflejo de la sonda; ver candidatos). La torre vieja tenía el mismo.
+- **Captura:** `docs/capturas/sesion25/canilla.jpg` (arriba antes, al medio después, abajo la torre de los dos lados).
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| La barra desde arriba, la torre de cerca, la de bronce y la torre del lado del cantinero y del cliente | `S25QU` (antes), `S25QV` (`3e0c54e`) | Revisadas: una torre por lugar, picos sobre la rejilla, manijas a la vista, el cenicero libre |
+| EditMode | `3e0c54e` | PASS: 109/110, 0 fallas, 1 omitida (la de siempre) |
+| PlayMode: grupo de siempre, `SoloAttemptTests`, `RouteDressingTests`, `StuckRecoveryTests` y `BarmanTests` | `3e0c54e` (escenas regeneradas) | NOT_RUN: la tanda se cortó antes de terminar y la rama se fusionó a pedido de Stefano |
+| Autopiloto de arrastre `-ueRepeat 13` | `S25QV` | NOT_RUN: ídem |
+
+- **Primero en la próxima sesión:** correr en `main` el PlayMode de la tabla (con `StuckRecoveryTests` y `BarmanTests`, porque las escenas se regeneraron) y el autopiloto de arrastre. El cambio es visual (el modelo de la barra se monta sin colisiones y el cenicero es decoración), pero no está verificado en juego más allá de las capturas.
 
 ## Sesión 25 · tío: la camisa abre en V limpia, sin solapas sueltas en la espalda ni cuña sobre el puño · rama `claude/s25-tio-pecho`
 

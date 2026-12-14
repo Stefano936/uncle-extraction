@@ -1199,7 +1199,8 @@ namespace UncleExtraction.EditorTools
             B("Napkin_Holder", g, new Vector3(3.4f, top + 0.004f, bz), new Vector3(0.15f, 0.008f, 0.07f), chrome);
             foreach (float dz in new[] { -0.031f, 0.031f }) B("Napkin_Holder", g, new Vector3(3.4f, top + 0.056f, bz + dz), new Vector3(0.14f, 0.096f, 0.004f), chrome);
             B("Napkins", g, new Vector3(3.4f, top + 0.068f, bz), new Vector3(0.13f, 0.12f, 0.054f), napkin);
-            Ashtray("Ashtray_Bar", new Vector3(3.75f, top, bz - 0.2f), 30f, true);
+            // sesion 25: hacia el cliente; en (3,75, bz - 0,2) quedaba metido en la base de la torre de canillas (x 3,8, z 8,97)
+            Ashtray("Ashtray_Bar", new Vector3(3.6f, top, bz - 0.42f), 30f, true);
             // mesas (tapa a 0,82 m; la del vaso senuelo queda limpia para que el vaso se lea)
             // sesion 25: botella de una pieza con hombro, cuello y pico (antes dos cilindros, uno sobre el otro); mismo alto (0,33 m)
             var bottleM = Lathe("amb_bottle", BottleProfile);
