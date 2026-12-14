@@ -1117,7 +1117,9 @@ namespace UncleExtraction.EditorTools
                     p = c + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
                 }
                 if (Mathf.Abs(p.x) > hx - 0.1f || p.z < doorZ + 0.15f || p.z > backZ - 0.1f) continue;
-                if (p.x > -6.0f && p.x < -8.9f + 3.0f && p.z > 7.4f) p.y = 0.245f; // sobre la tarima
+                // sobre la tarima (x -8,9 a -5,9, z desde 7,4). Sesion 25: decia p.x > -6,0, asi que solo una franja de 10 cm subia
+                // y el resto del papel picado de la tarima quedaba enterrado dentro de ella, a la altura del piso
+                if (p.x > -8.9f && p.x < -8.9f + 3.0f && p.z > 7.4f) p.y = 0.245f;
                 p.y += 0.012f;
                 flakes[i % cols.Length].Add((p, (float)rf.NextDouble() * 360f, 0.03f + (float)rf.NextDouble() * 0.025f));
             }
@@ -1128,7 +1130,8 @@ namespace UncleExtraction.EditorTools
             var cup = Mat("Cup_Red", new Color(0.8f, 0.1f, 0.1f), 0.5f);
             // sesion 25: con forma de botella y de vaso (antes cilindros sin cuello ni boca); mismos lugares
             var bottleM = Lathe("amb_bottle", BottleProfile); var cupM = Lathe("amb_party_cup", CupProfile);
-            Lying("Bottle_Down", g, bottleM, brown, new Vector3(-6.2f, 0f, 8.0f), 0f, 30f, 0.328f, 0.036f, 0.036f);
+            // esta queda sobre la tarima (x -8,9 a -5,9, z 7,4 a 9,8, tapa a 0,245); antes estaba a la altura del piso, enterrada en ella
+            Lying("Bottle_Down", g, bottleM, brown, new Vector3(-6.2f, 0f, 8.0f), 0.245f, 30f, 0.328f, 0.036f, 0.036f);
             Lying("Bottle_Down", g, bottleM, brown, new Vector3(-8.1f, 0f, 2.0f), 0f, -60f, 0.328f, 0.036f, 0.036f);
             Lying("Cup_Down", g, cupM, cup, new Vector3(-3.0f, 0f, 7.6f), 0f, 10f, 0.112f, 0.03f, 0.047f);
             Lying("Cup_Down", g, cupM, cup, new Vector3(8.1f, 0f, 2.6f), 0f, 80f, 0.112f, 0.03f, 0.047f);
