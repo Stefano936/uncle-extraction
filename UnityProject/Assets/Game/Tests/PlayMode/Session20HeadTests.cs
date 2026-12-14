@@ -43,6 +43,28 @@ namespace UncleExtraction.Tests
             Assert.Less(Vector3.Distance(vis.position, brain.GetComponent<NpcBody>().head.position), 0.35f, "la cabeza nueva esta donde estaba la del kit");
         }
 
+        /// Sesion 25: la herradura canosa era lisa, de un gris parejo y con el borde de abajo recto: desde atras se leia como una
+        /// venda alrededor de la cabeza. Ahora tiene mechones (textura sobre coordenadas propias de la malla) y el borde de abajo
+        /// cae en puntas sobre la nuca. Las patillas siguen con el gris liso.
+        [UnityTest]
+        public IEnumerator HairShell_HasStrands_AndARaggedLowerEdge()
+        {
+            var brain = NpcBrain.Instance; yield return null;
+            var parts = brain.GetComponentsInChildren<MeshRenderer>(true);
+            var shell = parts.Single(r => r.name == "Hair_Shell"); var sideburn = parts.First(r => r.name == "Sideburn");
+            Assert.IsNotNull(shell.sharedMaterial.mainTexture, "la capa de pelo tiene mechones");
+            Assert.IsNull(sideburn.sharedMaterial.mainTexture, "las patillas (sin coordenadas) siguen con el gris liso");
+            var mesh = shell.GetComponent<MeshFilter>().sharedMesh; var v = mesh.vertices; var uv = mesh.uv;
+            Assert.AreEqual(v.Length, uv.Length, "coordenadas para los mechones");
+            // borde de abajo sobre la nuca: la fila w = 0, de la mitad de atras, de oreja a oreja
+            var low = Enumerable.Range(0, v.Length).Where(i => uv[i].y < 1e-4f && uv[i].x > 0.25f && uv[i].x < 0.75f)
+                .OrderBy(i => uv[i].x).Select(i => v[i].y).ToArray();
+            Assert.Greater(low.Length, 10);
+            int tips = Enumerable.Range(1, low.Length - 2).Count(k => low[k] < low[k - 1] && low[k] < low[k + 1]);
+            Debug.Log($"[Head] borde de abajo de la herradura: {tips} puntas en {low.Length} puntos");
+            Assert.GreaterOrEqual(tips, 3, "el borde de abajo cae en puntas, no en una linea pareja");
+        }
+
         [UnityTest]
         public IEnumerator Expression_ChangesFromDrunkToAnticipation_WhenWindingUp()
         {
