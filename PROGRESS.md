@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `519b401`, con las PR #63 a #103 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `00d19c0`, con las PR #63 a #104 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -27,6 +27,21 @@
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · botellas y vasos tirados con forma; la tarima con su papel picado · rama `claude/s25-botellas-tiradas`
+
+- **Botellas y vasos:** las botellas tiradas (dos en el piso y una caída en una mesa) y los vasos rojos de fiesta (dos en el piso y uno parado en la tarima) eran cilindros sin cuello ni boca. Ahora usan el perfil de la botella de mesa y uno nuevo de vaso de plástico (cónico, pared fina con labio).
+- **`BarAmbience.Lying`:** acuesta una malla de revolución de costado, centrada donde estaba el cilindro. Si es cónica la inclina el medio ángulo del cono, así apoya a lo largo de un costado sin hundirse ni quedar en el aire.
+- **Papel picado de la tarima:** la condición decía `p.x > -6.0f` en vez de `-8.9f`. Solo una franja de 10 cm subía a la tarima (x −8,9 a −5,9, z desde 7,4, tapa a 0,245) y el resto quedaba enterrado dentro de ella, a la altura del piso. Ahora se ve el papel picado sobre la tarima.
+- **Botella junto a la tarima:** estaba en (−6,2; 8,0), dentro de la huella de la tarima y a la altura del piso, o sea enterrada (el cilindro de antes también). Ahora está acostada sobre la tarima.
+- **Captura:** `docs/capturas/sesion25/botellas_tarima.jpg`.
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| Vasos y botellas del piso, la mesa y la tarima | `S25QJ` (antes), `S25QK`, `S25QL` (`035f93c`) | Revisadas: con cuello y boca, apoyados de costado; la tarima con papel picado y la botella encima |
+| EditMode | `035f93c` | PASS: 109/110, 0 fallas, 1 omitida (la de siempre) |
+| PlayMode: grupo de siempre, `RouteDressingTests` y `FloorWearTests` | `035f93c` | PASS: 207/211, 0 fallas, 4 omitidas |
+| Autopiloto de arrastre `-ueRepeat 13` | `S25QL` | PASS: 14/14 Success, 20,0 a 42,3 s, 0 excepciones |
 
 ## Sesión 25 · vajilla con forma: maní, vasos, ceniceros, botellas y servilletero · rama `claude/s25-vajilla`
 
