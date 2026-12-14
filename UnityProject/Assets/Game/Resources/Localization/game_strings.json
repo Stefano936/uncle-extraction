@@ -758,9 +758,19 @@
    "es_UY": "Se desconectó un jugador: sus agarres se soltaron. +{time} s de reloj ya; el tío se ajusta al grupo en {secs} s."
   },
   {
+   "key": "round.player_left_notime",
+   "en": "A player disconnected: their grabs were released. The uncle adjusts to the group in {secs} s.",
+   "es_UY": "Se desconectó un jugador: sus agarres se soltaron. El tío se ajusta al grupo en {secs} s."
+  },
+  {
    "key": "round.party_adjusted",
-   "en": "The uncle now resists like against {n} player(s).",
-   "es_UY": "El tío ahora resiste como contra {n} jugador(es)."
+   "en": "The uncle now resists like against {n} players.",
+   "es_UY": "El tío ahora resiste como contra {n} jugadores."
+  },
+  {
+   "key": "round.party_adjusted_one",
+   "en": "The uncle now resists like against one player.",
+   "es_UY": "El tío ahora resiste como contra un jugador."
   },
   {
    "key": "hud.grab_not_confirmed",
