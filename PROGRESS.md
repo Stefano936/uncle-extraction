@@ -1,5 +1,25 @@
 # Estado del proyecto
 
+## Punto de continuación · sesión 25 (noche del 2026-12-13)
+
+- **`main`:** `efe08bf`, con las PR #63 a #74 fusionadas. Cada una tiene su sección abajo, con pruebas y auditoría.
+- **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan.
+- **Método de cada arreglo de interfaz:**
+  1. Build y `ui_audit.ps1` en es_UY (15 variantes) y en (`-Quick`).
+  2. Mirar las capturas, no solo el CSV. La auditoría compara textos entre sí y no ve texto que se sale de su botón ni tamaños desparejos.
+  3. Prueba PlayMode que falle con el código anterior.
+  4. Rama, PR, una consulta de CI y fusión.
+- **Ayudantes nuevos en `Ui`:**
+  - `OneLine` y `FitOneLineSize`: una línea, achicando punto a punto sin bajar de 2/3.
+  - `SameSize`: un solo tamaño para un grupo.
+  - Botones y columnas que crecen con `Ui.K`.
+- **Candidatos siguientes (vistos en las capturas de la build `UncleExtraction_S25M`):**
+  - Aviso de ataque al 150 %: «[prepara una patada]» queda a ~5 px del borde inferior de la tarjeta (`GameHud`, `attackBox` y `attackSub`).
+  - Caja de energía del HUD detallado al 150 %: «Agarrá primero» es más grande que su rótulo «ENERGÍA» y roza el borde derecho.
+  - Vaso: los dedos atraviesan el vaso al agarrarlo (recorrido de agarres, `glass_cerca`).
+  - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus` falló una vez esperando el parte (3 s); repetida, pasó. Vigilar.
+- **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
 ## Sesión 25 · menú: la columna de botones crece con el texto · rama `claude/s25-columna-menu`
 
 Sobre `main` `a104f3e` (PR #73 fusionada).
