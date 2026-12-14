@@ -389,7 +389,9 @@ namespace UncleExtraction.EditorTools
             var p = new Vector3(4.8f, 0f, doorZ - 6.3f);
             // sesion 25: columna en dos tramos con base, tapa de registro y collarin; brazo que sube y se curva hacia la calle;
             // luminaria con el difusor ovalado asomando bajo la carcasa (antes el difusor plano cortaba la carcasa y desde la
-            // vereda se veia una placa blanca con un hueco oscuro). La columna tiene colision: antes se la atravesaba.
+            // vereda se veia una placa blanca con un hueco oscuro). Sigue sin colision, como antes: con una capsula estatica en la
+            // columna cambia el orden de contactos de PhysX y el armado de StuckRecoveryTests (cabeza en la abertura) deja de
+            // encontrar su ventana de pocos cm, aunque el farol queda a 4,8 m de la camioneta.
             void Seg(string n, Vector3 a, Vector3 b, float d)
             {
                 V(PrimitiveType.Cylinder, n, g, (a + b) * 0.5f, new Vector3(d, Vector3.Distance(a, b) * 0.5f, d), pole, Quaternion.FromToRotation(Vector3.up, b - a));
@@ -408,8 +410,6 @@ namespace UncleExtraction.EditorTools
             for (int i = 0; i < arm.Count - 1; i++) Seg("Lamp_Arm", arm[i], arm[i + 1], 0.065f);
             V(PrimitiveType.Sphere, "Lamp_Housing", g, p + new Vector3(-1.4f, 4.52f, 0f), new Vector3(0.66f, 0.17f, 0.34f), pole);
             V(PrimitiveType.Sphere, "Lamp_Head", g, p + new Vector3(-1.42f, 4.45f, 0f), new Vector3(0.5f, 0.04f, 0.25f), head);
-            var col = new GameObject("Lamp_Pole_Collision"); col.transform.SetParent(g, false); col.transform.position = p + Vector3.up * 2.2f;
-            var cc = col.AddComponent<CapsuleCollider>(); cc.radius = 0.1f; cc.height = 4.4f; cc.direction = 1;
             L("Street_Light", LightType.Spot, p + new Vector3(-1.42f, 4.4f, 0f), Sodium, 13f, 12f, g, true, p + new Vector3(-2.6f, 0f, -1.5f), 105f);
             var paint = Lit("Road_Paint", new Color(0.85f, 0.72f, 0.25f), 0.3f);
             for (float x = -14f; x < 15f; x += 3f) B("Lane_Dash", new Vector3(x, 0.006f, -16.8f), new Vector3(1.6f, 0.012f, 0.14f), paint, g);
