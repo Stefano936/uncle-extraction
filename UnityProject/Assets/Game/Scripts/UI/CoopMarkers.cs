@@ -18,7 +18,7 @@ namespace UncleExtraction
         static readonly Color[] Palette = { Ui.Hex("#E9A84A"), Ui.Hex("#3CA6A0"), Ui.Hex("#D98BD0"), Ui.Hex("#8FB4F0") };
         public static Color ColorOf(ulong clientId) => Palette[(int)(clientId % (ulong)Palette.Length)];
 
-        class Mark { public ulong owner; public string name; public MarkKind kind; public Vector3 pos; public float until; public RectTransform ui; public Text text; public Image pip; }
+        class Mark { public ulong owner; public string name; public MarkKind kind; public Vector3 pos; public float until; public RectTransform ui; public Text text; public Image pip, plate; }
         readonly Dictionary<ulong, Mark> marks = new Dictionary<ulong, Mark>();
         readonly Dictionary<PlayerMotor, (RectTransform rt, Text t)> tags = new Dictionary<PlayerMotor, (RectTransform, Text)>();
         RectTransform root;
@@ -74,6 +74,7 @@ namespace UncleExtraction
                 pr.localRotation = Quaternion.Euler(0, 0, 45f);
                 Ui.Rect("Edge", pr, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(8, 8)).gameObject.AddComponent<Image>().color = new Color(0, 0, 0, 0.8f);
                 m.pip = Ui.Rect("Fill", pr, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero).gameObject.AddComponent<Image>(); m.pip.color = ColorOf(owner); m.pip.raycastTarget = false;
+                m.plate = Plate(m.ui);
                 m.text = Ui.Label(m.ui, "Text", "", Ui.FontHud, ColorOf(owner), TextAnchor.LowerCenter, true);
                 m.text.rectTransform.offsetMin = new Vector2(0, 44);
                 m.text.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.85f);
@@ -115,6 +116,7 @@ namespace UncleExtraction
                 var w = WorldPos(m);
                 float dist = me ? Vector3.Distance(me.transform.position, w) : 0f;
                 m.text.text = $"{m.name}: {Loc.T("mark." + m.kind.ToString().ToLowerInvariant())}  {dist:0} m";
+                FitPlate(m.plate, m.text, 44f);
                 Place(cam, m.ui, w);
                 float left = m.until - Time.time; var c = m.pip.color; c.a = left < 1f ? left : 1f; m.pip.color = c;
             }
@@ -125,6 +127,7 @@ namespace UncleExtraction
                 if (!tags.TryGetValue(pm, out var tag) || !tag.rt)
                 {
                     var rt = Ui.Rect("Tag", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(300, 60));
+                    Plate(rt);
                     var t = Ui.Label(rt, "Name", "", Ui.FontHud, Color.white, TextAnchor.LowerCenter, true);
                     t.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.85f);
                     tag = (rt, t); tags[pm] = tag;
@@ -136,11 +139,30 @@ namespace UncleExtraction
                 bool down = pm.State == PlayerState.Fallen || pm.State == PlayerState.GettingUp;
                 tag.t.color = down ? Ui.Danger : ColorOf(pm.OwnerClientId);
                 tag.t.text = down ? $"{pm.ShownName} · {Loc.T("mark.fallen")}" : pm.ShownName;
+                FitPlate(tag.rt.Find("Plate")?.GetComponent<Image>(), tag.t, 0f);
                 var sp = cam.WorldToScreenPoint(head); var cr = root.rect;
                 tag.rt.anchoredPosition = new Vector2(sp.x / Screen.width * cr.width - cr.width * 0.5f, sp.y / Screen.height * cr.height - cr.height * 0.5f);
             }
             var gone = new List<PlayerMotor>(); foreach (var k in tags.Keys) if (!k) gone.Add(k);
             foreach (var k in gone) { if (tags[k].rt) Destroy(tags[k].rt.gameObject); tags.Remove(k); }
+        }
+
+        /// Sesion 25: placa oscura detras de la marca y del nombre de cada compañero. Eran texto de color con un contorno fino y,
+        /// sobre el neon ambar de la barra o una pared iluminada, el texto ambar se perdia. La placa sigue el ancho del texto.
+        public static readonly Color PlateColor = new Color(0.04f, 0.06f, 0.07f, 0.68f);
+        static Image Plate(RectTransform parent)
+        {
+            var p = Ui.Rect("Plate", parent, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, Vector2.zero);
+            var img = p.gameObject.AddComponent<Image>(); img.raycastTarget = false;
+            var sk = UiSkin.Load(); img.sprite = sk ? sk.barTrack : null; img.type = Image.Type.Sliced;
+            img.color = PlateColor; // con el sprite del riel, bordes redondeados; tenido casi negro
+            return img;
+        }
+        static void FitPlate(Image plate, Text t, float bottom)
+        {
+            if (!plate) return;
+            float w = Mathf.Min(Ui.WidthAt(t, t.text, t.fontSize), t.rectTransform.rect.width), h = t.fontSize * 1.25f;
+            var rt = plate.rectTransform; rt.anchoredPosition = new Vector2(0f, bottom - 4f); rt.sizeDelta = new Vector2(w + 24f, h + 8f);
         }
 
         /// Sobre el objetivo si se ve; si no, pegado al borde en su direccion.
