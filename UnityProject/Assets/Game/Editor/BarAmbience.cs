@@ -273,6 +273,57 @@ namespace UncleExtraction.EditorTools
             return OldPrint(c, u, v, r, 0.08f, 0.08f);
         }, 144);
         /// Recorte de diario: titular, foto en trama y columnas de texto, amarillento.
+        /// Sesion 25: la calle de noche vista desde adentro por las ventanas del frente, desenfocada por el vidrio. Cielo anil
+        /// con el resplandor calido de la ciudad abajo; la cuadra de enfrente con alturas distintas, ventanas encendidas (calidas,
+        /// alguna de tele azulada) y persianas de local con un cartel verde; la vereda de enfrente, el cordon y la calle con el
+        /// charco de luz de sodio. Ancha: cada ventana muestra su mitad.
+        /// smoothstep de shader: 0 antes de a, 1 despues de b (con a > b, al reves). Mathf.SmoothStep es otra cosa: interpola
+        /// entre sus dos primeros argumentos.
+        static float Ss(float a, float b, float x) { float t = Mathf.Clamp01((x - a) / (b - a)); return t * t * (3f - 2f * t); }
+        static float Hash(int a, int b) { unchecked { uint h = (uint)(a * 374761393 + b * 668265263 + 1013904223); h = (h ^ (h >> 13)) * 1274126177u; return (h ^ (h >> 16)) / 4294967295f; } }
+        static Texture2D WindowStreet() => Gen("amb_window_street", 512, 192, (u, v, r) =>
+        {
+            const float curb = 0.2f, ground = 0.27f;
+            var c = Color.Lerp(new Color(0.2f, 0.11f, 0.08f), new Color(0.035f, 0.045f, 0.11f), Ss(0.5f, 1f, v));
+            float bx = u * 8f + 0.37f; int bi = Mathf.FloorToInt(bx); float fb = bx - bi;
+            float top = 0.66f + 0.28f * Hash(bi, 7);
+            if (v >= ground && v < top)
+            {
+                var wall = Color.Lerp(new Color(0.05f, 0.04f, 0.035f), new Color(0.1f, 0.065f, 0.05f), Hash(bi, 3));
+                c = wall * (0.85f + 0.2f * P(u * 30f, v * 24f));
+                if (fb < 0.015f || fb > 0.985f) c *= 0.6f;                                        // junta entre edificios
+                if (v > top - 0.025f) c *= 1.35f;                                                  // cornisa
+                float wx = fb * 3f; int wi = Mathf.FloorToInt(wx); float fx = wx - wi;
+                float wy = (v - ground - 0.12f) / 0.12f; int wj = Mathf.FloorToInt(wy); float fy = wy - wj;
+                if (wj >= 0 && v < top - 0.05f)
+                {
+                    float k = Ss(0.14f, 0.26f, fx) * Ss(0.86f, 0.74f, fx) * Ss(0.12f, 0.26f, fy) * Ss(0.88f, 0.74f, fy);
+                    float h = Hash(bi * 5 + wi, wj + 11);
+                    var lit = h > 0.6f ? new Color(1f, 0.7f, 0.38f) * (0.55f + 0.45f * Hash(wi + 3, bi)) : h > 0.52f ? new Color(0.35f, 0.5f, 0.85f) * 0.55f : new Color(0.025f, 0.03f, 0.045f);
+                    if (h > 0.6f && fy > 0.5f && Hash(bi, wj) > 0.5f) lit *= 0.55f;                // cortina a medio correr
+                    c = Color.Lerp(c, lit, k);
+                }
+                if (v < ground + 0.1f)
+                {   // planta baja: persiana de local bajada y, en uno de cada tres, cartel verde encendido
+                    float sk = Ss(0.06f, 0.1f, fb) * Ss(0.94f, 0.9f, fb);
+                    var shutter = new Color(0.12f, 0.12f, 0.12f) * (0.8f + 0.2f * Mathf.Abs(Mathf.Sin(v * 260f)));
+                    c = Color.Lerp(c, shutter, sk * Ss(ground + 0.075f, ground + 0.065f, v));
+                    if (bi % 3 == 1 && v > ground + 0.075f) c = Color.Lerp(c, new Color(0.15f, 0.75f, 0.55f) * 0.8f, sk);
+                }
+            }
+            else if (v < ground)
+            {   // vereda de enfrente, cordon y calle
+                c = v > curb ? new Color(0.09f, 0.08f, 0.075f) : new Color(0.035f, 0.032f, 0.032f);
+                if (Mathf.Abs(v - curb) < 0.008f) c = new Color(0.16f, 0.14f, 0.12f);
+                if (v < curb && Mathf.Abs(v - 0.09f) < 0.006f && (u * 9f) % 1f < 0.5f) c = new Color(0.25f, 0.2f, 0.08f);   // linea amarilla
+                float du = u - 0.62f, dv = v - 0.08f;
+                c += new Color(0.6f, 0.32f, 0.1f) * (0.5f * Mathf.Exp(-(du * du / 0.03f + dv * dv / 0.012f)));            // charco de sodio
+            }
+            float hu = u - 0.62f, hv = v - 0.55f;
+            c += new Color(0.25f, 0.13f, 0.04f) * (0.35f * Mathf.Exp(-(hu * hu / 0.02f + hv * hv / 0.08f)));             // halo del farol
+            c *= 0.95f + 0.1f * (float)r.NextDouble();
+            return c;
+        }, 161);
         static Texture2D PhotoClipping() => Gen("amb_photo_clipping", 192, 256, (u, v, r) =>
         {
             Color c = new Color(0.88f, 0.85f, 0.76f), ink = new Color(0.2f, 0.19f, 0.18f);
@@ -531,7 +582,13 @@ namespace UncleExtraction.EditorTools
             var g = Group("Windows");
             darkWood = Mat("Wood_Dark", new Color(0.17f, 0.09f, 0.05f), 0.35f);
             var frame = Mat("Window_Frame", new Color(0.14f, 0.09f, 0.06f), 0.4f);
-            var nightGlass = Glow("Window_Night", new Color(0.05f, 0.08f, 0.16f), 0.35f); nightGlass.SetFloat("_Smoothness", 0.95f);
+            // sesion 25: el vidrio de adentro muestra la calle (antes, un azul liso); cada ventana, su mitad de la vista
+            var street = WindowStreet();
+            Material NightGlass(string n, float offset)
+            {
+                var m = Glow(n, Color.white, 0.55f, street); m.SetFloat("_Smoothness", 0.95f);
+                m.mainTextureScale = new Vector2(0.5f, 1f); m.mainTextureOffset = new Vector2(offset, 0f); EditorUtility.SetDirty(m); return m;
+            }
             var warmGlass = Glow("Window_Warm_Inside", new Color(1f, 0.7f, 0.4f), 1.1f);
             var slat = Mat("Blind_Slat", new Color(0.72f, 0.66f, 0.55f), 0.3f);
             var slatOut = Mat("Blind_Slat_Backlit", new Color(0.09f, 0.06f, 0.05f), 0.2f);
@@ -543,7 +600,7 @@ namespace UncleExtraction.EditorTools
             {
                 var w = Group(x < doorX ? "Window_L" : "Window_R", g);
                 // ---- adentro (mira a +z)
-                B("Glass_In", w, new Vector3(x, Y, inner + 0.004f), new Vector3(W, H, 0.006f), nightGlass);
+                B("Glass_In", w, new Vector3(x, Y, inner + 0.004f), new Vector3(W, H, 0.006f), x < doorX ? NightGlass("Window_Night_L", 0.5f) : NightGlass("Window_Night_R", 0f));
                 foreach (var s in new[] { -1f, 1f })
                 {
                     B("Frame_In_Side", w, new Vector3(x + s * (W * 0.5f + 0.04f), Y, inner + 0.025f), new Vector3(0.08f, H + 0.16f, 0.05f), frame);
