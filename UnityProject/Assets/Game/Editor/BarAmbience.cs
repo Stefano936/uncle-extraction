@@ -835,7 +835,8 @@ namespace UncleExtraction.EditorTools
             // ---- carteles con imagen sobre los cuadros lisos del muro izquierdo (mismas posiciones que BarDressing)
             var posters = new[] { PosterBeer(), PosterFootball(), PosterTango() };
             var titles = new[] { "CERVECERÍA\nDEL PUERTO", "GRAN FINAL", "TANGO\nEN VIVO" };
-            float[] pz = { 1.4f, 3.6f, 5.6f };
+            // sesion 25: mismas posiciones que BarDressing (el tercero paso de 5,6 a 5,4, lejos de la pilastra de z = 6)
+            float[] pz = { 1.4f, 3.6f, 5.4f };
             var titleM = PaintedText("Poster_Title", FontBold(), 1.1f);
             for (int i = 0; i < pz.Length; i++)
             {
