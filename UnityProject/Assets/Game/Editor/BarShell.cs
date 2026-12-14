@@ -429,13 +429,19 @@ namespace UncleExtraction.EditorTools
             if (!env.Find("Passenger_Van")) return;
             const float side = 1.26f, rearZ = -9.25f, frontZ = -14.65f;
             var rubber = On("rubber", () => M("Rubber", new Color(0.035f, 0.035f, 0.04f), 0.25f));
-            var mirror = On("mirror", () => M("Mirror", new Color(0.55f, 0.6f, 0.66f), 0.92f, 1f));
             var plate = On("plate", () => M("Plate", new Color(0.88f, 0.87f, 0.82f), 0.35f));
             var amber = On("marker_amber", () => { var m = M("Marker_Amber", new Color(0.9f, 0.5f, 0.08f), 0.5f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(1f, 0.45f, 0.05f) * 1.6f); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; EditorUtility.SetDirty(m); return m; });
             var redLamp = On("marker_red", () => { var m = M("Marker_Red", new Color(0.7f, 0.06f, 0.04f), 0.5f); m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(1f, 0.08f, 0.04f) * 1.8f); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; EditorUtility.SetDirty(m); return m; });
             var dirt = On("van_dirt", () => Decal("Van_Dirt", Tex("s25_grime", false, true), 0.7f));
             var ink = BarAmbience.PaintedText("Van_Lettering", BarAmbience.FontBold(), 0.8f);
             var cream = BarAmbience.PaintedText("Van_Lettering_Small", BarAmbience.FontBold(), 0.75f);
+            // sesion 25: juntas, manija y espejo de la puerta de la cabina en lotes propios (shell_van_cab_*). Son para la
+            // carroceria de BarDressing, de frente recto. La camioneta modelada de la ruta (RouteDressing, route_van) trae las suyas
+            // y tiene el parabrisas inclinado: ahi estas juntas quedaban en el aire sobre el capot, con un segundo espejo y una
+            // segunda manija. RouteDressing oculta estos lotes cuando monta route_van.
+            var cabRubber = On("van_cab_rubber", () => M("Rubber", new Color(0.035f, 0.035f, 0.04f), 0.25f));
+            var cabIron = On("van_cab_iron", () => M("Iron", new Color(0.085f, 0.085f, 0.09f), 0.38f, 0.5f));
+            var cabMirror = On("van_cab_mirror", () => M("Mirror", new Color(0.55f, 0.6f, 0.66f), 0.92f, 1f));
 
             foreach (float s in new[] { -1f, 1f })
             {
@@ -444,12 +450,12 @@ namespace UncleExtraction.EditorTools
                 BarAmbience.Text("Van_Name", root, "FLETES", new Vector3(x + s * 0.004f, 0.86f, -11.55f), face, new Color(0.52f, 0.14f, 0.08f), 0.027f, ink);
                 BarAmbience.Text("Van_Trade", root, "MUDANZAS · ACARREOS", new Vector3(x + s * 0.004f, 1.355f, -11.55f), face, new Color(0.36f, 0.12f, 0.07f), 0.0105f, cream);
                 // puerta de la cabina: juntas alrededor, manija y espejo
-                foreach (float z in new[] { -12.55f, -14.42f }) rubber.Box(new Vector3(x + s * 0.003f, 1.3f, z), new Vector3(0.006f, 1.5f, 0.012f), null, 0.001f);
-                rubber.Box(new Vector3(x + s * 0.003f, 2.05f, -13.485f), new Vector3(0.006f, 0.012f, 1.87f), null, 0.001f);
-                Iron.Box(new Vector3(x + s * 0.012f, 1.04f, -12.78f), new Vector3(0.024f, 0.035f, 0.13f), null, 0.006f);
-                Iron.Box(new Vector3(x + s * 0.07f, 1.62f, -14.38f), new Vector3(0.14f, 0.03f, 0.03f), null, 0.004f);
-                Iron.Box(new Vector3(x + s * 0.16f, 1.62f, -14.36f), new Vector3(0.05f, 0.26f, 0.15f), null, 0.012f);
-                mirror.Box(new Vector3(x + s * 0.16f, 1.62f, -14.28f), new Vector3(0.038f, 0.22f, 0.004f), null, 0.001f);
+                foreach (float z in new[] { -12.55f, -14.42f }) cabRubber.Box(new Vector3(x + s * 0.003f, 1.3f, z), new Vector3(0.006f, 1.5f, 0.012f), null, 0.001f);
+                cabRubber.Box(new Vector3(x + s * 0.003f, 2.05f, -13.485f), new Vector3(0.006f, 0.012f, 1.87f), null, 0.001f);
+                cabIron.Box(new Vector3(x + s * 0.012f, 1.04f, -12.78f), new Vector3(0.024f, 0.035f, 0.13f), null, 0.006f);
+                cabIron.Box(new Vector3(x + s * 0.07f, 1.62f, -14.38f), new Vector3(0.14f, 0.03f, 0.03f), null, 0.004f);
+                cabIron.Box(new Vector3(x + s * 0.16f, 1.62f, -14.36f), new Vector3(0.05f, 0.26f, 0.15f), null, 0.012f);
+                cabMirror.Box(new Vector3(x + s * 0.16f, 1.62f, -14.28f), new Vector3(0.038f, 0.22f, 0.004f), null, 0.001f);
                 // luces de galibo ambar al costado, abajo
                 foreach (float z in new[] { -12.25f, -10.95f }) amber.Box(new Vector3(x + s * 0.01f, 0.56f, z), new Vector3(0.02f, 0.045f, 0.09f), null, 0.006f);
                 // guardabarros de goma detras de la rueda trasera

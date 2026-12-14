@@ -66,6 +66,13 @@ namespace UncleExtraction.Tests
             Assert.AreEqual(7, ambience, "2 tablas del estante alto y 5 botellas de mesa");
             Assert.Greater(identity, 0, "la contrabarra vieja existe y queda oculta");
 
+            // sesion 25: juntas, manija y espejo de la cabina de la carroceria recta (BarShell, lotes shell_van_cab_*) no van con
+            // route_van, que tiene el parabrisas inclinado y trae los suyos: quedaban en el aire sobre el capot
+            int cab = 0;
+            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (r.name.StartsWith("shell_van_cab_")) { cab++; Assert.IsFalse(r.enabled, $"{r.name} es de la carroceria recta y debe ocultarse con route_van"); }
+            Assert.AreEqual(3, cab, "juntas, hierro (manija y espejo) y luna del espejo");
+
             // el carrito visible esta donde esta la geometria funcional (piso a 0,35 m, asa a 1,0 m)
             var b = cart.transform.Find("Route_route_cart").GetComponentInChildren<Renderer>().bounds;
             Assert.AreEqual(cart.transform.position.y + 1.03f, b.max.y, 0.05f);
