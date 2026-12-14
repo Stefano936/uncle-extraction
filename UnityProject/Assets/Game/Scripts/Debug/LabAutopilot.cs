@@ -282,9 +282,13 @@ namespace UncleExtraction
         GrabSocket BestFreeUncleSocket(GrabSocket exclude, bool nearestOnly = false)
         {
             string pref = pushingIn ? "shoulder" : body.Posture == NpcPosture.Upright ? "forearm" : "ankle"; // acomodar: tirar del torso hacia la cabina
-            return GrabSocket.All.Where(s => body.Owns(s.body) && s != exclude && Occupancy(s) < s.capacity && !(unreachable.TryGetValue(s, out float until) && Time.time < until))
-                                 .OrderBy(s => (!nearestOnly && s.socketId.StartsWith(pref) ? 0f : 3f) + Vector3.Distance(s.Position, Eye))
-                                 .FirstOrDefault();
+            float Score(GrabSocket s) => (!nearestOnly && s.socketId.StartsWith(pref) ? 0f : 3f) + Vector3.Distance(s.Position, Eye);
+            var free = GrabSocket.All.Where(s => body.Owns(s.body) && s != exclude && Occupancy(s) < s.capacity && !(unreachable.TryGetValue(s, out float until) && Time.time < until)).ToList();
+            var best = free.OrderBy(Score).FirstOrDefault();
+            // Sesion 25: con dos puntos casi iguales (los dos hombros) el elegido cambiaba de un frame a otro, y cada cambio
+            // reiniciaba la cuenta de «no alcanza»: no lo descartaba nunca. Se queda con el que ya tenia si sigue casi igual.
+            if (best && lastTarget && lastTarget != best && free.Contains(lastTarget) && Score(lastTarget) <= Score(best) + 0.25f) return lastTarget;
+            return best;
         }
 
         Vector3 lastMe, idleMe, idlePel; float lastMeAt, idleCheckAt;
@@ -306,7 +310,9 @@ namespace UncleExtraction
                     var ha = GrabSocket.All.FirstOrDefault(s => s.socketId == "cart_handle");
                     Log($"QUIETO 15 s: estado='{Status}' jugador {Me} pelvis {Flat(body.pelvis.position)} postura={body.Posture} tio={npc.State} " +
                         $"manos={Held(0)?.socketId ?? "-"}/{Held(1)?.socketId ?? "-"} apunta={(hands.Candidate ? hands.Candidate.socketId : "nada")}" +
-                        (ha ? $" asa a {Vector3.Distance(Eye, ha.Position):0.00} m" : "") + $" mover={LabInput.SimulatedMove}");
+                        (ha ? $" asa a {Vector3.Distance(Eye, ha.Position):0.00} m" : "") + $" mover={LabInput.SimulatedMove}" +
+                        (lastTarget ? $" objetivo={lastTarget.socketId} a {Vector3.Distance(Eye, lastTarget.Position):0.00} m (plano {Vector3.Distance(Flat(Eye), Flat(lastTarget.Position)):0.00})" : " objetivo=-") +
+                        $" acomodando={pushingIn} camioneta='{(VanDoors.Instance ? VanDoors.Instance.BlockReason() : "-")}'");
                 }
                 idleCheckAt = Time.time; idleMe = Me; idlePel = Flat(body.pelvis.position);
             }
@@ -343,6 +349,11 @@ namespace UncleExtraction
         /// Acercarse y agarrar un punto con una mano, como un jugador: mantener el clic solo si el punto apuntado es el elegido.
         readonly Dictionary<GrabSocket, float> unreachable = new Dictionary<GrabSocket, float>();
         float detourUntil; Vector3 detourGoal;
+        float bestFlat; // la menor distancia en el plano al punto elegido desde que lo eligio o desde que se acerco por ultima vez
+
+        /// Agacharse si el punto queda abajo respecto de los pies del jugador (no respecto del suelo de la calle: el piso de la
+        /// camioneta esta mas alto y adentro no se agachaba para los hombros del tio acostado).
+        bool Low(Vector3 p) => p.y - player.transform.position.y < 0.7f;
 
         void ApproachAndGrab(int hand, GrabSocket target, float stopAt)
         {
@@ -355,11 +366,15 @@ namespace UncleExtraction
                 Log($"no alcanza {target.socketId}: lo descarta 12 s y rodea");
             }
             if (Time.time < detourUntil) { LookAt(target.Position); MoveWorld(detourGoal - Me); SetHold(hand, false); return; }
-            LabInput.Simulated[(int)Act.Crouch] = target.Position.y < 0.7f;
+            LabInput.Simulated[(int)Act.Crouch] = Low(target.Position);
             LookAt(target.Position);
             float d = Vector3.Distance(Eye, target.Position);
             float flat = Vector3.Distance(Flat(Eye), Flat(target.Position));
-            if (d > LabBalance.GrabReach || target != lastTarget) aimSince = Time.time;
+            // Sesion 25: la cuenta de «no alcanza» se reinicia solo si se acerca de verdad (0,1 m mas que lo mejor hasta ahora). Se
+            // reiniciaba en cada frame fuera de alcance: con el tio acostado en la camioneta y el jugador adentro, a 1,05 m en el
+            // plano (justo la distancia donde deja de caminar) y 1,53 m en total, alternaba entre caminar y frenar y no lo
+            // descartaba nunca (SoloAttemptTests y GuideLifecycleTests, hasta el final de la ronda).
+            if (target != lastTarget || flat < bestFlat - 0.1f) { bestFlat = flat; aimSince = Time.time; }
             lastTarget = target;
             MoveWorld(flat > stopAt ? Via(target.Position) - player.transform.position : Vector3.zero);
             // tras 1,5 s acepta otro punto, pero del tio: aceptaba tambien la manija de la puerta
@@ -385,6 +400,7 @@ namespace UncleExtraction
 
         /// Un frame de arrastre. 'path' es la ruta del tio; 'finalStand' donde se para el jugador en el ultimo tramo.
         bool pushingIn;
+        Vector3 dragProbe; float dragProbeAt; // donde estaba el tio y desde cuando no avanza mientras lo arrastra
         IEnumerator DragStep(Vector3[] path, Vector3 finalStand, bool anklesOnLastLeg)
         {
             pushingIn = zone && zone.AllPointsInside && NeedsPushingIn();
@@ -401,6 +417,7 @@ namespace UncleExtraction
             if (!holdingAny)
             {   // fase de acercamiento y agarre (mano izquierda primero)
                 Status = "agarrando al tio";
+                dragProbe = Flat(body.pelvis.position); dragProbeAt = Time.time;
                 SetHold(1, false);
                 var target = BestFreeUncleSocket(null);
                 if (!target && unreachable.Count > 0) { unreachable.Clear(); target = BestFreeUncleSocket(null); } // todos descartados: volver a intentar, no quedarse quieto
@@ -425,7 +442,7 @@ namespace UncleExtraction
                 if (second)
                 {
                     Status = "segunda mano";
-                    LabInput.Simulated[(int)Act.Crouch] = second.Position.y < 0.7f;
+                    LabInput.Simulated[(int)Act.Crouch] = Low(second.Position);
                     LookAt(second.Position);
                     bool near = Vector3.Distance(Flat(Eye), Flat(second.Position)) <= 0.9f;
                     MoveWorld(near ? Vector3.zero : Via(second.Position) - player.transform.position);
@@ -463,6 +480,17 @@ namespace UncleExtraction
             }
             goal.z = Mathf.Max(goal.z, L.vanCabZ + 0.4f); // mampara de la cabina
             float gap = Vector3.Distance(Me, uFlat);
+            // Sesion 25 (12 de 13 rondas seguidas; la otra, perdida por tiempo): el tio enganchado en el umbral de la puerta del
+            // bar y el jugador esperando a 1,9 m que el agarre lo trajera (mas alla de 1,8 m no camina: deja que el resorte lo
+            // traiga). No lo traia, y se quedaba ahi hasta el final. Como una persona: si tirando no se mueve, soltar y tomarlo
+            // de otro lado (los puntos que tenia quedan descartados un rato, asi el tiron cambia de angulo).
+            if (Vector3.Distance(uFlat, dragProbe) > 0.3f) { dragProbe = uFlat; dragProbeAt = Time.time; }
+            if (gap > 1.6f && Time.time - dragProbeAt > 4f && uFlat.z > L.vanRearZ + 1.5f)
+            {
+                Log($"el tio no avanza hace 4 s en {uFlat} (jugador a {gap:0.0} m): suelta (Q) y lo toma de otro lado");
+                for (int h = 0; h < 2; h++) if (Held(h) is GrabSocket g && g) unreachable[g] = Time.time + 6f;
+                dragProbeAt = Time.time; Idle(); yield return Tap(Act.ReleaseAll); yield break;
+            }
             LabInput.Simulated[(int)Act.Effort] = gap > 1.5f;
             if (gap > 1.8f || Vector3.Distance(Me, goal) < 0.3f) LabInput.SimulatedMove = Vector2.zero; // dejar que el resorte lo traiga
             else MoveWorld(goal - Me);

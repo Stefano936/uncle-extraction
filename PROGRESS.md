@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `d8ccbf5`, con las PR #63 a #91 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `7021c0f`, con las PR #63 a #92 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -22,7 +22,7 @@
   - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus`: la espera ahora va en dos tramos y anota los tiempos; si vuelve a fallar, el mensaje dice en qué tramo.
   - Los brazos propios ya no reciben la luz de relleno del tío. Ahora los alumbra solo el bar y se ven más oscuros (jean azul marino, manos tostadas). Si molesta en las zonas con poca luz, probar una luz suave propia de los brazos, en su propia capa de render y a distancia fija de la cámara.
   - `-ueQuitOnEnd` cierra el juego solo después de que arrancó el autopiloto. Si `-ueAutopilotDelay` es más largo que `-ueRoundTime`, la ronda termina y el proceso queda abierto: en una captura sola, usar una espera más corta que la ronda o cortarlo con `timeout`. No se cambió porque esa misma condición evita que cierre en la sala.
-  - **El autopiloto de arrastre se trabó una vez frente a la camioneta** (`GuideLifecycleTests.WinningByDragging_CompletesTheGuide_WithoutRequiringTheCart`, 1 de 4 corridas de hoy; las otras 3 ganaron en 20–25 s). Dejó al tío adentro con la puerta a 14°, soltó para salir a cerrar y volvió a «agarrando al tío» sin moverse 250 s, hasta perder por reloj. Es del bot, no del juego. Para mirar: en `LabAutopilot.DragRun`, con `zone.AllPointsInside` y `NeedsPushingIn()` verdadero, `DragStep` no encuentra a qué acercarse y deja el movimiento en cero.
+  - **El tío se engancha a veces en el umbral de la puerta del bar** (visto con el autopiloto: en 2 de 26 rondas, varias veces seguidas en la misma ronda; con la regla nueva el bot lo suelta y lo toma de otro lado y la ronda se gana). Mirar si a una persona le pasa igual en la prueba con jugadores; si molesta, revisar el marco y la hoja de la puerta, no al bot.
 - **Primer arranque de una build recién hecha que se detiene (observación, sin causa todavía):**
   - De tres primeros arranques justo después de compilar, dos se detuvieron sin error en el registro y el tercero no.
   - `S25CE`: el invitado dejó de escribir en el registro al cargar la escena, justo antes de la línea de inicio de ronda y de la rocola; no hizo capturas ni se desconectó en 34 s.
@@ -31,6 +31,30 @@
   - Hipótesis por descartar: OneDrive o el antivirus procesando la carpeta nueva (`Builds/` está dentro de OneDrive), o una espera de audio o de sombreadores en el primer uso. Para medirlo, copiar una build a una carpeta nueva fuera de OneDrive y arrancarla varias veces con capturas por tiempo.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · el autopiloto de arrastre ya no se queda quieto en la camioneta ni en la puerta del bar · rama `claude/s25-bot-camioneta`
+
+Son dos trabas del bot de pruebas, no del juego. El juego no cambia: solo `LabAutopilot`.
+
+- **En la camioneta, buscando un hombro para acomodar al tío:**
+  - Pasaba en `GuideLifecycleTests.WinningByDragging...` (1 de 4 corridas) y en `SoloAttemptTests_Articulated.SoloAttempt_Drag_Normal_Succeeds`: el tío adentro, el bot quieto sin agarrar hasta el final de la ronda.
+  - La línea de diagnóstico nueva lo mostró: hombro a 1,05 m en el plano, justo donde deja de caminar, y 1,53 m en total; el alcance es 1,4 m. Alternaba entre caminar y frenar, y cada frame fuera de alcance reiniciaba la cuenta de «no alcanza». Tampoco se agachaba: lo decidía por la altura del punto respecto de la calle (menos de 0,7 m), y el piso de la camioneta está más alto.
+  - Ahora la cuenta se reinicia solo si se acerca de verdad (0,1 m más que lo mejor hasta ahora): si en 2,5 s no se acerca ni agarra, lo descarta y rodea.
+  - Se agacha según la altura respecto de sus pies; en la calle da lo mismo que antes.
+  - Preventivo, sin caso observado: si dos puntos quedan casi iguales (los dos hombros), se queda con el que ya tenía (0,25 de margen), para que el elegido no cambie de un frame a otro.
+- **En el umbral de la puerta del bar** (con la build de `main`, 12 de 13 rondas seguidas; la otra se perdió por tiempo):
+  - El tío quedó enganchado en el umbral y el bot lo sostenía del tobillo y el cinturón a 1,9 m, esperando que el agarre lo trajera: más allá de 1,8 m no camina y deja que el resorte lo traiga.
+  - No lo traía, y se quedó ahí hasta el final.
+  - Ahora, si lo tiene estirado (a más de 1,6 m) y en 4 s no avanzó 0,3 m en el recorrido, lo suelta y lo toma de otro lado. Los puntos que tenía quedan descartados 6 s, así el tirón cambia de ángulo.
+- **Diagnóstico:** la línea «QUIETO 15 s» ahora dice qué punto busca, a qué distancia (total y en el plano), si lo está acomodando y el motivo de la camioneta.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Pruebas con el bot: `StuckRecoveryTests` (bar y laboratorio), `GuideLifecycleTests`, `ReplayFeatureTests`, `SoloAttemptTests` (tres escenas), `Session17PlayTests` | PASS 49/49 (11 omitidas, las mismas de siempre); los nueve intentos solos ganan. En la primera corrida, con solo la regla del umbral, `SoloAttemptTests_Articulated` Drag/Normal se quedó quieto en la camioneta hasta el final: la línea nueva de diagnóstico mostró por qué, y eso llevó a los otros dos cambios |
+| Resto del PlayMode estándar (`MenuNavigationTests`, `UiTests`, `GameFlowTests`, `RealInputTests`, `AttackSignalTests`) | PASS 178/178 |
+| 13 rondas seguidas solo con el autopiloto de arrastre (`-ueRepeat 12 -ueRoundTime 150`), build de `main` (`S25CG`) | 12 ganadas y 1 perdida por tiempo (tío enganchado en el umbral del bar) |
+| Lo mismo con `Builds/UncleExtraction_S25BT` (`a644331`) | 13 de 13 ganadas, de 19,8 a 87,4 s. La de 87,4 s tuvo el tío enganchado en el umbral: el bot lo soltó y lo volvió a tomar dos veces y ganó. No prueba que no vuelva a trabarse: son rondas con azar |
+| Red, interfaz y rendimiento | NOT_RUN: solo cambia el bot de pruebas |
 
 ## Sesión 25 · errores de conexión: «no se pudo conectar» y «no se pudo abrir la sala» · rama `claude/s25-error-conexion`
 
