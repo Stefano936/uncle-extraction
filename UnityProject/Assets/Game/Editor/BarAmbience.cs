@@ -1170,9 +1170,22 @@ namespace UncleExtraction.EditorTools
                 Cyl("Cigarette_Filter", g, p + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0.05f, 0.023f, 0f), 0.0044f, 0.018f, filter, q);
             }
             for (int i = 0; i < 4; i++) MeshObj("Glass_Upside", g, pintM, glass, new Vector3(5.75f + i * 0.13f, top + 0.152f, bz), Quaternion.Euler(180f, 0f, 0f), Vector3.one);
-            Cyl("Ice_Bucket", g, new Vector3(6.3f, top + 0.09f, bz - 0.05f), 0.11f, 0.18f, chrome);
-            Cyl("Bucket_Bottle", g, new Vector3(6.27f, top + 0.24f, bz - 0.07f), 0.028f, 0.2f, green, Quaternion.Euler(8, 0, -6));
-            Cyl("Bucket_Bottle", g, new Vector3(6.34f, top + 0.24f, bz - 0.02f), 0.028f, 0.2f, brown, Quaternion.Euler(-6, 0, 8));
+            // sesion 25: balde de hielo de acero cepillado con el borde enrollado, agua del hielo derretido, cubitos de vidrio y
+            // dos botellas de verdad metidas en diagonal (antes un cilindro de cromo oscuro con dos tubos encima)
+            var bucketAt = new Vector3(6.3f, top, bz - 0.05f);
+            var steel = Mat("Ice_Bucket_Steel", new Color(0.74f, 0.75f, 0.77f), 0.55f, 0.85f);
+            MeshObj("Ice_Bucket", g, Lathe("amb_ice_bucket", new[] { new Vector2(0f, 0f), new Vector2(0.085f, 0f), new Vector2(0.085f, 0f), new Vector2(0.088f, 0.006f), new Vector2(0.11f, 0.17f), new Vector2(0.116f, 0.174f), new Vector2(0.113f, 0.18f), new Vector2(0.106f, 0.173f), new Vector2(0.085f, 0.014f), new Vector2(0f, 0.014f) }), steel, bucketAt, Quaternion.identity, Vector3.one, true);
+            MeshObj("Ice_Water", g, Lathe("amb_ice_water", new[] { new Vector2(0.1f, 0.13f), new Vector2(0f, 0.13f) }), Mat("Ice_Water", new Color(0.05f, 0.07f, 0.08f), 0.95f), bucketAt, Quaternion.identity, Vector3.one);
+            var rIce = new System.Random(5);
+            for (int i = 0; i < 14; i++)
+            {
+                float a = (float)rIce.NextDouble() * 6.283f, r = 0.02f + (float)rIce.NextDouble() * 0.07f;
+                var q = Quaternion.Euler((float)rIce.NextDouble() * 40f - 20f, (float)rIce.NextDouble() * 360f, (float)rIce.NextDouble() * 40f - 20f);
+                B("Ice", g, bucketAt + new Vector3(Mathf.Cos(a) * r, 0.14f + (float)rIce.NextDouble() * 0.025f, Mathf.Sin(a) * r), Vector3.one * 0.028f, glass, q);
+            }
+            var bucketBottle = Lathe("amb_bottle", BottleProfile);
+            MeshObj("Bucket_Bottle", g, bucketBottle, green, bucketAt + new Vector3(-0.035f, 0.016f, -0.02f), Quaternion.Euler(8f, 0f, -6f), Vector3.one, true);
+            MeshObj("Bucket_Bottle", g, bucketBottle, brown, bucketAt + new Vector3(0.04f, 0.016f, 0.03f), Quaternion.Euler(-6f, 0f, 8f), Vector3.one, true);
             // sesion 25: 15 cm mas hacia el cliente; la registradora nueva tiene el visor adelante y el cuenco quedaba metido en ella
             var bowlM = Lathe("amb_peanut_bowl", new[] { new Vector2(0f, 0f), new Vector2(0.04f, 0f), new Vector2(0.04f, 0f), new Vector2(0.042f, 0.008f), new Vector2(0.06f, 0.02f), new Vector2(0.078f, 0.038f), new Vector2(0.086f, 0.05f), new Vector2(0.084f, 0.054f), new Vector2(0.079f, 0.05f), new Vector2(0.07f, 0.036f), new Vector2(0.05f, 0.018f), new Vector2(0.03f, 0.012f), new Vector2(0f, 0.011f) });
             var bowlAt = new Vector3(2.95f, top, bz - 0.4f);
