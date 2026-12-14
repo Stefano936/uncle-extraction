@@ -1,5 +1,26 @@
 # Estado del proyecto
 
+## Sesión 25 · pausa y parte: botones que crecen con el texto · rama `claude/s25-botones-pausa`
+
+Sobre `main` `0b7ed60` (PR #71 fusionada).
+
+- **Antes:** los paneles de pausa y del parte crecen con el tamaño de texto (`Ui.K(700)`, `Ui.K(900)`), pero sus botones medían 520 fijos. Al 150 %, el ajuste automático achicaba solo los rótulos largos, y la columna de la pausa quedaba con letra de tres tamaños: «CONTINUAR» y «OPCIONES» a 40, «REPETIR CONFIGURACIÓN» a 33 y «REPETIR PRIMEROS PASOS» a 32 ([antes y ahora](docs/capturas/sesion25/botones_pausa.jpg)).
+- **Ahora:** los botones miden `Ui.K(520)`, así que crecen con el texto y siguen entrando en los dos paneles.
+- **Prueba nueva:** `UiTests.Pause_ButtonsShareOneTextSize`, en es_UY y en, al 100 y al 150 %, medida en unidades del lienzo. Exige que cada rótulo ocupe una línea, que todos tengan el mismo tamaño y que ninguno se achique. Con el ancho fijo falla con los tamaños de arriba.
+- **De paso, sala (PR #71):**
+  - En esta tanda, la prueba de la sala falló una vez en inglés al 150 %: el rótulo del código y el código estaban pegados, y el redondeo los superponía por 0,01 unidades («CodeLabel ... pisa a Code»).
+  - Ahora hay 4 unidades de aire entre los dos, y la prueba conserva su comprobación estricta.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Prueba nueva con el ancho fijo de 520 (restituido un momento, sin commitear) | FAIL como se esperaba: «es_UY 1,5: un solo tamaño de letra en la columna (CONTINUAR=40, OPCIONES=40, REPETIR CONFIGURACIÓN=33, REPETIR PRIMEROS PASOS=32, SALIR DE LA PARTIDA=40)» |
+| PlayMode `MenuNavigationTests`, `UiTests`, `GameFlowTests`, `Session17PlayTests`, `RealInputTests`, `GuideLifecycleTests` (primera tanda) | 70/71: falló la prueba de la sala por la superposición de 0,01 descrita arriba |
+| La misma tanda, con el aire en la sala | PASS 71/71 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Auditoría de interfaz es_UY (`ui_audit.ps1 -Build UncleExtraction_S25P`, commit `2147bdc`) | PASS 15/15, 0 problemas; revisado a ojo: en 4:3 al 150 % la columna de la pausa tiene un solo tamaño, igual que los botones del parte en 21:9; al 100 % no cambia nada |
+| Auditoría de interfaz en (`-Lang en -Quick`, misma build) | PASS 6/6, 0 problemas |
+| EditMode, bots, red y rendimiento | NOT_RUN: el cambio es el ancho de unos botones |
+
 ## Sesión 25 · sala: columna derecha apilada y desafío con rótulo propio · rama `claude/s25-sala`
 
 Sobre `main` `a3841ef` (PR #70 fusionada).
