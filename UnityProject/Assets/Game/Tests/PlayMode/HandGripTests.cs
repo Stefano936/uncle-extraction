@@ -117,6 +117,57 @@ namespace UncleExtraction.Tests
             finally { cam.targetTexture = null; camData.renderPostProcessing = post; Object.Destroy(rt); Object.Destroy(tex); Object.Destroy(idMat); }
         }
 
+        /// Sesion 25 (capturas en movimiento): arrastrado de los tobillos, con las piernas hacia la camara, la luz de relleno
+        /// quedaba encima de las rodillas y los muslos del tio salian blancos. Mide con los vertices de sus mallas, gorro y
+        /// pompon incluidos (no con los colliders que usa la luz): la parte mas cerca no recibe mas del 130 % de lo que recibiria
+        /// a CharacterFill.MinDist con la intensidad de la escena (de pie, la cara queda a unos 0,8 m: es lo diseñado), y el
+        /// pecho recibe al menos el 80 % de la luz prevista. De pie, agarrado del cinturon, y en el piso.
+        [UnityTest]
+        public IEnumerator FillLight_DoesNotBurnTheUncle_LyingWithLegsTowardTheCamera()
+        {
+            var fill = Object.FindAnyObjectByType<CharacterFill>(); Assert.IsNotNull(fill, "el bar tiene la luz de relleno del tio");
+            var lamp = fill.GetComponent<Light>(); var body = npc.GetComponent<NpcBody>();
+            float d0 = CharacterFill.Out * CharacterFill.Out + CharacterFill.Up * CharacterFill.Up;
+            var baked = new Mesh(); var verts = new System.Collections.Generic.List<Vector3>();
+            try
+            {
+                foreach (var pose in new[] { "de pie", "en el piso" }) // de pie primero: con el cerebro apagado no se levanta
+                {
+                    if (pose == "en el piso")
+                    {   // boca arriba en el medio del salon, la cabeza hacia la barra y los pies hacia el jugador
+                        hands.DebugHoldRight = false; hands.ReleaseAll(ReleaseReason.Debug);
+                        Quaternion lying = Quaternion.LookRotation(Vector3.up, Vector3.forward);
+                        Vector3 pelvisLocal = body.transform.InverseTransformPoint(body.pelvis.position);
+                        body.TeleportTo(new Vector3(1.5f, 0.25f, 5f) - lying * pelvisLocal, lying); body.SetFallen("prueba");
+                        Vector3 stand = new Vector3(1.5f, 0f, 3.4f);
+                        player.Body.position = stand; player.transform.position = stand; player.Body.linearVelocity = Vector3.zero;
+                        player.SetYawPitch(0f, 35f);
+                        yield return new WaitForSeconds(1.2f);
+                    }
+                    else yield return GrabWithRight("belt");
+                    yield return new WaitForSeconds(0.6f); // la luz sube a 3 m/s
+                    Assert.IsFalse(fill.Blocked, $"{pose}: la luz llega al tio");
+                    Vector3 L = fill.transform.position, chest = body.ChestPosition;
+                    float near = float.MaxValue; string nearName = "";
+                    foreach (var r in body.GetComponentsInChildren<Renderer>())
+                    {
+                        if (!r.enabled) continue;
+                        Matrix4x4 w;
+                        if (r is SkinnedMeshRenderer smr) { if (!smr.sharedMesh || !smr.sharedMesh.isReadable) continue; smr.BakeMesh(baked, true); baked.GetVertices(verts); w = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one); }
+                        else if (r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh && mf.sharedMesh.isReadable) { mf.sharedMesh.GetVertices(verts); w = r.transform.localToWorldMatrix; }
+                        else continue;
+                        foreach (var v in verts) { float d = Vector3.Distance(w.MultiplyPoint3x4(v), L); if (d < near) { near = d; nearName = r.name; } }
+                    }
+                    float dc = (L - chest).magnitude, cap = fill.FullIntensity / (CharacterFill.MinDist * CharacterFill.MinDist);
+                    float nearShare = lamp.intensity / (near * near) / cap, chestShare = lamp.intensity / (dc * dc) / (fill.FullIntensity / d0);
+                    Debug.Log($"[FillNear] {pose}: luz subida {fill.Lift:0.00} m, atenuada {fill.NearDim:0.00}; lo mas cerca {nearName} a {near:0.00} m ({nearShare:0.00} del tope), pecho a {dc:0.00} m ({chestShare:0.00} de lo previsto)");
+                    Assert.LessOrEqual(nearShare, 1.3f, $"{pose}: {nearName} a {near:0.00} m de la luz recibe {nearShare:0.00} del tope (luz en {L}, pecho en {chest})");
+                    Assert.GreaterOrEqual(chestShare, 0.8f, $"{pose}: el pecho del tio recibe {chestShare:0.00} de la luz de relleno prevista");
+                }
+            }
+            finally { Object.Destroy(baked); }
+        }
+
         /// Pixel que sigue marcado solo si lo estan todos los de alrededor (r a cada lado, en una direccion).
         static bool[] Erode(bool[] m, int w, int h, int r, bool horizontal)
         {
