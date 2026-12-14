@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `44f07c1`, con las PR #63 a #95 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `bfcc349`, con las PR #63 a #96 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -23,9 +23,42 @@
   - Los brazos propios ya no reciben la luz de relleno del tío. Ahora los alumbra solo el bar y se ven más oscuros (jean azul marino, manos tostadas). Si molesta en las zonas con poca luz, probar una luz suave propia de los brazos, en su propia capa de render y a distancia fija de la cámara.
   - `-ueQuitOnEnd` cierra el juego solo después de que arrancó el autopiloto. Si `-ueAutopilotDelay` es más largo que `-ueRoundTime`, la ronda termina y el proceso queda abierto: en una captura sola, usar una espera más corta que la ronda o cortarlo con `timeout`. No se cambió porque esa misma condición evita que cierre en la sala.
   - **El tío se engancha a veces en el umbral de la puerta del bar** (visto con el autopiloto: en 2 de 26 rondas, varias veces seguidas en la misma ronda; con la regla nueva el bot lo suelta y lo toma de otro lado y la ronda se gana). Mirar si a una persona le pasa igual en la prueba con jugadores; si molesta, revisar el marco y la hoja de la puerta, no al bot.
+  - **El farol de la vereda y la mayoría de la escenografía de la calle se atraviesan.** Al probar una cápsula en la columna fallaron las dos variantes de cabeza en la abertura de `StuckRecoveryTests` (ver la sección del farol). Antes de darle colisión a la escenografía, hacer que ese armado busque la ventana de forma robusta, sin aflojar lo que la prueba exige.
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · farol de la vereda con forma de farol · rama `claude/s25-farol`
+
+El farol de sodio de la vereda (`BarDressing.Street`), entre la puerta del bar y la camioneta, era un cilindro liso clavado en la vereda con un brazo de caja. Desde abajo, el difusor plano cortaba la carcasa y se veía una placa blanca con un hueco oscuro.
+
+- **Columna:** dos tramos (14 y 10 cm), con collarín, base con tapa y zapata de hormigón, y tapa de registro.
+- **Brazo:** sube y se curva hacia la calle en un cuarto de vuelta, en tramos con uniones redondeadas.
+- **Luminaria:** carcasa ovalada con el difusor encendido asomando por debajo. La luz (`Street_Light`, sodio, 13, 12 m, 105°, con sombra) bajó con el difusor 20 cm más arriba que antes; el charco de luz casi no cambia.
+- **Sin colisión, como antes.** Se probó una cápsula estática de 10 cm en la columna, que hoy se atraviesa. Con ella fallan las dos variantes de `StuckRecoveryTests.Bot_UncleInVanWithHeadOut_TucksHimIn_AndCloses`: el armado no logra que la cabeza asome (motivo `van.stuck`, cabeza en (−0,52; 0,45; −9,21)). Falló igual en dos tandas en `0b423f0`. Sin la cápsula pasa, y en `main` también. El farol está a 4,8 m de la camioneta y `ExtractionZone` no lo encuentra en su búsqueda de superposición. Lo que cambia es el orden de contactos de PhysX al sumar un cuerpo estático, y ese armado depende de una ventana de pocos centímetros. Un cambio visual no debe tocar la física, así que la cápsula se sacó (`48399a4`).
+- **Captura:** `docs/capturas/sesion25/farol.jpg`.
+
+Rendimiento de las fotos del tío y el perchero (PR #95 y #96), banco de vistas fijas `perf_bench.ps1 -Modes novsync`, 1920×1080, alta, dos pasadas:
+
+| GPU | `S25BT` (antes) | `S25FV` (después) |
+| --- | --- | --- |
+| RTX 3070 Ti | 372,7 / 351,7 fps (CPU 1,44 / 1,43 ms; GPU 2,44 / 2,65 ms) | 357,7 / 344,4 fps (CPU 1,51 / 1,49 ms; GPU 2,56 / 2,69 ms) |
+| Iris Xe (`-Device 1`) | 64,2 / 65,4 fps | 64,9 / 65,1 fps |
+
+En la RTX cuesta unas décimas de milisegundo; en la Iris Xe no se nota.
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| Vistas del farol: entero, base y luminaria | `S25FL` (`0b423f0`) | Revisadas a ojo; la forma no cambia en `48399a4` |
+| PlayMode con la cápsula: menú, interfaz, flujo, sesión 17, entrada real, guía, avisos, autopiloto en solitario, `RouteDressingTests` y `StuckRecoveryTests` | `0b423f0` | FAIL: 222/236, 3 fallas, 11 omitidas. Fallaron las dos de cabeza en la abertura y `SoloAttempt_Drag_Normal_Succeeds`; esta última pasó al repetir |
+| `StuckRecoveryTests` + `SoloAttemptTests` | `bfcc349` (`main`) | PASS: 39/50, 0 fallas, 11 omitidas |
+| `StuckRecoveryTests` + `SoloAttemptTests`, repetición con la cápsula | `0b423f0` | FAIL: 37/50, 2 fallas (cabeza en la abertura) |
+| `StuckRecoveryTests` sin la cápsula | `0b423f0` con la cápsula desactivada | PASS: 19/26, 0 fallas, 7 omitidas |
+| EditMode | `48399a4` | PASS: 109/110, 0 fallas, 1 omitida (la de siempre) |
+| PlayMode, mismo grupo | `48399a4` | 224/236, 11 omitidas, 1 falla: `SoloAttemptTests.Bot_CartPlan_UncleAtTheDoor_StillUsesTheStrap(-1.2f)` en PhysicsLab, escena sin el farol. Ya estaba registrada como intermitente (sesión 24: 6/6 PASS sola). Las dos variantes de cabeza en la abertura dieron PASS |
+| `SoloAttemptTests` repetida dos veces | `48399a4` | PASS: 20/24 y 20/24, 0 fallas, 4 omitidas; las 6 variantes de `StillUsesTheStrap` pasaron las dos veces |
+| Autopiloto de arrastre `-ueRepeat 13` | `S25FM` (`48399a4`; `VERSION.txt` marca cambios sin commitear: solo este `PROGRESS.md`) | PASS: 14/14 Success, 19,3 a 43,3 s, 0 excepciones |
+| Autopiloto de arrastre con la cápsula | `S25FL` (`0b423f0`) | 14/14 Success, 16,8 a 95,0 s, 0 excepciones; no reemplaza las pruebas de arriba |
 
 ## Sesión 25 · fotos del tío en la pared del fondo · rama `claude/s25-fotos-tio`
 
