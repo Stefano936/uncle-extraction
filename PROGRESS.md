@@ -1,5 +1,32 @@
 # Estado del proyecto
 
+## Sesión 25 · Opciones: la lista de teclas con un solo tamaño · rama `claude/s25-opciones-teclas`
+
+Sobre `main` `2d98116` (PR #72 fusionada).
+
+- **Antes:** cada fila de la lista de teclas ponía `fontSize = FontHud + 1` (21), pero con el ajuste automático Unity usa el máximo del botón. Las filas salían a 27, o a 40 con texto al 150 %. Al 150 % el ajuste achicaba solo las largas («Agarrar izquierda: [Clic izq.]», «Agarrar derecha: [Clic der.]»), y la lista quedaba con letra de varios tamaños ([antes y ahora](docs/capturas/sesion25/opciones_teclas.jpg)).
+- **Ahora:**
+  - **En `Ui`:**
+    - `FitOneLineSize` mide el tamaño más grande, sin bajar de 2/3, con el que un texto entra en una línea.
+    - `OneLine` lo usa.
+    - `SameSize` da a un grupo el tamaño del rótulo más largo que todavía entra.
+  - **En `OptionsView`:** aplica `SameSize` a la lista desde el tamaño de botón (`K(FontButton)`: 27, o 40 al 150 %) cuando cambian sus textos (idioma, reasignación o restablecer).
+  - La primera versión (`1170976`, build `UncleExtraction_S25O`) partía de `K(FontHud + 1)` (21), como pedía el código viejo. Pasó la prueba y la auditoría, pero en las capturas, al 100 %, la lista quedaba chica al lado de la columna izquierda, y en inglés a 720p costaba leerla. Con el tamaño de botón, al 100 % se ve como antes; al 150 % toda la lista toma el tamaño de la fila más larga que entra.
+- **Prueba nueva:** `MenuNavigationTests.Options_KeyList_SharesOneTextSize`, en es_UY y en, al 100 y al 150 %, en unidades del lienzo. Exige:
+  - Una fila por acción, cada una en una línea.
+  - Un solo tamaño, entre 2/3 y el tamaño de botón.
+  - Con la lista anterior falla: «es_UY 1,5: ... Avanzar=36, Agarrar izquierda: [Clic izq.]=28».
+
+| Comprobación | Resultado |
+| --- | --- |
+| Prueba nueva con la lista anterior (restituida un momento, sin commitear) | FAIL como se esperaba: «es_UY 1,5: un solo tamaño en la lista (... Avanzar=36, Agarrar izquierda: [Clic izq.]=28, Agarrar derecha: [Clic der.]=29 ...)» |
+| PlayMode `MenuNavigationTests`, `UiTests`, `GameFlowTests`, `Session17PlayTests`, `RealInputTests`, `GuideLifecycleTests` | PASS 72/72, con la base de 21 y con la de botón |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Auditoría con base 21 (build `UncleExtraction_S25O`, commit `1170976`) | PASS 15/15 y 6/6, pero a ojo la lista quedaba chica al 100 %: descartada |
+| Auditoría de interfaz es_UY (`ui_audit.ps1 -Build UncleExtraction_S25O2`, commit `b4b1a71`) | PASS 15/15, 0 problemas; al 100 % igual que antes, al 150 % un solo tamaño |
+| Auditoría de interfaz en (`-Lang en -Quick`, misma build) | PASS 6/6, 0 problemas |
+| EditMode, bots, red y rendimiento | NOT_RUN: el cambio es el tamaño de letra de una lista del menú |
+
 ## Sesión 25 · pausa y parte: botones que crecen con el texto · rama `claude/s25-botones-pausa`
 
 Sobre `main` `0b7ed60` (PR #71 fusionada).
