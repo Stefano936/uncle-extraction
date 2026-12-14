@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `bfcc349`, con las PR #63 a #96 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `e2a8b56`, con las PR #63 a #97 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -24,9 +24,32 @@
   - `-ueQuitOnEnd` cierra el juego solo después de que arrancó el autopiloto. Si `-ueAutopilotDelay` es más largo que `-ueRoundTime`, la ronda termina y el proceso queda abierto: en una captura sola, usar una espera más corta que la ronda o cortarlo con `timeout`. No se cambió porque esa misma condición evita que cierre en la sala.
   - **El tío se engancha a veces en el umbral de la puerta del bar** (visto con el autopiloto: en 2 de 26 rondas, varias veces seguidas en la misma ronda; con la regla nueva el bot lo suelta y lo toma de otro lado y la ronda se gana). Mirar si a una persona le pasa igual en la prueba con jugadores; si molesta, revisar el marco y la hoja de la puerta, no al bot.
   - **El farol de la vereda y la mayoría de la escenografía de la calle se atraviesan.** Al probar una cápsula en la columna fallaron las dos variantes de cabeza en la abertura de `StuckRecoveryTests` (ver la sección del farol). Antes de darle colisión a la escenografía, hacer que ese armado busque la ventana de forma robusta, sin aflojar lo que la prueba exige.
+  - **`BarAmbience.Aged` no oscurece los bordes.** Usa `Mathf.SmoothStep(0f, 0.12f, edge)`, que interpola entre 0 y 0,12 y no es el `smoothstep` de los shaders. Por eso los afiches, el recorte y los papeles viejos salen oscurecidos parejo (×0,78–0,79) y sin viñeta. Para arreglarlo, usar `Ss` (está en el mismo archivo) y volver a mirar esos papeles: el centro va a quedar más claro.
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · las ventanas del frente muestran la calle · rama `claude/s25-ventanas`
+
+Desde adentro, las dos ventanas del frente (a 4,8 m de cada lado de la puerta) eran un vidrio azul oscuro liso bajo las persianas. Desde la puerta y desde el salón parecían dos paneles apagados.
+
+- **Vista nueva:** textura `amb_window_street` (512×192) con la calle de noche, desenfocada por el vidrio:
+  - cielo añil con el resplandor cálido de la ciudad;
+  - la cuadra de enfrente, con alturas distintas, ventanas encendidas (cálidas, alguna azulada de tele, alguna con la cortina a medio correr);
+  - persianas de local bajadas y un cartel verde cada tres edificios;
+  - vereda, cordón, calle con línea amarilla y el charco de sodio del farol.
+- **Una mitad por ventana:** cada una muestra su mitad (`Amb_Window_Night_L` y `_R`) y no se repiten. El vidrio sigue con brillo 0,95 y la emisión es tenue (0,55), para que se vea como algo que está afuera y no como una pantalla. `Amb_Window_Night` quedó sin uso y se borró.
+- **Ayudante `Ss`:** es el `smoothstep` de los shaders. `Mathf.SmoothStep(a, b, t)` interpola entre a y b. Con él, la primera versión de la textura salió sin ventanas: las máscaras nunca llegaban a 1.
+- **Captura:** `docs/capturas/sesion25/ventanas_calle.jpg`.
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| Textura generada, ampliada | `b7883ec` | Revisada a ojo: orientación correcta (calle abajo, edificios arriba) |
+| Vistas de las dos ventanas, el frente y la puerta desde adentro | `S25VA` (`b7883ec`) | Revisadas; antes y después con `S25FM` |
+| EditMode | `b7883ec` | PASS: 109/110, 0 fallas, 1 omitida (la de siempre) |
+| PlayMode: menú, interfaz, flujo, sesión 17, entrada real, guía, avisos, autopiloto en solitario y `RouteDressingTests` | `b7883ec` | PASS: 206/210, 0 fallas, 4 omitidas |
+| Autopiloto de arrastre `-ueRepeat 13` | `S25VA` | PASS: 14/14 Success, 20,2 a 52,7 s, 0 excepciones |
+| Recorrido de cámara de 16 vistas | `S25FM` (`main` con el farol) | 0 excepciones, revisado |
 
 ## Sesión 25 · farol de la vereda con forma de farol · rama `claude/s25-farol`
 
