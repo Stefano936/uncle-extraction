@@ -162,7 +162,8 @@ namespace UncleExtraction
         Image backdrop; float backdropA;
         /// Sesion 24: con una ventana modal abierta la escena se oscurece (fundido corto, en tiempo real: la pausa detiene el reloj).
         /// Sesion 25: el invitado perdio al anfitrion y vuelve al menu en 2 s (NetSession.ReturningToMenu). En el mismo panel
-        /// que «Conectando...», sobre el velo: el motivo, que vuelve al menu y un boton para no esperar.
+        /// que «Conectando...», sobre el velo: el motivo (el anfitrion salio, o el que dio al rechazarlo: la partida ya empezo,
+        /// esta llena, otra version), que vuelve al menu y un boton para no esperar.
         public bool ReturningShown => connecting && connecting.gameObject.activeSelf && NetSession.ReturningToMenu;
         void ShowReturning()
         {
@@ -175,7 +176,7 @@ namespace UncleExtraction
                 var lt = connectingButton ? connectingButton.GetComponent<LocText>() : null; if (lt) Destroy(lt);
                 if (connectingButton) { connectingButton.GetComponentInChildren<Text>().text = Loc.T("button.back_menu"); EventSystem.current?.SetSelectedGameObject(connectingButton.gameObject); }
             }
-            connectingText.text = Loc.T("error.host_left") + "\n" + Loc.T("net.returning_menu");
+            connectingText.text = Loc.Coded(NetSession.ReturnReason) + "\n" + Loc.T("net.returning_menu");
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
             UpdateBackdrop(true);
         }

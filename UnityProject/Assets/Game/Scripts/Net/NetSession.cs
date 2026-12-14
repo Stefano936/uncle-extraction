@@ -201,6 +201,16 @@ namespace UncleExtraction
         /// informar el final: sin esto, esos 2 s se veia la camara general de la escena (la camioneta desde afuera) sin ningun
         /// texto. GameFlowUI muestra mientras tanto «El anfitrion salio · Volviendo al menu...» con un boton para no esperar.
         public static bool ReturningToMenu { get; private set; }
+        /// Motivo de la vuelta, con la misma clave que despues muestra el menu: el que dio el anfitrion al rechazarlo
+        /// (OnClientDisconnect lo deja en la linea de estado antes de que NGO cierre el cliente) o «error.host_left».
+        public static string ReturnReason
+        {
+            get
+            {
+                string m = Time.unscaledTime < StatusUntil ? StatusMessage ?? "" : "";
+                return m.Split('|')[0].StartsWith("error.") ? m : "error.host_left";
+            }
+        }
 
         IEnumerator BackToMenu()
         {

@@ -404,6 +404,31 @@ namespace UncleExtraction.Tests
             finally { NetSession.Say("", 0f); }
         }
 
+        /// Sesion 25: el anfitrion rechaza al invitado (la partida ya empezo, esta llena, otra version) y el invitado vuelve al
+        /// menu por el mismo camino. El aviso de la vuelta dice ese motivo, el mismo que despues muestra el menu, y no «El
+        /// anfitrion salio».
+        [UnityTest]
+        public IEnumerator GuestTurnedAway_SeesTheHostsReasonWhileReturning()
+        {
+            try
+            {
+                yield return LoadGame("Bar_LastRound");
+                var flow = GameFlowUI.Instance; Assert.IsNotNull(flow);
+                NetSession.Say("error.already_started", 10f);
+                NetSession.BeginReturnToMenu();
+                yield return null; yield return null;
+                Assert.IsTrue(flow.ReturningShown);
+                var texts = Object.FindObjectsByType<Text>(FindObjectsSortMode.None).Where(x => x.isActiveAndEnabled).Select(x => x.text).ToList();
+                Assert.IsTrue(texts.Any(x => x.Contains(Loc.T("error.already_started")) && x.Contains(Loc.T("net.returning_menu"))), "dice el motivo del anfitrion: " + string.Join(" | ", texts));
+                Assert.IsFalse(texts.Any(x => x.Contains(Loc.T("error.host_left"))), "y no que el anfitrion salio");
+                for (float w = 0; w < 4f && Object.FindAnyObjectByType<FrontendMenu>() == null; w += Time.unscaledDeltaTime) yield return null;
+                var menu = Object.FindAnyObjectByType<FrontendMenu>(); Assert.IsNotNull(menu);
+                yield return null; yield return null;
+                Assert.AreEqual("error.already_started", menu.ErrorShown, "el menu muestra el mismo motivo");
+            }
+            finally { NetSession.Say("", 0f); }
+        }
+
         /// Sesion 25: con texto grande, en la sala el subtitulo del modo se partia en cualquier palabra y la segunda linea
         /// («sacarlo.») quedaba sobre el borde de la lista de jugadores; y la fila de cada jugador («Jugador 1 (VOS) — Anfitrión»)
         /// se partia. Ni el modo ni la lista se parten por donde caiga, ninguno se achica mas del 15 % (achicarlos hasta que
