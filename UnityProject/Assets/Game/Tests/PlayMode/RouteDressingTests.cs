@@ -52,6 +52,20 @@ namespace UncleExtraction.Tests
             var pint = GameObject.Find("Decoy_Glass").transform.Find("Route_bar_pint");
             Assert.IsNotNull(pint); Assert.AreEqual(0.16f, pint.GetComponentInChildren<Renderer>().bounds.size.y, 0.02f, "vaso de 16 cm");
 
+            // sesion 25: lo que reemplaza el modelo de la barra se oculta solo dentro de Bar_Identity; la ambientacion que usa los
+            // mismos nombres sigue a la vista (tabla del estante alto sobre la salida, botellas de las mesas)
+            int ambience = 0, identity = 0;
+            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                string n = r.name; if (n != "Shelf" && n != "Bottle" && n != "Neck" && n != "BackBar_Panel") continue;
+                bool inIdentity = false, inAmbience = false;
+                for (var p = r.transform.parent; p; p = p.parent) { inIdentity |= p.name == "Bar_Identity"; inAmbience |= p.name == "Ambience"; }
+                if (inIdentity) { identity++; Assert.IsFalse(r.enabled, $"{n} de la contrabarra vieja debe quedar oculto"); }
+                if (inAmbience) { ambience++; Assert.IsTrue(r.enabled, $"{n} de {r.transform.parent.name} es ambientacion y debe verse"); }
+            }
+            Assert.AreEqual(7, ambience, "2 tablas del estante alto y 5 botellas de mesa");
+            Assert.Greater(identity, 0, "la contrabarra vieja existe y queda oculta");
+
             // el carrito visible esta donde esta la geometria funcional (piso a 0,35 m, asa a 1,0 m)
             var b = cart.transform.Find("Route_route_cart").GetComponentInChildren<Renderer>().bounds;
             Assert.AreEqual(cart.transform.position.y + 1.03f, b.max.y, 0.05f);

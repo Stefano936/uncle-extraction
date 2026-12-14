@@ -64,7 +64,10 @@ namespace UncleExtraction
             {
                 string nm = t.name;
                 if (nm == "Kit_bar_counter" || nm == "Bar_Trims") hid |= HideAll(t);
-                else if (nm == "Anchor_Rail" || nm == "BackBar_Panel" || nm == "Shelf" || nm == "Bottle" || nm == "Neck") hid |= HideOwn(t);
+                // sesion 25: solo la baranda por nombre suelto. Contrabarra, estantes y botellas viejas se buscan abajo, dentro de
+                // Bar_Identity: buscarlos en todo el entorno tambien ocultaba la tabla del estante alto sobre la salida (los
+                // trofeos flotaban) y las botellas de las mesas (quedaban los picos sueltos), que son de la ambientacion.
+                else if (nm == "Anchor_Rail") hid |= HideOwn(t);
             }
             foreach (var root in scene.GetRootGameObjects())
                 foreach (var t in root.GetComponentsInChildren<Transform>(true))
