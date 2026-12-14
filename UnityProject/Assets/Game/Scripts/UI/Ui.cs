@@ -130,6 +130,16 @@ namespace UncleExtraction
             foreach (var t in group) if (t) SetSize(t, size);
         }
 
+        /// Sesion 25: tamaño para un texto de varias lineas en el que ninguna linea debe partirse (cada linea es un renglon con
+        /// sentido propio, como un jugador de la sala). Achica punto a punto sin bajar de 2/3, igual que FitOneLineSize.
+        public static int FitLinesSize(Text t, string text, int baseSize)
+        {
+            float w = t.rectTransform.rect.width - 2f; int size = baseSize, min = Mathf.Max(10, baseSize * 2 / 3);
+            var lines = text.Split('\n');
+            while (w > 1f && size > min && System.Array.Exists(lines, l => WidthAt(t, l, size) > w)) size--;
+            return size;
+        }
+
         public static void SetSize(Text t, int size) { t.fontSize = t.resizeTextMaxSize = size; t.resizeTextMinSize = Mathf.Min(t.resizeTextMinSize, size); }
 
         /// Ancho en una linea de un texto cualquiera con la letra y el estilo de t, a un tamaño dado y sin ajuste automatico. Solo mide:

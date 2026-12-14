@@ -271,6 +271,43 @@ namespace UncleExtraction.Tests
             finally { Ui.TextScale = ts0; GameSettings.TextScale = gs0; }
         }
 
+        /// Sesion 25: con texto grande, en la sala el subtitulo del modo se partia en dos lineas y la segunda («sacarlo.») quedaba
+        /// sobre el borde de la lista de jugadores; y la fila de cada jugador («Jugador 1 (VOS) — Anfitrión») se partia. El modo
+        /// va en una linea y el rol pasa a la linea del estado: cada jugador ocupa dos lineas, en los dos idiomas y tamaños.
+        [UnityTest]
+        public IEnumerator Lobby_ModeLineAndCrewRows_DoNotWrap()
+        {
+            NetSession.Mode = NetMode.Host; NetSession.Port = 7795; NetSession.ListenAddress = "127.0.0.1";
+            float ts0 = Ui.TextScale, gs0 = GameSettings.TextScale; string l0 = Loc.Language;
+            try
+            {
+                yield return LoadGame("Bar_LastRound");
+                Assert.IsTrue(RoundDirector.Instance.InLobby, "en red la ronda empieza en la sala");
+                foreach (var (lang, ts) in new[] { ("es_UY", 1f), ("en", 1f), ("es_UY", 1.5f), ("en", 1.5f) })
+                {
+                    Loc.SetLanguage(lang); Ui.TextScale = ts; GameSettings.TextScale = ts;
+                    for (int f = 0; f < 4; f++) yield return null;
+                    var root = GameObject.Find("Lobby"); Assert.IsNotNull(root, $"{lang} {ts}: sala visible");
+                    // medidas en unidades del lienzo
+                    var scaler = root.GetComponentInParent<Canvas>().rootCanvas.GetComponent<CanvasScaler>();
+                    scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize; scaler.scaleFactor = 1f;
+                    yield return null; yield return null; Canvas.ForceUpdateCanvases();
+                    var mode = root.transform.Find("Mode").GetComponent<Text>(); var members = root.transform.Find("Crew/Members").GetComponent<Text>();
+                    Assert.AreEqual(1, mode.cachedTextGenerator.lineCount, $"{lang} {ts}: «{mode.text}» en una linea");
+                    Assert.GreaterOrEqual(mode.cachedTextGenerator.fontSizeUsedForBestFit, Mathf.RoundToInt((Ui.FontHud + 2) * ts) * 2 / 3, $"{lang} {ts}: el modo no se achica de mas");
+                    int players = PlayerMotor.All.Count(p => p);
+                    Assert.AreEqual(2 + 2 * players, members.cachedTextGenerator.lineCount, $"{lang} {ts}: cada jugador en dos lineas (nombre; rol y estado): «{members.text}»");
+                    Assert.GreaterOrEqual(members.fontSize, Mathf.RoundToInt(Ui.FontBody * ts) * 2 / 3, $"{lang} {ts}: la lista no se achica de mas");
+                    Assert.IsTrue(ts > 1.01f || members.fontSize == Mathf.RoundToInt(Ui.FontBody * ts), $"{lang} {ts}: al 100 % la lista no se achica ({members.fontSize})");
+                }
+            }
+            finally
+            {
+                Ui.TextScale = ts0; GameSettings.TextScale = gs0; Loc.SetLanguage(l0);
+                NetSession.Mode = NetMode.Solo; NetSession.Port = 7777; NetSession.ListenAddress = "0.0.0.0";
+            }
+        }
+
         static Rect WorldRect(Transform t) { var c = new Vector3[4]; ((RectTransform)t).GetWorldCorners(c); return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y); }
 
         /// Sesion 25: la columna derecha de la sala, con el codigo de sala a la vista (partida por internet). Antes el rotulo del

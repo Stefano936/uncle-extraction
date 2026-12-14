@@ -68,7 +68,7 @@ namespace UncleExtraction
             Root.gameObject.SetActive(false);
         }
 
-        string diffFitFor, chFitFor;
+        string diffFitFor, chFitFor, modeFitFor, membersFitFor;
         /// Texto de un selector en una linea; se vuelve a medir solo cuando cambia (idioma, valor o rol).
         static void OneLine(Button b, string text, ref string fitFor)
         {
@@ -96,7 +96,10 @@ namespace UncleExtraction
             if (!wasVisible) { wasVisible = true; EventSystem.current?.SetSelectedGameObject(readyBtn.gameObject); }
             bool host = NetAuth.IsServer;
             title.text = Loc.T("lobby.crew");
-            mode.text = Loc.T("lobby.variant") + "  ·  " + Loc.T("lobby.mode_hint");
+            // sesion 25: con texto grande el modo se partia en dos lineas y la segunda quedaba sobre el borde de la lista; va en una
+            // linea, achicando lo justo (al 150 % de 33 a unos 31)
+            string mt = Loc.T("lobby.variant") + "  ·  " + Loc.T("lobby.mode_hint"); mode.text = mt;
+            if (mt != modeFitFor) { modeFitFor = mt; Ui.OneLine(mode, Mathf.RoundToInt((Ui.FontHud + 2) * Ui.TextScale)); }
             var lines = new List<string>();
             var local = PlayerControls.Local;
             foreach (var pm in PlayerMotor.All)
@@ -108,9 +111,15 @@ namespace UncleExtraction
                 string ready = pc && pc.Ready ? "✓ " + Loc.T("button.ready") : "· " + Loc.T("button.not_ready"); // forma y texto, no solo color
                 // sesion 24: nombre destacado, rol atenuado y estado en color (verde listo, ambar pendiente); simbolo y texto dicen
                 // lo mismo sin color. El nombre ya viene sin < ni >, asi que no puede inyectar etiquetas.
-                lines.Add($"<b>{name}</b>{you}  <color=#{MutedHex}>—  {role}</color>\n    <color=#{(pc && pc.Ready ? ReadyHex : PendingHex)}>{ready}</color>");
+                // sesion 25: el rol pasa a la linea del estado; «Jugador 1 (VOS) — Anfitrión» no entraba en la lista con texto grande
+                lines.Add($"<b>{name}</b>{you}\n    <color=#{MutedHex}>{role}</color>   <color=#{(pc && pc.Ready ? ReadyHex : PendingHex)}>{ready}</color>");
             }
-            members.text = Loc.T(lines.Count == 1 ? "lobby.players_one" : "lobby.players_other", ("count", lines.Count.ToString())) + "\n\n" + string.Join("\n", lines);
+            string mtx = Loc.T(lines.Count == 1 ? "lobby.players_one" : "lobby.players_other", ("count", lines.Count.ToString())) + "\n\n" + string.Join("\n", lines);
+            members.text = mtx;
+            // ninguna fila se parte: con texto grande la letra baja lo justo (los glifos se miden en pixeles redondeados, por eso
+            // la escala del lienzo entra en la clave)
+            string mkey = mtx + "|" + (members.canvas ? members.canvas.scaleFactor : 1f);
+            if (mkey != membersFitFor) { membersFitFor = mkey; Ui.SetSize(members, Ui.FitLinesSize(members, mtx, Mathf.RoundToInt(Ui.FontBody * Ui.TextScale))); }
             var d = round.CurrentDifficulty;
             string dn = Loc.T(d == Difficulty.Relaxed ? "lobby.relaxed" : d == Difficulty.Hard ? "lobby.hard" : "lobby.normal");
             difficulty.text = Loc.T("lobby.difficulty");
