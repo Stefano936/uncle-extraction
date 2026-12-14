@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `3a4bc1c`, con las PR #63 a #105 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `ce262fe`, con las PR #63 a #106 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -27,6 +27,31 @@
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · lámparas colgantes con pantalla esmaltada · rama `claude/s25-lamparas`
+
+- **Pantallas:** las cuatro colgantes de las mesas eran un cilindro verde plano con una esfera colgando debajo. Ahora tienen una pantalla de chapa (malla de revolución: verde por fuera con el borde enrollado y esmalte crema por dentro), portalámparas, florón en el techo y la lamparita metida adentro. Las luces, sus nombres y sus posiciones no cambian.
+- **Esmalte que brilla un poco:** desde la sesión 25 la luz de cada colgante es un foco hacia abajo (`BarShell.Shadows`), así da sombra con una sola cara del atlas. Ese foco no alcanza el interior de la pantalla, que queda por encima, y desde abajo se veía negro. El esmalte tiene una emisión cálida suave, como si lo iluminara la lamparita.
+- **`BarAmbience.Lathe` y `MeshObj`** pasan a `internal` para usarlos desde `BarDressing`.
+- **Captura:** `docs/capturas/sesion25/lamparas_colgantes.jpg`.
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| Colgantes de cerca, desde abajo y a lo lejos | `S25QN` (antes), `S25QO` (interior negro), `S25QP` (`2b66a43`) | Revisadas: pantalla con forma, interior claro y la lamparita adentro |
+| EditMode | `2b66a43` | PASS: 109/110, 0 fallas, 1 omitida (la de siempre) |
+| PlayMode: grupo de siempre, `RouteDressingTests` y `FloorWearTests` | `2b66a43` | PASS: 207/211, 0 fallas, 4 omitidas |
+| Autopiloto de arrastre `-ueRepeat 13` | `S25QP` | PASS: 14/14 Success, 20,7 a 111,6 s, 0 excepciones (ver la nota de abajo) |
+| Segunda serie de arrastre | `S25QP` | PASS: 14/14 Success, 16,7 a 105,9 s, 0 excepciones |
+| Series de control con la build anterior | `S25QL` (`035f93c`, sin timbre, tapa ni lámparas) | PASS ×3: 14/14 cada una; 16,7 a 41,9 s, 18,2 a **223,9** s y 19,1 a 67,1 s, 0 excepciones |
+| Banco de vistas fijas 1280×720 alto, ×2 | `S25QL` frente a `S25QP` | Igual: ≈354 fps con sincronía vertical (p95 2,78 ms) y ≈500 sin ella, en las dos |
+
+- **Nota sobre las rondas largas:** tres series seguidas tras el timbre y la tapa (`S25QN`, `S25QP` ×2) tuvieron una ronda de 84 a 112 s, contra un máximo de 34 a 60 s en las series anteriores de la sesión. Antes de fusionar se buscó la causa:
+  - La escena tiene los mismos colisionadores y cuerpos antes y después (49 cajas, 5 esferas, 11 cápsulas, 17 cuerpos).
+  - El único cambio de código en tiempo de juego es el dibujo del timbre, sin colisión.
+  - El rendimiento es igual, y ningún código de juego busca adornos por nombre ni por renderizador.
+  - Con la build anterior (`S25QL`) aparecieron rondas de 224 y 67 s.
+  - En todos los casos el atasco es el mismo: el tío cae a 40 cm de la puerta de entrada, por dentro (0; −1,5; la pared y la puerta batiente están en z −2,0). Sigue sacudiendo desde el piso, y el autopiloto no logra pasarlo con la puerta a −54° o −29°.
+  - Conclusión: es variación del recorrido, que ya existía, y no una regresión. La puerta como punto de atasco queda anotada para revisarla en una prueba con personas; no se ajusta el juego para el autopiloto.
 
 ## Sesión 25 · timbre y balde de hielo con forma; la tapa de la barra a su altura · rama `claude/s25-balde-timbre`
 

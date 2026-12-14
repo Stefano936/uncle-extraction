@@ -297,11 +297,25 @@ namespace UncleExtraction.EditorTools
             var shade = Lit("Lamp_Shade", new Color(0.08f, 0.22f, 0.15f), 0.6f, 0.3f);
             var cord = Lit("Lamp_Cord", new Color(0.03f, 0.03f, 0.03f), 0.2f);
             var bulb = Glow("Bulb", Tungsten, 3f);
+            // sesion 25: pantalla de chapa esmaltada de verdad (antes un cilindro plano con una esfera debajo): campana verde
+            // por fuera con el borde enrollado, blanca por dentro, portalamparas, florón en el techo y la lamparita metida adentro
+            // la luz de la colgante es un foco hacia abajo (BarShell.Shadows) y no alcanza el interior de la pantalla, que queda por
+            // encima: el esmalte brilla un poco por su cuenta, como si lo iluminara la lamparita (sin eso se veia negro desde abajo)
+            var enamel = Glow("Lamp_Enamel", new Color(1f, 0.86f, 0.64f), 0.55f);
+            var socket = Lit("Lamp_Socket", new Color(0.05f, 0.045f, 0.04f), 0.45f, 0.4f);
+            var shadeOut = BarAmbience.Lathe("lamp_shade_out", new[] { new Vector2(0.204f, -0.02f), new Vector2(0.213f, -0.022f), new Vector2(0.216f, -0.014f), new Vector2(0.211f, -0.006f),
+                new Vector2(0.196f, 0.012f), new Vector2(0.165f, 0.04f), new Vector2(0.12f, 0.072f), new Vector2(0.075f, 0.098f), new Vector2(0.048f, 0.116f),
+                new Vector2(0.042f, 0.13f), new Vector2(0.042f, 0.165f), new Vector2(0.042f, 0.165f), new Vector2(0.032f, 0.178f), new Vector2(0f, 0.182f) }, 36);
+            var shadeIn = BarAmbience.Lathe("lamp_shade_in", new[] { new Vector2(0f, 0.12f), new Vector2(0.04f, 0.115f), new Vector2(0.072f, 0.094f), new Vector2(0.118f, 0.066f),
+                new Vector2(0.162f, 0.035f), new Vector2(0.192f, 0.01f), new Vector2(0.204f, -0.02f) }, 36);
             void Pendant(string n, Vector3 at, float intensity, float range, bool spot, bool shadows)
             {
-                V(PrimitiveType.Cylinder, n + "_Cord", g, new Vector3(at.x, (3f + at.y + 0.15f) * 0.5f, at.z), new Vector3(0.012f, (3f - at.y - 0.15f) * 0.5f, 0.012f), cord);
-                V(PrimitiveType.Cylinder, n + "_Shade", g, at + Vector3.up * 0.06f, new Vector3(0.42f, 0.07f, 0.42f), shade);
-                V(PrimitiveType.Sphere, n + "_Bulb", g, at - Vector3.up * 0.04f, new Vector3(0.11f, 0.11f, 0.11f), bulb);
+                V(PrimitiveType.Cylinder, n + "_Cord", g, new Vector3(at.x, (3f + at.y + 0.18f) * 0.5f, at.z), new Vector3(0.012f, (3f - at.y - 0.18f) * 0.5f, 0.012f), cord);
+                V(PrimitiveType.Cylinder, n + "_Canopy", g, new Vector3(at.x, 2.985f, at.z), new Vector3(0.11f, 0.015f, 0.11f), shade);
+                BarAmbience.MeshObj(n + "_Shade", g, shadeOut, shade, at, Quaternion.identity, Vector3.one, true);
+                BarAmbience.MeshObj(n + "_Shade_Inside", g, shadeIn, enamel, at, Quaternion.identity, Vector3.one);
+                V(PrimitiveType.Cylinder, n + "_Socket", g, at + Vector3.up * 0.09f, new Vector3(0.05f, 0.03f, 0.05f), socket);
+                V(PrimitiveType.Sphere, n + "_Bulb", g, at + Vector3.up * 0.025f, new Vector3(0.085f, 0.1f, 0.085f), bulb);
                 if (spot) L(n + "_Light", LightType.Spot, at - Vector3.up * 0.1f, Tungsten, intensity, range, g, shadows, at + Vector3.down * 3f, 118f);
                 else L(n + "_Light", LightType.Point, at - Vector3.up * 0.15f, Tungsten, intensity, range, g, shadows);
             }
