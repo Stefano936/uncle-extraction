@@ -56,7 +56,9 @@ for a, b in [(crotch, hips), (hips, belly), (belly, chest), (chest, upch), (upch
 
 def side(sx):
     trap   = V((0.14 * sx, 0.01, 1.43), 0.10, 0.09); E(neck0, trap)          # trapecio: hombro que cae desde el cuello
-    sh_in  = V((0.25 * sx, 0.0, 1.385), 0.135, 0.125); E(upch, sh_in); E(trap, sh_in)
+    # sesion 25: el trapecio ya no se une al hombro. Cuello, trapecio, hombro y pecho cerraban un lazo y el modificador
+    # Piel no admite lazos: hacia superficies que se cruzaban (solapas sueltas en la espalda y en los hombros)
+    sh_in  = V((0.25 * sx, 0.0, 1.385), 0.135, 0.125); E(upch, sh_in)
     sh     = V((0.355 * sx, 0.0, 1.355), 0.12, 0.115); E(sh_in, sh)
     ua, fa = B["upper_arm." + ("L" if sx > 0 else "R")], B["forearm." + ("L" if sx > 0 else "R")]
     mid_u  = V(tuple((ua[0] + ua[1]) * 0.5), 0.135, 0.125); E(sh, mid_u)
@@ -116,6 +118,22 @@ for v in bm.verts:
         v.co += v.normal * k
 bm.to_mesh(me); bm.free()
 
+# ------------------------------------------------------------------ abertura de la camisa en V (sesion 25)
+# Antes la camiseta era un rectangulo de 30 cm elegido cara por cara (|x| < 0,15, de 0,98 a 1,38): bordes escalonados de
+# 3-4 cm, arriba en serrucho, y tapetas verticales que no seguian ese borde. Ahora es una V desde el cuello (x +-0,09 en
+# z 1,41, donde abre el cuello) hasta el primer boton (z 1,14), y la malla se corta por esos planos: el borde es una linea.
+# Arriba llega hasta el cuello (z 1,45; desde 1,43 manda la piel del cuello), sin franja de camisa bajo la abertura.
+V_TOP_Z, V_TOP_X, V_BOT_Z, V_CUT_Z = 1.41, 0.09, 1.14, 1.45
+V_PLANES = [(Vector((sx * V_TOP_X, 0.0, V_TOP_Z)), Vector((sx * (V_TOP_Z - V_BOT_Z), 0.0, -V_TOP_X)).normalized()) for sx in (1.0, -1.0)]
+def in_v(p):
+    return p.y < 0.0 and p.z < V_CUT_Z and all(n.dot(p - c) < 0.0 for c, n in V_PLANES)
+bm = bmesh.new(); bm.from_mesh(me)
+for co, no in V_PLANES + [(Vector((0.0, 0.0, V_CUT_Z)), Vector((0.0, 0.0, 1.0)))]:
+    faces = [f for f in bm.faces if (lambda c: c.y < -0.02 and abs(c.x) < 0.3 and 1.0 < c.z < 1.46)(f.calc_center_median())]
+    geom = list({v for f in faces for v in f.verts}) + list({e for f in faces for e in f.edges}) + faces
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, clear_inner=False, clear_outer=False)
+bm.to_mesh(me); bm.free()
+
 # ------------------------------------------------------------------ materiales por zona
 MATS = ["skin", "wine", "cream", "mustard", "shoe", "sock", "belt", "buckle"]
 for n in MATS:
@@ -129,7 +147,9 @@ def sleeve_t(p):
 def zone(p):
     if p.z < 0.15: return "shoe"
     if p.z < 0.30 and abs(p.x) > 0.06: return "sock"
-    if p.z > 1.43 and abs(p.x) < 0.14: return "skin"                      # cuello
+    # cuello: radial alrededor de su eje, por dentro del anillo del cuello de la camisa (radio 0,158), que tapa el borde.
+    # Sesion 25: era |x| < 0,14 desde z 1,43, y tomaba la parte de arriba del trapecio (una franja de piel de hombro a hombro)
+    if p.z > 1.43 and p.x * p.x + (p.y - 0.01) ** 2 < 0.135 ** 2: return "skin"
     ax = abs(p.x)
     if ax > 0.44:   # brazos: manga corta hasta el puño (55 % del hueso). Sesion 25: el corte iba por x y z fijos y el brazo
         # esta inclinado: el borde salia escalonado, cara por cara, y quedaban caras de camisa sueltas sobre la piel (una
@@ -138,7 +158,7 @@ def zone(p):
     # camisa y bermuda: el corte va al centro del cinturon (0,909 a 0,961), que tapa el escalon de caras (antes en 0,965,
     # justo bajo el ruedo, y asomaban triangulos de bermuda sobre la camisa)
     if p.z >= 0.935:
-        if p.y < -0.10 and ax < 0.15 and 0.98 < p.z < 1.38: return "cream"   # camiseta en la abertura de la camisa
+        if in_v(p): return "cream"   # camiseta en la abertura en V de la camisa
         return "wine"
     if p.z >= 0.52: return "mustard"
     return "skin"
@@ -180,7 +200,8 @@ for h, rad in ((1.415, 0.158), (1.47, 0.18)):
     rings.append([bm.verts.new((math.cos(2 * math.pi * i / 32) * rad, 0.01 + math.sin(2 * math.pi * i / 32) * rad * 0.92, h)) for i in range(32)])
 for i in range(32):
     j = (i + 1) % 32
-    if not (5 <= i <= 10): bm.faces.new((rings[0][i], rings[0][j], rings[1][j], rings[1][i]))   # abierto adelante (-Y)
+    # abierto adelante (-Y), entre 236 y 304 grados. Sesion 25: decia 5..10 (56 a 124 grados, +Y): quedaba abierto atras
+    if not (21 <= i <= 26): bm.faces.new((rings[0][i], rings[0][j], rings[1][j], rings[1][i]))
 bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.008)
 cm = bpy.data.meshes.new("Collar"); bm.to_mesh(cm); bm.free()
 co = bpy.data.objects.new("Collar", cm); bpy.context.collection.objects.link(co); co.data.materials.append(bpy.data.materials["wine"]); pieces.append(co)
@@ -190,23 +211,16 @@ for sx, s in ((1, "L"), (-1, "R")):
     cf = B["calf." + s]
     band("Sock_Top_" + s, Vector((cf[1].x, 0.01, 0.30)), up, fwd, 0.02, 0.004, "sock", n=32)
     band("Sole_" + s, Vector((cf[1].x, -0.07, 0.022)), up, fwd, 0.02, 0.008, "belt", n=40)
-# bordes de la camisa abierta (tapetas) a cada lado de la camiseta
-for sx in (1, -1):
-    pts = []
-    for k in range(14):
-        z = 0.985 + k * (1.37 - 0.985) / 13
-        hit = bvh.ray_cast(Vector((0.155 * sx, 0, z)), Vector((0, -1, 0)), 0.6)
-        if hit[0]: pts.append(hit[0] + Vector((0, -0.006, 0)))
-    if len(pts) > 3:
-        bm = bmesh.new(); prev = None
-        for p in pts:
-            row = [bm.verts.new(p + Vector((-0.022 * sx, 0, 0))), bm.verts.new(p + Vector((0.012 * sx, -0.007, 0)))]
-            if prev: bm.faces.new((prev[0], prev[1], row[1], row[0]))  # una cara; la otra se agrega con el grosor
-
-            prev = row
-        bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.006)
-        m = bpy.data.meshes.new("Placket"); bm.to_mesh(m); bm.free()
-        o = bpy.data.objects.new("Placket", m); bpy.context.collection.objects.link(o); o.data.materials.append(bpy.data.materials["wine"]); pieces.append(o)
+# botones bajo la V (sesion 25). Antes habia tapetas verticales en x +-0,155 que no seguian el borde de la camiseta y,
+# donde un rayo no pegaba, dejaban astillas largas. Se probaron solapas de 3 cm a lo largo de la V: entre muestras la tira
+# se despegaba o se hundia en el pliegue entre pecho y panza (astillas oscuras) y en la punta asomaban dos lenguetas.
+# El corte limpio de la V se lee mejor.
+for z in (V_BOT_Z - 0.03, V_BOT_Z - 0.12):
+    hit = bvh.ray_cast(Vector((0.0, 0.0, z)), Vector((0.0, -1.0, 0.0)), 0.6)
+    if hit[0]:
+        hn = hit[1].normalized()
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.011, depth=0.005, location=hit[0] + hn * 0.003, rotation=Vector((0, 0, 1)).rotation_difference(hn).to_euler())
+        bt = bpy.context.active_object; bt.name = "Button"; bt.data.materials.append(bpy.data.materials["cream"]); pieces.append(bt)
 # hebilla (adelante, -Y) y presillas
 bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.935))
 bk = bpy.context.active_object; bk.name = "Buckle"; bk.scale = (0.07, 0.012, 0.055)
