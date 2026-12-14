@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `6efe579`, con las PR #63 a #107 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `fa67fc3`, con las PR #63 a #108 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -27,6 +27,36 @@
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · tío: la manga y el ruedo con borde limpio · rama `claude/s25-tio-manga`
+
+- **Defecto:** bajo el puño de la manga se veía una cruz roja de bordes escalonados sobre el brazo desnudo. En `build_uncle_s21.py` cada cara del cuerpo elegía camisa o piel según su centro, con cortes fijos en x (0,55) y z (1,20). El brazo está inclinado, así que el borde de la manga salía escalonado cara por cara y quedaban cuatro caras de camisa sueltas sobre la piel.
+- **Manga:** ahora se corta perpendicular al hueso del brazo, al 55 % de su largo, justo donde va el puño, que tapa el borde.
+- **Ruedo:** el corte entre camisa y bermuda pasa de 0,965 (justo bajo el ruedo, donde asomaba una cara de bermuda) al centro del cinturón (0,935), que tapa el escalón.
+- **Comprobación en Blender:**
+  - Caras de camisa por debajo del puño: 0 (antes 4); caras de bermuda por encima del ruedo: 0 (antes 1). Toda la camisa del brazo queda dentro de la banda del puño (t ≤ 0,59).
+  - Pesos sin cambios (`check_weights.py`: 4584 vértices de manos y brazos, 0 fuera del brazo, 0 sin peso).
+  - Se regeneraron `art_source/uncle_s21/` y `Kit3D/uncle_s21.fbx`, que conserva su GUID; no hace falta regenerar escenas.
+- **También en esta rama:** el armado de una prueba de la camioneta que estaba rota en `main` (ver la nota bajo la tabla).
+- **Pendiente para otra pasada:**
+  - Una cuña clara en el borde del puño.
+  - El borde escalonado y unas astillas rojas entre la camisa abierta y la camiseta crema, junto al cuello (mismo tipo de corte por centro de cara).
+- **Captura:** `docs/capturas/sesion25/tio_manga.jpg`.
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| El tío de espaldas, de costado y de frente | `S25QQ` (antes), `S25QR` (`bfc00ce`) | Revisadas: sin la cruz roja ni el escalón; la manga termina en el puño |
+| EditMode | `bfc00ce` | PASS: 109/110, 0 fallas, 1 omitida (la de siempre) |
+| PlayMode: grupo de siempre, `RouteDressingTests` y `StuckRecoveryTests` | `bfc00ce` | FAIL 223/236: fallan los 2 casos de `Bot_UncleInVanWithHeadOut_TucksHimIn_AndCloses`; también fallan en `main` (ver abajo) |
+| `StuckRecoveryTests` con el armado corregido | `ca0a228`, escenas de `main` | PASS: 19/26, 0 fallas, 7 omitidas; arma a 0,2 m del lugar original y el bot lo mete y cierra en 3,6 s y 5,1 s |
+| `StuckRecoveryTests` con el armado corregido, con otra regeneración de escenas (no versionada) | `ca0a228` | PASS: 19/26, 0 fallas; arma en el lugar original |
+| Autopiloto de arrastre `-ueRepeat 13` | `S25QR` | PASS: 14/14 Success, 17,6 a 40,4 s, 0 excepciones |
+
+- **Prueba de la camioneta rota desde la PR #106:** `Bot_UncleInVanWithHeadOut_TucksHimIn_AndCloses` falla en `main` desde la fusión de #106. Bisección por fusiones: #105 PASS, #106 FAIL; dentro de #106, el timbre y el balde PASS y la tapa de la barra FAIL.
+  - Lo que falla es el armado, no lo que se prueba. La prueba teletransporta al tío acostado con la pelvis a 0,66 m del eje, y `TeleportTo` deja los brazos abiertos (pose de reposo del rig): la mano izquierda arranca dentro de `Van_Side_L` (cara interna en x −1,15). Con las escenas de #106 el antebrazo quedaba dentro de la pared (`van.stuck`, registrado con una línea de depuración temporal: «Part_forearm.L atraviesa Van_Side_L»).
+  - Regenerar las escenas de `main` sin cambiar nada lo hace pasar otra vez. Depende del orden en que la escena regenerada crea los objetos, no del contenido de #106.
+  - El armado ahora también prueba 0,1, 0,2 y 0,3 m hacia el eje; la cabeza sigue en la franja de la hoja izquierda (x −1,15 a 0). Las condiciones del armado y la comprobación del bot no cambian.
+  - Lección: `StuckRecoveryTests` va en el grupo de pruebas de cada PR que regenere escenas (no corría desde #101).
 
 ## Sesión 25 · botellas del estante de la barra con forma · rama `claude/s25-botellas-estante`
 

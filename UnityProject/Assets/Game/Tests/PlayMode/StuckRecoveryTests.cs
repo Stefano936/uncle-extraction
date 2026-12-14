@@ -464,14 +464,23 @@ namespace UncleExtraction.Tests
             Quaternion lying = Quaternion.LookRotation(Vector3.up, Vector3.forward); // cabeza hacia la abertura
             Vector3 pelvisLocal = body.transform.InverseTransformPoint(body.pelvis.position);
             string before = "";
-            foreach (var dz in new[] { 0.69f, 0.68f, 0.67f, 0.7f, 0.66f })
-            {   // tio adentro (torso, pelvis y hombros) con la cabeza en la franja que barren las hojas: la ventana mide pocos cm
-                Vector3 pel = new Vector3(L.vanAxisX - 0.66f, zone.transform.position.y - 0.85f + 0.36f, L.vanRearZ - dz);
-                body.TeleportTo(pel - lying * pelvisLocal, lying); body.SetFallen("prueba");
-                Place(new Vector3(L.vanAxisX + 0.5f, 0.15f, L.vanRearZ + 2.6f), 180f);
-                yield return new WaitForSeconds(1f);
-                before = van.BlockReason();
-                Debug.Log($"[Stuck] armado a {dz:0.00} m: '{before}' adentro={zone.AllPointsInside} cabeza {(body.head ? body.head.position : Vector3.zero)}");
+            // sesion 25: el armado tambien prueba correrlo hacia el eje. TeleportTo deja los miembros en la pose de reposo del rig
+            // (brazos abiertos): con la pelvis a 0,66 m del eje la mano izquierda arranca dentro de Van_Side_L (cara interna en
+            // x -1,15) y como se resuelve ese solape depende del orden en que la escena crea los objetos. Con una regeneracion el
+            // antebrazo quedaba adentro de la pared ('van.stuck'); regenerando de nuevo sin cambios volvia a armar bien. La cabeza
+            // sigue en la franja de la hoja izquierda (x -1,15 a 0). Las condiciones del armado y la prueba del bot no cambian.
+            foreach (var dx in new[] { 0f, 0.1f, 0.2f, 0.3f })
+            {
+                foreach (var dz in new[] { 0.69f, 0.68f, 0.67f, 0.7f, 0.66f })
+                {   // tio adentro (torso, pelvis y hombros) con la cabeza en la franja que barren las hojas: la ventana mide pocos cm
+                    Vector3 pel = new Vector3(L.vanAxisX - 0.66f + dx, zone.transform.position.y - 0.85f + 0.36f, L.vanRearZ - dz);
+                    body.TeleportTo(pel - lying * pelvisLocal, lying); body.SetFallen("prueba");
+                    Place(new Vector3(L.vanAxisX + 0.5f, 0.15f, L.vanRearZ + 2.6f), 180f);
+                    yield return new WaitForSeconds(1f);
+                    before = van.BlockReason();
+                    Debug.Log($"[Stuck] armado a {dz:0.00} m, {dx:0.00} m hacia el eje: '{before}' adentro={zone.AllPointsInside} cabeza {(body.head ? body.head.position : Vector3.zero)}");
+                    if (zone.AllPointsInside && before.StartsWith("van.part_outside")) break;
+                }
                 if (zone.AllPointsInside && before.StartsWith("van.part_outside")) break;
             }
             Assert.IsTrue(zone.AllPointsInside && before.StartsWith("van.part_outside"), $"armado: la cabeza tiene que asomar por la abertura (motivo '{before}', cabeza en {(body.head ? body.head.position : Vector3.zero)})");

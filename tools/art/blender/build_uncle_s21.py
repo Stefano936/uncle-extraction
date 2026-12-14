@@ -122,14 +122,22 @@ for n in MATS:
     m = bpy.data.materials.get(n) or bpy.data.materials.new(n)
     me.materials.append(m)
 MI = {n: i for i, n in enumerate(MATS)}
+def sleeve_t(p):
+    """Posicion de p a lo largo del hueso del brazo (0 hombro, 1 codo)."""
+    ua = B["upper_arm." + ("L" if p.x > 0 else "R")]; d = ua[1] - ua[0]
+    return (p - ua[0]).dot(d) / d.length_squared
 def zone(p):
     if p.z < 0.15: return "shoe"
     if p.z < 0.30 and abs(p.x) > 0.06: return "sock"
     if p.z > 1.43 and abs(p.x) < 0.14: return "skin"                      # cuello
     ax = abs(p.x)
-    if ax > 0.44:                                                       # brazos: manga corta hasta mitad del brazo
-        return "wine" if (p.z > 1.20 and ax < 0.55) else "skin"
-    if p.z >= 0.965:
+    if ax > 0.44:   # brazos: manga corta hasta el puño (55 % del hueso). Sesion 25: el corte iba por x y z fijos y el brazo
+        # esta inclinado: el borde salia escalonado, cara por cara, y quedaban caras de camisa sueltas sobre la piel (una
+        # cruz roja bajo el puño). Ahora corta perpendicular al hueso, como el puño, que tapa el borde.
+        return "wine" if sleeve_t(p) < 0.55 else "skin"
+    # camisa y bermuda: el corte va al centro del cinturon (0,909 a 0,961), que tapa el escalon de caras (antes en 0,965,
+    # justo bajo el ruedo, y asomaban triangulos de bermuda sobre la camisa)
+    if p.z >= 0.935:
         if p.y < -0.10 and ax < 0.15 and 0.98 < p.z < 1.38: return "cream"   # camiseta en la abertura de la camisa
         return "wine"
     if p.z >= 0.52: return "mustard"
