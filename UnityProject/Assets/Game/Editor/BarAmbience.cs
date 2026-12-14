@@ -385,6 +385,48 @@ namespace UncleExtraction.EditorTools
             if (existing) { EditorUtility.CopySerialized(m, existing); EditorUtility.SetDirty(existing); Object.DestroyImmediate(m); return existing; }
             AssetDatabase.CreateAsset(m, p); return m;
         }
+        /// Sesion 25: malla de revolucion. El perfil (radio, altura) va del eje abajo hacia afuera, sube por la pared, pasa el
+        /// borde y baja por adentro hasta el eje: asi cada cara mira hacia donde se la ve (afuera la pared, arriba el fondo de
+        /// adentro). Un punto repetido en el perfil deja una arista viva (el tramo entre los dos es de area cero y no suaviza).
+        static Mesh Lathe(string name, Vector2[] prof, int seg = 28)
+        {
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>(); int rows = prof.Length;
+            for (int i = 0; i <= seg; i++)
+            {
+                float a = i * Mathf.PI * 2f / seg, c = Mathf.Cos(a), sn = Mathf.Sin(a);
+                for (int j = 0; j < rows; j++) { v.Add(new Vector3(prof[j].x * c, prof[j].y, prof[j].x * sn)); uv.Add(new Vector2(i / (float)seg, j / (rows - 1f))); }
+                if (i < seg) for (int j = 0; j < rows - 1; j++) { int k = i * rows + j, k2 = k + rows; tri.AddRange(new[] { k, k + 1, k2, k + 1, k2 + 1, k2 }); }
+            }
+            var m = new Mesh(); m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(tri, 0); m.RecalculateNormals();
+            var nr = m.normals; for (int j = 0; j < rows; j++) { int a0 = j, b0 = seg * rows + j; nr[a0] = nr[b0] = (nr[a0] + nr[b0]).normalized; } // costura
+            m.normals = nr; return SaveMesh(m, name);
+        }
+        /// Sesion 25: un monton de manies pelados dentro del cuenco (elipsoides chicos con giro y tamano al azar). Origen en la
+        /// base del cuenco; cada mani queda adentro de la pared interior a su altura.
+        static Mesh PeanutHeap(string name, int count, int seed)
+        {
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var tri = new List<int>(); var rnd = new System.Random(seed);
+            float F() => (float)rnd.NextDouble();
+            const int U = 8, W = 5;
+            for (int k = 0; k < count; k++)
+            {
+                float r = Mathf.Sqrt(F()) * 0.064f, a = F() * 6.283f, y = 0.02f + 0.03f * (1f - (r / 0.07f) * (r / 0.07f)) + (F() - 0.5f) * 0.006f;
+                r = Mathf.Min(r, 0.03f + (y - 0.012f) * (0.049f / 0.038f) - 0.009f); // pared interior: r 0,03 a y 0,012 hasta 0,079 a y 0,05
+                var c = new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r);
+                var q = Quaternion.Euler((F() - 0.5f) * 50f, F() * 360f, (F() - 0.5f) * 30f);
+                var ax = new Vector3(0.0085f, 0.0058f, 0.0062f) * (0.85f + 0.3f * F());
+                int b = v.Count;
+                for (int i = 0; i <= U; i++)
+                    for (int j = 0; j <= W; j++)
+                    {
+                        float th = i * Mathf.PI * 2f / U, ph = j * Mathf.PI / W - Mathf.PI * 0.5f;
+                        var d = new Vector3(Mathf.Cos(ph) * Mathf.Cos(th), Mathf.Sin(ph), Mathf.Cos(ph) * Mathf.Sin(th));
+                        v.Add(c + q * Vector3.Scale(d, ax)); n.Add((q * new Vector3(d.x / ax.x, d.y / ax.y, d.z / ax.z)).normalized);
+                        if (i < U && j < W) { int p0 = b + i * (W + 1) + j, p1 = p0 + W + 1; tri.AddRange(new[] { p0, p1, p0 + 1, p0 + 1, p1, p1 + 1 }); }
+                    }
+            }
+            var m = new Mesh(); m.SetVertices(v); m.SetNormals(n); m.SetTriangles(tri, 0); return SaveMesh(m, name);
+        }
         /// Cono abierto con la punta en el origen y la base en y = -1, radio 1; uv.y = 0 en la punta y 1 en la base.
         static Mesh OpenCone(int seg = 24)
         {
@@ -1088,30 +1130,50 @@ namespace UncleExtraction.EditorTools
             var ash = Mat("Ashtray", new Color(0.5f, 0.52f, 0.55f), 0.7f, 0.6f);
             // barra (tapa a 1,08 m, de z 8,4 a 9,3): vasos boca abajo, balde con hielo y botellas, mani, servilletero
             float top = 1.085f, bz = 9.12f;
-            for (int i = 0; i < 4; i++) Cyl("Glass_Upside", g, new Vector3(5.75f + i * 0.13f, top + 0.06f, bz), 0.04f, 0.12f, glass);
+            // sesion 25: vajilla con forma. Antes eran cilindros y esferas aplastadas (el cuenco de mani parecia un boton de
+            // concurso, los vasos tubos macizos, los ceniceros discos y el servilletero un bloque). Mallas de revolucion con
+            // borde, pared y fondo; el mani es un monton de granos. Mismos nombres y lugares; solo presentacion, sin colision.
+            var pintM = Lathe("amb_pint", new[] { new Vector2(0f, 0f), new Vector2(0.032f, 0f), new Vector2(0.032f, 0f), new Vector2(0.0425f, 0.15f), new Vector2(0.041f, 0.152f), new Vector2(0.0395f, 0.15f), new Vector2(0.0295f, 0.013f), new Vector2(0f, 0.013f) });
+            Mesh BeerIn(string n, float yt) { float rt = 0.029f + (yt - 0.013f) * (0.01f / 0.137f); return Lathe(n, new[] { new Vector2(0f, 0.0135f), new Vector2(0.0288f, 0.0135f), new Vector2(0.0288f, 0.0135f), new Vector2(rt, yt), new Vector2(rt, yt), new Vector2(0f, yt) }); }
+            var ashM = Lathe("amb_ashtray", new[] { new Vector2(0f, 0f), new Vector2(0.056f, 0f), new Vector2(0.056f, 0f), new Vector2(0.061f, 0.008f), new Vector2(0.061f, 0.021f), new Vector2(0.058f, 0.025f), new Vector2(0.05f, 0.024f), new Vector2(0.046f, 0.012f), new Vector2(0.046f, 0.012f), new Vector2(0f, 0.01f) });
+            var butt = Mat("Cigarette", new Color(0.9f, 0.88f, 0.83f), 0.2f); var filter = Mat("Cigarette_Filter", new Color(0.78f, 0.5f, 0.24f), 0.25f);
+            void Ashtray(string n, Vector3 p, float yaw, bool withButt)
+            {
+                MeshObj(n, g, ashM, ash, p, Quaternion.Euler(0f, yaw, 0f), Vector3.one, true);
+                if (!withButt) return;
+                var q = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(0f, 0f, -84f); // el filtro apoyado en el borde (mas alto), la brasa adentro
+                Cyl("Cigarette", g, p + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0.022f, 0.02f, 0f), 0.0042f, 0.034f, butt, q);
+                Cyl("Cigarette_Filter", g, p + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0.05f, 0.023f, 0f), 0.0044f, 0.018f, filter, q);
+            }
+            for (int i = 0; i < 4; i++) MeshObj("Glass_Upside", g, pintM, glass, new Vector3(5.75f + i * 0.13f, top + 0.152f, bz), Quaternion.Euler(180f, 0f, 0f), Vector3.one, true);
             Cyl("Ice_Bucket", g, new Vector3(6.3f, top + 0.09f, bz - 0.05f), 0.11f, 0.18f, chrome);
             Cyl("Bucket_Bottle", g, new Vector3(6.27f, top + 0.24f, bz - 0.07f), 0.028f, 0.2f, green, Quaternion.Euler(8, 0, -6));
             Cyl("Bucket_Bottle", g, new Vector3(6.34f, top + 0.24f, bz - 0.02f), 0.028f, 0.2f, brown, Quaternion.Euler(-6, 0, 8));
             // sesion 25: 15 cm mas hacia el cliente; la registradora nueva tiene el visor adelante y el cuenco quedaba metido en ella
-            Ball("Peanut_Bowl", g, new Vector3(2.95f, top + 0.02f, bz - 0.4f), new Vector3(0.18f, 0.06f, 0.18f), Mat("Bowl", new Color(0.6f, 0.15f, 0.1f), 0.5f));
-            Ball("Peanuts", g, new Vector3(2.95f, top + 0.045f, bz - 0.4f), new Vector3(0.14f, 0.03f, 0.14f), Mat("Peanuts", new Color(0.7f, 0.5f, 0.28f), 0.2f));
-            B("Napkin_Holder", g, new Vector3(3.4f, top + 0.06f, bz), new Vector3(0.14f, 0.12f, 0.06f), chrome);
-            B("Napkins", g, new Vector3(3.4f, top + 0.07f, bz), new Vector3(0.12f, 0.12f, 0.04f), Mat("Napkin", new Color(0.95f, 0.95f, 0.92f), 0.1f));
-            Cyl("Ashtray_Bar", g, new Vector3(3.75f, top + 0.012f, bz - 0.2f), 0.06f, 0.025f, ash);
+            var bowlM = Lathe("amb_peanut_bowl", new[] { new Vector2(0f, 0f), new Vector2(0.04f, 0f), new Vector2(0.04f, 0f), new Vector2(0.042f, 0.008f), new Vector2(0.06f, 0.02f), new Vector2(0.078f, 0.038f), new Vector2(0.086f, 0.05f), new Vector2(0.084f, 0.054f), new Vector2(0.079f, 0.05f), new Vector2(0.07f, 0.036f), new Vector2(0.05f, 0.018f), new Vector2(0.03f, 0.012f), new Vector2(0f, 0.011f) });
+            var bowlAt = new Vector3(2.95f, top, bz - 0.4f);
+            MeshObj("Peanut_Bowl", g, bowlM, Mat("Bowl", new Color(0.6f, 0.15f, 0.1f), 0.72f), bowlAt, Quaternion.identity, Vector3.one, true);
+            MeshObj("Peanuts", g, PeanutHeap("amb_peanuts", 70, 17), Mat("Peanuts", new Color(0.72f, 0.52f, 0.3f), 0.25f), bowlAt, Quaternion.identity, Vector3.one);
+            // servilletero de chapa: base, dos placas y las servilletas paradas que asoman arriba y por los costados
+            var napkin = Mat("Napkin", new Color(0.95f, 0.95f, 0.92f), 0.1f);
+            B("Napkin_Holder", g, new Vector3(3.4f, top + 0.004f, bz), new Vector3(0.15f, 0.008f, 0.07f), chrome);
+            foreach (float dz in new[] { -0.031f, 0.031f }) B("Napkin_Holder", g, new Vector3(3.4f, top + 0.056f, bz + dz), new Vector3(0.14f, 0.096f, 0.004f), chrome);
+            B("Napkins", g, new Vector3(3.4f, top + 0.068f, bz), new Vector3(0.13f, 0.12f, 0.054f), napkin);
+            Ashtray("Ashtray_Bar", new Vector3(3.75f, top, bz - 0.2f), 30f, true);
             // mesas (tapa a 0,82 m; la del vaso senuelo queda limpia para que el vaso se lea)
             void Bottle(Vector3 p, Material m) { Cyl("Bottle", g, p + Vector3.up * 0.12f, 0.035f, 0.24f, m); Cyl("Bottle_Neck", g, p + Vector3.up * 0.28f, 0.013f, 0.08f, m); }
             void Pint(Vector3 p, float fill)
             {
-                Cyl("Pint", g, p + Vector3.up * 0.075f, 0.042f, 0.15f, glass);
-                if (fill > 0f) Cyl("Pint_Beer", g, p + Vector3.up * (0.004f + 0.07f * fill), 0.038f, 0.14f * fill, beer);
+                MeshObj("Pint", g, pintM, glass, p, Quaternion.identity, Vector3.one, true);
+                if (fill > 0f) MeshObj("Pint_Beer", g, BeerIn($"amb_pint_beer_{Mathf.RoundToInt(fill * 100f)}", 0.013f + 0.13f * fill), beer, p, Quaternion.identity, Vector3.one);
             }
             float tt = 0.825f;
             Bottle(new Vector3(-4.3f, tt, 2.45f), brown); Bottle(new Vector3(-4.15f, tt, 2.75f), green); Pint(new Vector3(-4.55f, tt, 2.8f), 0.3f);
-            Cyl("Ashtray", g, new Vector3(-4.9f, tt + 0.012f, 2.75f), 0.06f, 0.025f, ash);
+            Ashtray("Ashtray", new Vector3(-4.9f, tt, 2.75f), 200f, true);
             Bottle(new Vector3(-7.1f, tt, 4.2f), brown); Pint(new Vector3(-7.25f, tt, 4.6f), 0f);
             Bottle(new Vector3(7.4f, tt, 4.05f), green); Bottle(new Vector3(7.55f, tt, 4.0f), brown); Pint(new Vector3(7.3f, tt, 4.45f), 0.6f);
             Cyl("Bottle_Fallen", g, new Vector3(7.75f, tt + 0.035f, 4.35f), 0.035f, 0.24f, brown, Quaternion.Euler(0, 60, 90));
-            Cyl("Ashtray", g, new Vector3(7.95f, tt + 0.012f, 4.05f), 0.06f, 0.025f, ash);
+            Ashtray("Ashtray", new Vector3(7.95f, tt, 4.05f), 110f, false);
         }
 
         // =====================================================================================================  afuera
