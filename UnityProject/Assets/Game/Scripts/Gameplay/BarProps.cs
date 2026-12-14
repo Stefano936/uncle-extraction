@@ -61,6 +61,8 @@ namespace UncleExtraction
 
         // ---------- Campana de ultima ronda (sesion 17, 4.1) ----------
         public static readonly Vector3 BellPos = new Vector3(6.2f, 1.13f, 8.62f), BarmanPos = new Vector3(4.5f, 1.55f, 9.75f);
+        /// Altura de la tapa de la barra: la del colisionador (Bar_Counter, 0,54 +- 0,54) y la del modelo desde la sesion 25.
+        public const float CounterTopY = 1.08f;
         public const float BellSeconds = 2.0f, BellCooldown = 20f, BellReleaseFactor = 0.4f; public const int BellMaxPerRound = 2;
         float bellReadyAt; int bellUses; GameObject bellDome; float bellShake;
         public bool HasBell => bellDome;
@@ -106,10 +108,12 @@ namespace UncleExtraction
             // tocarla) y el boton va con ella. Mismo alto que antes; sin colision.
             if (!bellBaseMesh) bellBaseMesh = LatheMesh("bell_base", new[] { new Vector2(0f, 0f), new Vector2(0.065f, 0f), new Vector2(0.065f, 0f), new Vector2(0.066f, 0.012f), new Vector2(0.06f, 0.022f), new Vector2(0.06f, 0.022f), new Vector2(0f, 0.022f) });
             if (!bellDomeMesh) bellDomeMesh = LatheMesh("bell_dome", new[] { new Vector2(0f, 0f), new Vector2(0.05f, 0f), new Vector2(0.05f, 0f), new Vector2(0.052f, 0.004f), new Vector2(0.049f, 0.016f), new Vector2(0.043f, 0.032f), new Vector2(0.033f, 0.046f), new Vector2(0.018f, 0.055f), new Vector2(0f, 0.058f) });
-            Shaped("Bell_Base", bellBaseMesh, BellPos, dark);
-            bellDome = Shaped("Bell_Dome", bellDomeMesh, BellPos + Vector3.up * 0.022f, brass);
-            var rod = Prim(PrimitiveType.Cylinder, "Bell_Knob", BellPos + Vector3.up * 0.087f, new Vector3(0.008f, 0.012f, 0.008f), brass, false);
-            var knob = Prim(PrimitiveType.Cylinder, "Bell_Knob", BellPos + Vector3.up * 0.1f, new Vector3(0.024f, 0.004f, 0.024f), brass, false);
+            // apoyada en la tapa (antes la base empezaba en BellPos, 5 cm en el aire); BellPos sigue siendo el punto de mira y de sonido
+            var at = new Vector3(BellPos.x, CounterTopY, BellPos.z);
+            Shaped("Bell_Base", bellBaseMesh, at, dark);
+            bellDome = Shaped("Bell_Dome", bellDomeMesh, at + Vector3.up * 0.022f, brass);
+            var rod = Prim(PrimitiveType.Cylinder, "Bell_Knob", at + Vector3.up * 0.087f, new Vector3(0.008f, 0.012f, 0.008f), brass, false);
+            var knob = Prim(PrimitiveType.Cylinder, "Bell_Knob", at + Vector3.up * 0.1f, new Vector3(0.024f, 0.004f, 0.024f), brass, false);
             rod.transform.SetParent(bellDome.transform, true); knob.transform.SetParent(bellDome.transform, true);
         }
         static Mesh bellBaseMesh, bellDomeMesh; // una vez por sesion: la campana se rearma en cada ronda

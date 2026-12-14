@@ -1153,7 +1153,7 @@ namespace UncleExtraction.EditorTools
             var green = Mat("Bottle_Green", new Color(0.1f, 0.3f, 0.12f), 0.85f);
             var ash = Mat("Ashtray", new Color(0.5f, 0.52f, 0.55f), 0.7f, 0.6f);
             // barra (tapa a 1,08 m, de z 8,4 a 9,3): vasos boca abajo, balde con hielo y botellas, mani, servilletero
-            float top = 1.085f, bz = 9.12f;
+            float top = BarProps.CounterTopY, bz = 9.12f; // sesion 25: la tapa de la barra (antes 1,085: todo flotaba medio centimetro)
             // sesion 25: vajilla con forma. Antes eran cilindros y esferas aplastadas (el cuenco de mani parecia un boton de
             // concurso, los vasos tubos macizos, los ceniceros discos y el servilletero un bloque). Mallas de revolucion con
             // borde, pared y fondo; el mani es un monton de granos. Mismos nombres y lugares; solo presentacion, sin colision.
