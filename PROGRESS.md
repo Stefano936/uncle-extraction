@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `bb68d5c`, con las PR #63 a #82 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `6af7a6d`, con las PR #63 a #83 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -18,8 +18,27 @@
   - botones y columnas que crecen con `Ui.K`;
   - `PlayerHands.GripSurface` y `VisibleSurface`: la mano visible se apoya en la superficie de los colliders o, fuera de ellos, en la de la malla.
 - **Candidatos siguientes:**
-  - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus` falló una vez esperando el parte (3 s); repetida, pasó. Vigilar.
+  - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus`: la espera ahora va en dos tramos y anota los tiempos; si vuelve a fallar, el mensaje dice en qué tramo.
+  - Sin defectos visibles pendientes en los recorridos de cámara y de agarres ni en la auditoría de interfaz. Lo próximo es una ronda completa de capturas en movimiento (`-ueAutopilot` con `-ueShot`) para buscar defectos que solo aparecen en juego.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · las pruebas que fuerzan el fin por tiempo esperan en dos tramos · rama `claude/s25-prueba-resultados`
+
+Sobre `main` `6af7a6d` (PR #83 fusionada).
+
+- **Antes:** `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus` falló una vez y pasó al repetirla.
+  - La prueba adelanta el reloj de la ronda a 0,2 s del límite y esperaba el parte hasta 3 s.
+  - En la corrida fallida la ronda sí terminó (el log tiene «[Round] TIMEOUT» y el parte), pero el parte todavía no estaba en pantalla cuando se agotó la espera. La prueba entera duró 3,16 s.
+- **Ahora:** las dos pruebas que hacen esto usan `TimeOutAndWaitForResults`.
+  - Espera hasta 5 s que la ronda termine por tiempo y después hasta 3 s que aparezca el parte, que normalmente sale 0,4 s más tarde.
+  - Cada tramo tiene su mensaje de falla y anota los dos tiempos.
+  - Lo que comprueban las pruebas (la vista para captura y el foco) no cambia.
+- **Causa:** no se reprodujo. En las corridas normales la ronda termina a 0,26–0,64 s y el parte sale 0,40 s después. Se descartó que la prueba tomara un `GameFlowUI` de otra escena: hay uno solo, en la escena del juego. Si vuelve a fallar, el mensaje dice en qué tramo y el log trae los tiempos.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `MenuNavigationTests`, dos corridas seguidas | PASS 10/10 y 10/10. Fin por tiempo a 0,64 y 0,27 s, y a 0,63 y 0,26 s; el parte, 0,40 s después en todos los casos |
+| Resto de PlayMode, auditoría, bots, red y rendimiento | NOT_RUN: el cambio es solo de la espera dentro de dos pruebas |
 
 ## Sesión 25 · placa oscura detrás de la marca cooperativa y de los nombres · rama `claude/s25-placa-marca`
 
