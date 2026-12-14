@@ -1129,7 +1129,7 @@
     },
     {
       "key": "error.connect_failed_detail",
-      "en": "Nobody answered at that address. Check the host's IP and port, that their room is open and that their firewall lets the game through.",
+      "en": "Nobody answered there. Check the IP and port, that the room is still open and that the host's firewall allows the game.",
       "es_UY": "Nadie respondió ahí. Revisá la IP y el puerto, que la sala siga abierta y que el firewall del anfitrión deje pasar el juego.",
       "scope": "connection",
       "max_width_reference_px": 810,
