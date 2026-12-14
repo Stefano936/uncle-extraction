@@ -401,6 +401,20 @@ namespace UncleExtraction.EditorTools
             var nr = m.normals; for (int j = 0; j < rows; j++) { int a0 = j, b0 = seg * rows + j; nr[a0] = nr[b0] = (nr[a0] + nr[b0]).normalized; } // costura
             m.normals = nr; return SaveMesh(m, name);
         }
+        /// Sesion 25: perfiles de la botella de mesa (0,33 m, con hombro, cuello y pico) y del vaso de plastico rojo de fiesta
+        /// (0,11 m, conico, pared fina con labio y fondo), para Lathe.
+        static readonly Vector2[] BottleProfile = { new Vector2(0f, 0f), new Vector2(0.034f, 0f), new Vector2(0.034f, 0f), new Vector2(0.036f, 0.006f), new Vector2(0.036f, 0.2f), new Vector2(0.034f, 0.218f), new Vector2(0.024f, 0.245f), new Vector2(0.015f, 0.268f), new Vector2(0.013f, 0.31f), new Vector2(0.0155f, 0.314f), new Vector2(0.0155f, 0.325f), new Vector2(0.0155f, 0.325f), new Vector2(0.011f, 0.328f), new Vector2(0f, 0.328f) };
+        static readonly Vector2[] CupProfile = { new Vector2(0f, 0f), new Vector2(0.03f, 0f), new Vector2(0.03f, 0f), new Vector2(0.044f, 0.106f), new Vector2(0.047f, 0.108f), new Vector2(0.046f, 0.112f), new Vector2(0.0425f, 0.11f), new Vector2(0.0285f, 0.006f), new Vector2(0f, 0.006f) };
+        /// Sesion 25: malla de revolucion acostada de costado sobre una superficie (altura surface), centrada en x-z donde estaba
+        /// el cilindro de antes. El eje va del fondo a la boca o el pico. Si es conica (radio rBase en el fondo y rTop en la
+        /// boca) se inclina el medio angulo del cono: apoya a lo largo de una generatriz, sin hundirse ni quedar en el aire.
+        static void Lying(string n, Transform parent, Mesh mesh, Material m, Vector3 center, float surface, float yaw, float length, float rBase, float rTop)
+        {
+            float a = Mathf.Atan2(rTop - rBase, length);
+            var q = Quaternion.Euler(0f, yaw, 90f - a * Mathf.Rad2Deg); var axis = q * Vector3.up;
+            var at = center - axis * (length * 0.5f); at.y = surface + rBase * Mathf.Cos(a);
+            MeshObj(n, parent, mesh, m, at, q, Vector3.one, true);
+        }
         /// Sesion 25: un monton de manies pelados dentro del cuenco (elipsoides chicos con giro y tamano al azar). Origen en la
         /// base del cuenco; cada mani queda adentro de la pared interior a su altura.
         static Mesh PeanutHeap(string name, int count, int seed)
@@ -1103,7 +1117,9 @@ namespace UncleExtraction.EditorTools
                     p = c + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
                 }
                 if (Mathf.Abs(p.x) > hx - 0.1f || p.z < doorZ + 0.15f || p.z > backZ - 0.1f) continue;
-                if (p.x > -6.0f && p.x < -8.9f + 3.0f && p.z > 7.4f) p.y = 0.245f; // sobre la tarima
+                // sobre la tarima (x -8,9 a -5,9, z desde 7,4). Sesion 25: decia p.x > -6,0, asi que solo una franja de 10 cm subia
+                // y el resto del papel picado de la tarima quedaba enterrado dentro de ella, a la altura del piso
+                if (p.x > -8.9f && p.x < -8.9f + 3.0f && p.z > 7.4f) p.y = 0.245f;
                 p.y += 0.012f;
                 flakes[i % cols.Length].Add((p, (float)rf.NextDouble() * 360f, 0.03f + (float)rf.NextDouble() * 0.025f));
             }
@@ -1112,11 +1128,14 @@ namespace UncleExtraction.EditorTools
             // ---- botellas y vasos de plastico tirados (lejos de los recorridos)
             var brown = Mat("Bottle_Brown", new Color(0.32f, 0.15f, 0.04f), 0.85f);
             var cup = Mat("Cup_Red", new Color(0.8f, 0.1f, 0.1f), 0.5f);
-            Cyl("Bottle_Down", g, new Vector3(-6.2f, 0.035f, 8.0f), 0.035f, 0.24f, brown, Quaternion.Euler(0, 30, 90));
-            Cyl("Bottle_Down", g, new Vector3(-8.1f, 0.035f, 2.0f), 0.035f, 0.24f, brown, Quaternion.Euler(0, -60, 90));
-            Cyl("Cup_Down", g, new Vector3(-3.0f, 0.04f, 7.6f), 0.04f, 0.1f, cup, Quaternion.Euler(0, 10, 90));
-            Cyl("Cup_Down", g, new Vector3(8.1f, 0.04f, 2.6f), 0.04f, 0.1f, cup, Quaternion.Euler(0, 80, 90));
-            Cyl("Cup_Stand", g, new Vector3(-6.0f, 0.295f, 8.9f), 0.04f, 0.1f, cup);
+            // sesion 25: con forma de botella y de vaso (antes cilindros sin cuello ni boca); mismos lugares
+            var bottleM = Lathe("amb_bottle", BottleProfile); var cupM = Lathe("amb_party_cup", CupProfile);
+            // esta queda sobre la tarima (x -8,9 a -5,9, z 7,4 a 9,8, tapa a 0,245); antes estaba a la altura del piso, enterrada en ella
+            Lying("Bottle_Down", g, bottleM, brown, new Vector3(-6.2f, 0f, 8.0f), 0.245f, 30f, 0.328f, 0.036f, 0.036f);
+            Lying("Bottle_Down", g, bottleM, brown, new Vector3(-8.1f, 0f, 2.0f), 0f, -60f, 0.328f, 0.036f, 0.036f);
+            Lying("Cup_Down", g, cupM, cup, new Vector3(-3.0f, 0f, 7.6f), 0f, 10f, 0.112f, 0.03f, 0.047f);
+            Lying("Cup_Down", g, cupM, cup, new Vector3(8.1f, 0f, 2.6f), 0f, 80f, 0.112f, 0.03f, 0.047f);
+            MeshObj("Cup_Stand", g, cupM, cup, new Vector3(-6.0f, 0.245f, 8.9f), Quaternion.identity, Vector3.one, true);
         }
 
         // =====================================================================================================  barra y mesas
@@ -1170,7 +1189,7 @@ namespace UncleExtraction.EditorTools
             Ashtray("Ashtray_Bar", new Vector3(3.75f, top, bz - 0.2f), 30f, true);
             // mesas (tapa a 0,82 m; la del vaso senuelo queda limpia para que el vaso se lea)
             // sesion 25: botella de una pieza con hombro, cuello y pico (antes dos cilindros, uno sobre el otro); mismo alto (0,33 m)
-            var bottleM = Lathe("amb_bottle", new[] { new Vector2(0f, 0f), new Vector2(0.034f, 0f), new Vector2(0.034f, 0f), new Vector2(0.036f, 0.006f), new Vector2(0.036f, 0.2f), new Vector2(0.034f, 0.218f), new Vector2(0.024f, 0.245f), new Vector2(0.015f, 0.268f), new Vector2(0.013f, 0.31f), new Vector2(0.0155f, 0.314f), new Vector2(0.0155f, 0.325f), new Vector2(0.0155f, 0.325f), new Vector2(0.011f, 0.328f), new Vector2(0f, 0.328f) });
+            var bottleM = Lathe("amb_bottle", BottleProfile);
             void Bottle(Vector3 p, Material m) => MeshObj("Bottle", g, bottleM, m, p, Quaternion.identity, Vector3.one, true);
             void Pint(Vector3 p, float fill)
             {
@@ -1182,7 +1201,7 @@ namespace UncleExtraction.EditorTools
             Ashtray("Ashtray", new Vector3(-4.9f, tt, 2.75f), 200f, true);
             Bottle(new Vector3(-7.1f, tt, 4.2f), brown); Pint(new Vector3(-7.25f, tt, 4.6f), 0f);
             Bottle(new Vector3(7.4f, tt, 4.05f), green); Bottle(new Vector3(7.55f, tt, 4.0f), brown); Pint(new Vector3(7.3f, tt, 4.45f), 0.6f);
-            Cyl("Bottle_Fallen", g, new Vector3(7.75f, tt + 0.035f, 4.35f), 0.035f, 0.24f, brown, Quaternion.Euler(0, 60, 90));
+            Lying("Bottle_Fallen", g, bottleM, brown, new Vector3(7.75f, 0f, 4.35f), tt, 60f, 0.328f, 0.036f, 0.036f);
             Ashtray("Ashtray", new Vector3(7.95f, tt, 4.05f), 110f, false);
         }
 
