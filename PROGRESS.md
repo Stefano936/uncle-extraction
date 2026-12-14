@@ -1,5 +1,29 @@
 # Estado del proyecto
 
+## Sesión 25 · menú: la columna de botones crece con el texto · rama `claude/s25-columna-menu`
+
+Sobre `main` `a104f3e` (PR #73 fusionada).
+
+- **Antes:** la página del menú crece con el tamaño de texto (`Ui.K(620)`), pero sus botones, notas y campos medían 560 fijos. Al 150 % ([antes y ahora](docs/capturas/sesion25/columna_menu.jpg)):
+  - «CREAR PARTIDA EN LA RED LOCAL» se partía en dos líneas chicas.
+  - «CREAR SALA POR INTERNET» e «INGRESAR CÓDIGO DE SALA» salían más chicos que «UNIRSE CON CÓDIGO».
+- **Ahora:**
+  - La columna mide `FrontendMenu.ColumnWidth` = `Ui.K(560)`, y los campos escalan su rótulo y su caja. Al 100 % no cambia nada.
+  - El botón del laboratorio articulado (solo editor, build de desarrollo o `-ueDebug`) dice en español «LAB: TÍO ARTICULADO (PRUEBA)», como en inglés. Con «LABORATORIO: …» se partía en dos líneas incluso al 100 %.
+- **Prueba nueva:** `MenuNavigationTests.MenuColumns_ReadOnOneLine_AtOneSize`, en las páginas Principal, Solo, Amigos y Red local, en es_UY y en, al 100 y al 150 %, en unidades del lienzo. Exige que cada botón de la columna ocupe una línea y que la página tenga un solo tamaño.
+  - Con el ancho fijo y el rótulo largo, falla ya al 100 % en el botón del laboratorio.
+  - Con el ancho fijo y el rótulo corto, falla al 150 %: «es_UY 1,5 Solo: LAB: TÍO ARTICULADO (PRUEBA) en una linea. Expected 1, but was 2».
+
+| Comprobación | Resultado |
+| --- | --- |
+| PlayMode `MenuNavigationTests`, `UiTests`, `GameFlowTests`, `Session17PlayTests`, `RealInputTests`, `GuideLifecycleTests` | PASS 73/73 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Auditoría de interfaz es_UY (`ui_audit.ps1 -Build UncleExtraction_S25M`, commit `16317b4`) | PASS 15/15, 0 problemas; revisado a ojo en 4:3 y 21:9 al 150 %: «CREAR PARTIDA EN LA RED LOCAL» en una línea y Amigos con un solo tamaño; al 100 % no cambia |
+| Auditoría de interfaz en (`-Lang en -Quick`, misma build) | PASS 6/6, 0 problemas |
+| EditMode, bots, red y rendimiento | NOT_RUN: el cambio es el ancho de la columna del menú y un rótulo de desarrollo |
+
+Visto de paso: en el menú principal en 4:3 al 150 %, «SALIR» aparece resaltado porque el cursor de la auditoría quedó encima. Mirado de cerca, no es un defecto: el foco de teclado («JUGAR SOLO») lleva el anillo ámbar grueso además del resaltado, y el paso del mouse solo el borde fino del botón.
+
 ## Sesión 25 · Opciones: la lista de teclas con un solo tamaño · rama `claude/s25-opciones-teclas`
 
 Sobre `main` `2d98116` (PR #72 fusionada).
