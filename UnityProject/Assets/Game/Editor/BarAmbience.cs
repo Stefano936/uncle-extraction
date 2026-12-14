@@ -192,7 +192,7 @@ namespace UncleExtraction.EditorTools
         }
         static readonly Color Skin = new Color(0.86f, 0.64f, 0.5f), HairDark = new Color(0.12f, 0.09f, 0.07f);
         /// Retrato de estudio del tio de joven: pelo oscuro, bigote de manubrio, nariz colorada, saco y corbata.
-        static Texture2D PhotoPortrait() => Gen("amb_photo_portrait", 96, 128, (u, v, r) =>
+        static Texture2D PhotoPortrait() => Gen("amb_photo_portrait", 192, 256, (u, v, r) =>
         {
             Color c = Color.Lerp(new Color(0.58f, 0.55f, 0.5f), new Color(0.3f, 0.28f, 0.26f), v);
             if (Ell(u, v, 0.5f, 0.02f, 0.44f, 0.32f)) c = new Color(0.17f, 0.16f, 0.19f);                              // saco
@@ -210,7 +210,7 @@ namespace UncleExtraction.EditorTools
             return OldPrint(c, u, v, r, 0.85f, 0.06f);
         }, 141);
         /// Equipo de futbol del barrio: seis de pie y cinco agachados con camiseta celeste; el tio, al medio, con la copa.
-        static Texture2D PhotoTeam() => Gen("amb_photo_team", 160, 112, (u, v, r) =>
+        static Texture2D PhotoTeam() => Gen("amb_photo_team", 320, 224, (u, v, r) =>
         {
             Color c = v > 0.5f ? Color.Lerp(new Color(0.6f, 0.64f, 0.66f), new Color(0.78f, 0.8f, 0.8f), (v - 0.5f) * 2f) : new Color(0.3f, 0.44f, 0.24f);
             if (v > 0.5f && v < 0.6f && Mathf.Repeat(u * 40f, 1f) < 0.5f) c *= 0.85f;                                  // tribuna
@@ -237,7 +237,7 @@ namespace UncleExtraction.EditorTools
             return OldPrint(c, u, v, r, 0.3f, 0.16f);
         }, 142);
         /// De pesca: el tio con gorro en el bote, sosteniendo un pescado casi tan grande como el.
-        static Texture2D PhotoFishing() => Gen("amb_photo_fishing", 128, 96, (u, v, r) =>
+        static Texture2D PhotoFishing() => Gen("amb_photo_fishing", 256, 192, (u, v, r) =>
         {
             Color c = v > 0.5f ? Color.Lerp(new Color(0.62f, 0.72f, 0.8f), new Color(0.82f, 0.86f, 0.88f), (v - 0.5f) * 2f)
                 : new Color(0.25f, 0.4f, 0.45f) * (0.9f + 0.15f * Mathf.Sin(u * 50f + v * 140f));
@@ -253,7 +253,7 @@ namespace UncleExtraction.EditorTools
             return OldPrint(c, u, v, r, 0.25f, 0.2f);
         }, 143);
         /// El tio en el karaoke, con flash: camisa roja, gorrito de cumpleanos, ojos cerrados y el microfono.
-        static Texture2D PhotoKaraoke() => Gen("amb_photo_karaoke", 96, 128, (u, v, r) =>
+        static Texture2D PhotoKaraoke() => Gen("amb_photo_karaoke", 192, 256, (u, v, r) =>
         {
             Color c = new Color(0.06f, 0.04f, 0.08f);
             if (Ell(u, v, 0.5f, 0.6f, 0.45f, 0.55f)) c = Color.Lerp(c, new Color(0.45f, 0.15f, 0.5f), 0.5f);
@@ -272,7 +272,7 @@ namespace UncleExtraction.EditorTools
             return OldPrint(c, u, v, r, 0.08f, 0.08f);
         }, 144);
         /// Recorte de diario: titular, foto en trama y columnas de texto, amarillento.
-        static Texture2D PhotoClipping() => Gen("amb_photo_clipping", 96, 128, (u, v, r) =>
+        static Texture2D PhotoClipping() => Gen("amb_photo_clipping", 192, 256, (u, v, r) =>
         {
             Color c = new Color(0.88f, 0.85f, 0.76f), ink = new Color(0.2f, 0.19f, 0.18f);
             if (In(u, v, 0.08f, 0.88f, 0.92f, 0.94f)) c = ink;                                                         // nombre del diario
@@ -843,7 +843,8 @@ namespace UncleExtraction.EditorTools
                     B("Photo_Rim", t, P(-W * 0.5f - b * 0.5f, 0f, -0.028f), new Vector3(b, H, 0.014f), frame, t.rotation);
                     B("Photo_Rim", t, P(W * 0.5f + b * 0.5f, 0f, -0.028f), new Vector3(b, H, 0.014f), frame, t.rotation);
                     if (m > 0f) B("Photo_Mat", t, P(0f, 0f, -0.0235f), new Vector3(W, H, 0.003f), matBoard, t.rotation);
-                    B("Photo_Print", t, P(0f, 0f, -0.026f), new Vector3(w, h, 0.002f), Mat("Photo_" + n, Color.white, 0.55f, 0f, tex), t.rotation);
+                    // la cara -z del cubo muestra la textura girada media vuelta: la copia va girada 180 grados para quedar derecha
+                    B("Photo_Print", t, P(0f, 0f, -0.026f), new Vector3(w, h, 0.002f), Mat("Photo_" + n, Color.white, 0.55f, 0f, tex), t.rotation * Quaternion.Euler(0f, 0f, 180f));
                     return t;
                 }
                 Photo("Portrait", new Vector2(-1.45f, 1.72f), 0.34f, 0.45f, PhotoPortrait(), walnut, 0.04f, 0.04f, 0f);
@@ -857,7 +858,7 @@ namespace UncleExtraction.EditorTools
                 Text("Photo_Plaque_Text", team, "CAMPEONES 1984", new Vector3(-0.55f, 1.33f, backZ - 0.0115f), Quaternion.identity, new Color(0.12f, 0.08f, 0.04f), 0.0032f, PaintedText("Plaque_Ink", FontBold(), 0.35f));
                 B("Picture_Lamp", f, new Vector3(-0.55f, 2.08f, backZ - 0.06f), new Vector3(0.34f, 0.035f, 0.06f), brassP);
                 B("Picture_Lamp_Arm", f, new Vector3(-0.55f, 2.1f, backZ - 0.03f), new Vector3(0.03f, 0.03f, 0.06f), brassP);
-                L("Photo_Wash", f, LightType.Spot, new Vector3(-0.4f, 2.55f, backZ - 0.9f), Tungsten, 1.1f, 3.5f, new Vector3(-0.35f, 1.65f, backZ), 85f);
+                L("Photo_Wash", f, LightType.Spot, new Vector3(-0.45f, 2.25f, backZ - 1.1f), Tungsten, 1.1f, 3.5f, new Vector3(-0.45f, 1.62f, backZ), 75f);
             }
 
             // ---- estante alto con trofeos y botellas viejas sobre la puerta de entrada (muro del frente, adentro)
