@@ -372,6 +372,38 @@ namespace UncleExtraction.Tests
             Assert.AreEqual(Loc.T("hud.shake"), hud.AttackText, $"a {Dist():0.00} m esta por agarrarlo: la sacudida avisa");
         }
 
+        /// Sesion 25 (capturas en cooperativo): el invitado que pierde al anfitrion vuelve al menu en 2 s. NGO ya saco al jugador
+        /// propio y la ronda dejo de informar el final, asi que esos 2 s se veia la camara general (la camioneta desde afuera)
+        /// sin ningun texto. Ahora, con el parte en pantalla, un aviso lo reemplaza («El anfitrion salio · Volviendo al
+        /// menu...») con un boton para no esperar; a los 2 s llega solo al menu, que muestra el motivo.
+        [UnityTest]
+        public IEnumerator GuestLosingTheHost_SeesWhyWhileReturningToTheMenu()
+        {
+            try
+            {
+                yield return LoadGame("Bar_LastRound");
+                Object.FindAnyObjectByType<ExtractionZone>().Secure();
+                yield return new WaitForSecondsRealtime(0.8f);
+                var flow = GameFlowUI.Instance; Assert.IsNotNull(flow);
+                Assert.IsTrue(flow.ResultsVisible, "el parte en pantalla, como cuando el anfitrion cierra");
+                NetSession.Say("error.host_left", 10f);
+                NetSession.BeginReturnToMenu();
+                yield return null; yield return null;
+                Assert.IsTrue(flow.ReturningShown, "aviso de que vuelve al menu");
+                Assert.IsFalse(flow.ResultsVisible, "el aviso reemplaza al parte");
+                var texts = Object.FindObjectsByType<Text>(FindObjectsSortMode.None).Where(x => x.isActiveAndEnabled).Select(x => x.text).ToList();
+                Assert.IsTrue(texts.Any(x => x.Contains(Loc.T("error.host_left")) && x.Contains(Loc.T("net.returning_menu"))), "dice por que y que vuelve: " + string.Join(" | ", texts));
+                CollectionAssert.Contains(texts, Loc.T("button.back_menu"), "boton para no esperar");
+                Assert.AreEqual(Cursor.lockState, CursorLockMode.None, "con el cursor libre para el boton");
+                for (float w = 0; w < 4f && Object.FindAnyObjectByType<FrontendMenu>() == null; w += Time.unscaledDeltaTime) yield return null;
+                var menu = Object.FindAnyObjectByType<FrontendMenu>(); Assert.IsNotNull(menu, "a los 2 s vuelve solo al menu");
+                Assert.IsFalse(NetSession.ReturningToMenu);
+                yield return null; yield return null;
+                Assert.AreEqual("error.host_left", menu.ErrorShown, "y el menu muestra el motivo");
+            }
+            finally { NetSession.Say("", 0f); }
+        }
+
         /// Sesion 25: con texto grande, en la sala el subtitulo del modo se partia en cualquier palabra y la segunda linea
         /// («sacarlo.») quedaba sobre el borde de la lista de jugadores; y la fila de cada jugador («Jugador 1 (VOS) — Anfitrión»)
         /// se partia. Ni el modo ni la lista se parten por donde caiga, ninguno se achica mas del 15 % (achicarlos hasta que

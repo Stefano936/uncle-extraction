@@ -417,6 +417,15 @@
       "max_lines": 2
     },
     {
+      "key": "net.returning_menu",
+      "en": "Returning to the menu...",
+      "es_UY": "Volviendo al menú...",
+      "scope": "lobby",
+      "max_width_reference_px": 570,
+      "font_reference_px": 27,
+      "max_lines": 2
+    },
+    {
       "key": "lobby.creating",
       "en": "Creating room...",
       "es_UY": "Creando sala...",

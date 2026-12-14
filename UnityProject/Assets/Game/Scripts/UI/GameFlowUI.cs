@@ -24,7 +24,7 @@ namespace UncleExtraction
         /// Pausa o resultados en pantalla, o escuchando una tecla para remapear: no se controla al personaje.
         public static bool BlockingInput => InputBindings.Listening || Ui.Typing || (Instance && Instance.isActiveAndEnabled && (Instance.paused || (Instance.round && (Instance.round.State != RoundState.Running || Instance.round.InLobby))));
         public bool LobbyVisible => lobby != null && lobby.Root && lobby.Root.gameObject.activeSelf;
-        LobbyView lobby; RectTransform connecting; Text connectingText;
+        LobbyView lobby; RectTransform connecting; Text connectingText; Button connectingButton;
         public bool ConnectingVisible => connecting && connecting.gameObject.activeSelf;
         public bool ResultsVisible => resultsRoot && resultsRoot.gameObject.activeSelf;
         public string ResultsTitle => resTitle ? resTitle.text : "";
@@ -55,6 +55,7 @@ namespace UncleExtraction
             connectingText = Ui.Label(connecting, "Text", "", Ui.FontBody, Ui.Text, TextAnchor.UpperCenter, true); Inset(connectingText, 30, 40, 30, 0);
             var cancel = Ui.Button(connecting, "Cancel", "", new Vector2(0.5f, 0f), new Vector2(0, 40), new Vector2(420, Ui.ButtonH), NetSession.LeaveToMenu);
             cancel.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0f); cancel.gameObject.AddComponent<LocText>().key = "button.cancel";
+            connectingButton = cancel;
             connecting.gameObject.SetActive(false);
         }
 
@@ -136,6 +137,7 @@ namespace UncleExtraction
         void Update()
         {
             if (options == null && builtScale > 0f && Mathf.Abs(builtScale - Ui.TextScale) > 0.01f) RebuildPanels();
+            if (NetSession.ReturningToMenu) { ShowReturning(); return; }
             if (!round) return;
             bool ended = round.State != RoundState.Running;
             if (ended && resultsSince < 0f) { resultsSince = Time.unscaledTime; CloseOverlays(); paused = false; if (Time.timeScale == 0f) Time.timeScale = 1f; }
@@ -159,6 +161,25 @@ namespace UncleExtraction
 
         Image backdrop; float backdropA;
         /// Sesion 24: con una ventana modal abierta la escena se oscurece (fundido corto, en tiempo real: la pausa detiene el reloj).
+        /// Sesion 25: el invitado perdio al anfitrion y vuelve al menu en 2 s (NetSession.ReturningToMenu). En el mismo panel
+        /// que «Conectando...», sobre el velo: el motivo, que vuelve al menu y un boton para no esperar.
+        public bool ReturningShown => connecting && connecting.gameObject.activeSelf && NetSession.ReturningToMenu;
+        void ShowReturning()
+        {
+            if (!connecting) return;
+            if (!connecting.gameObject.activeSelf || resultsRoot.gameObject.activeSelf || paused)
+            {
+                CloseOverlays(); paused = false; resultsRoot.gameObject.SetActive(false); if (lobby != null && lobby.Root) lobby.Root.gameObject.SetActive(false);
+                if (pauseRoot) pauseRoot.gameObject.SetActive(false);
+                connecting.gameObject.SetActive(true); connecting.SetAsLastSibling();
+                var lt = connectingButton ? connectingButton.GetComponent<LocText>() : null; if (lt) Destroy(lt);
+                if (connectingButton) { connectingButton.GetComponentInChildren<Text>().text = Loc.T("button.back_menu"); EventSystem.current?.SetSelectedGameObject(connectingButton.gameObject); }
+            }
+            connectingText.text = Loc.T("error.host_left") + "\n" + Loc.T("net.returning_menu");
+            Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
+            UpdateBackdrop(true);
+        }
+
         void UpdateBackdrop(bool connectingShown)
         {
             if (!backdrop) return;
