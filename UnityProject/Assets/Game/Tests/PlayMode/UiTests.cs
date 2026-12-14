@@ -317,7 +317,7 @@ namespace UncleExtraction.Tests
         }
 
         /// Sesion 25: el aviso de que se desconecto un compañero (y de los segundos de reloj que se suman) solo llegaba a la linea
-        /// de estado, que en partida muestra el HUD de depuracion. Ahora sale en el HUD, en el lugar del aviso de ataque: entero,
+        /// de estado, que en partida muestra el HUD de depuracion. Ahora sale en el HUD, arriba a la derecha: entero,
         /// sin achicarse de mas, sin tocar el objetivo, el reloj, el subtitulo ni la guia, en los dos HUD, en es_UY y en, al 100 % y al 150 %. Un ataque
         /// que alcanza al jugador lo tapa y su tiempo no corre mientras tanto; despues vuelve y a los 8 s se va.
         [UnityTest]
@@ -342,6 +342,7 @@ namespace UncleExtraction.Tests
                     GameSettings.Hud = profile; Loc.SetLanguage(lang); Ui.TextScale = ts; GameSettings.TextScale = ts;
                     for (int f = 0; f < 4; f++) yield return null;
                     hud = Object.FindAnyObjectByType<GameHud>();
+                    if (FirstSteps.Instance) { FirstSteps.Instance.ShowForTool(); yield return null; } // la guia a la vista: se comprueba de verdad
                     NetSession.Say(msg, 6f); yield return null; yield return null;
                     Canvas.ForceUpdateCanvases();
                     string want = Loc.Coded(msg);
@@ -356,10 +357,10 @@ namespace UncleExtraction.Tests
                     foreach (var name in new[] { "Objective", "Timer", "Subtitle", "Guide" })
                         foreach (var other in all.Where(r => r && r != box && r.name == name && r.gameObject.activeInHierarchy && r.GetComponent<Image>()))
                             Assert.IsFalse(Overlap(box, other), $"{profile} {lang} {ts} ({Screen.width}x{Screen.height}): el aviso toca «{name}»");
-                    // la caja del objetivo puede aparecer en cualquier momento (desafio, «cerrá la camioneta»): el aviso empieza debajo
-                    var ob = all.Single(r => r && r.name == "Objective" && r.Find("Detail") && r.transform.parent == box.parent);
-                    float noticeTop = -box.anchoredPosition.y, objectiveBottom = -ob.anchoredPosition.y + ob.sizeDelta.y;
-                    Assert.GreaterOrEqual(noticeTop - objectiveBottom, 8f, $"{profile} {lang} {ts}: el aviso (arriba en {noticeTop}) queda pegado a la caja del objetivo (abajo en {objectiveBottom})");
+                    // la caja del objetivo y la guia pueden aparecer en cualquier momento (desafio, «cerrá la camioneta»): aunque
+                    // no se vean ahora, el aviso no ocupa su lugar
+                    foreach (var r in all.Where(r => r && r != box && (r.name == "Objective" && r.Find("Detail") || r.name == "Guide" || r.name == "Timer")))
+                        Assert.IsFalse(Overlap(box, r), $"{profile} {lang} {ts} ({Screen.width}x{Screen.height}): el aviso ocupa el lugar de «{r.name}» (activo={r.gameObject.activeInHierarchy})");
                 }
 
                 // un ataque que lo alcanza tapa el aviso y lo deja esperando; despues vuelve y a los 8 s de verse se va
@@ -388,7 +389,7 @@ namespace UncleExtraction.Tests
                 Assert.AreEqual("", hud.TeamNoticeText, "el aviso se va");
                 Assert.Greater(rest, GameHud.TeamNoticeSeconds - 1.5f, "el tiempo del aviso no corrio durante el ataque");
             }
-            finally { Ui.TextScale = ts0; GameSettings.TextScale = gs0; Loc.SetLanguage(l0); GameSettings.Hud = hud0; NetSession.Say("", 0f); }
+            finally { Ui.TextScale = ts0; GameSettings.TextScale = gs0; Loc.SetLanguage(l0); GameSettings.Hud = hud0; NetSession.Say("", 0f); if (FirstSteps.Instance) FirstSteps.Instance.HideForTool(); }
         }
 
         /// Sesion 25 (capturas en cooperativo): el aviso de ataque salia para todos, tambien para quien estaba lejos y no lo
