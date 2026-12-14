@@ -131,22 +131,31 @@ def counter():
     p.box((0, 2.33, 1.06), (4.1, 0.04, 0.1), T, 0.006)
     rnd = random.Random(21)
     bottle_mats = ["RS_BottleAmber", "RS_BottleGreen", "RS_BottleClear", "RS_BottleRed"]
-    shapes = [  # (radio, alto del cuerpo, cuello)
-        [(0.035, 0.0), (0.036, 0.19), (0.03, 0.22), (0.013, 0.25), (0.013, 0.31), (0.0, 0.31)],          # whisky
-        [(0.04, 0.0), (0.04, 0.14), (0.02, 0.2), (0.012, 0.22), (0.012, 0.29), (0.0, 0.29)],            # vino
-        [(0.045, 0.0), (0.046, 0.12), (0.036, 0.15), (0.015, 0.18), (0.015, 0.22), (0.0, 0.22)],          # licor ancho
-        [(0.03, 0.0), (0.03, 0.2), (0.02, 0.23), (0.01, 0.25), (0.01, 0.33), (0.0, 0.33)],               # alta
+    # sesion 25: hombros redondeados, pico con labio y 20 lados (antes 6 puntos por perfil, hombro en cono recto y 12 lados:
+    # de cerca, detras del cantinero, se veian facetadas). Cada forma: (perfil, alto del cuerpo recto para la etiqueta)
+    shapes = [
+        ([(0.034, 0.0), (0.036, 0.005), (0.036, 0.19), (0.034, 0.205), (0.028, 0.22), (0.02, 0.234), (0.0145, 0.247),
+          (0.013, 0.26), (0.013, 0.298), (0.0155, 0.3), (0.0155, 0.31), (0.011, 0.312), (0.0, 0.312)], 0.19),           # whisky
+        ([(0.038, 0.0), (0.04, 0.005), (0.04, 0.14), (0.038, 0.158), (0.032, 0.175), (0.024, 0.19), (0.016, 0.203),
+          (0.0125, 0.215), (0.012, 0.278), (0.0145, 0.28), (0.0145, 0.29), (0.01, 0.292), (0.0, 0.292)], 0.14),          # vino
+        ([(0.044, 0.0), (0.046, 0.005), (0.046, 0.12), (0.043, 0.135), (0.036, 0.148), (0.025, 0.16), (0.017, 0.171),
+          (0.015, 0.18), (0.015, 0.2), (0.018, 0.203), (0.018, 0.218), (0.012, 0.221), (0.0, 0.221)], 0.12),            # licor ancho
+        ([(0.028, 0.0), (0.03, 0.005), (0.03, 0.2), (0.028, 0.215), (0.021, 0.228), (0.014, 0.24), (0.0105, 0.252),
+          (0.01, 0.262), (0.01, 0.318), (0.0125, 0.32), (0.0125, 0.33), (0.008, 0.332), (0.0, 0.332)], 0.2),            # alta
     ]
     for y in (1.18, 1.62, 2.02):
         p.box((0, y, 0.98), (3.86, 0.018, 0.24), "RS_ShelfGlass", 0.0)
         for s in (-1, 1): p.box((s * 1.88, y - 0.03, 1.05), (0.03, 0.05, 0.08), B, 0.006)
         x = -1.85
         while x < 1.82:
-            k = rnd.randrange(len(shapes)); prof = shapes[k]
+            k = rnd.randrange(len(shapes)); prof, body = shapes[k]; r = max(q[0] for q in prof)
             m = bottle_mats[rnd.randrange(len(bottle_mats))]
-            p.lathe((x, y + 0.009, 0.98 + rnd.uniform(-0.04, 0.04)), prof, m, seg=12)
-            if rnd.random() < 0.7: p.lathe((x, y + 0.06, 0.98), [(prof[0][0] + 0.002, 0.0), (prof[0][0] + 0.002, 0.07), (0.0, 0.07)], "RS_Label", seg=12)
-            x += prof[0][0] * 2 + rnd.uniform(0.03, 0.08)
+            z = 0.98 + rnd.uniform(-0.04, 0.04)
+            p.lathe((x, y + 0.009, z), prof, m, seg=20)
+            if rnd.random() < 0.7:  # etiqueta dentro del cuerpo recto, centrada en la botella (antes en z 0,98 aunque la botella se corriera)
+                top = min(body - 0.012, 0.13)
+                p.lathe((x, y + 0.009 + 0.045, z), [(r + 0.0015, 0.0), (r + 0.0015, top - 0.045), (0.0, top - 0.045)], "RS_Label", seg=20)
+            x += r * 2 + rnd.uniform(0.03, 0.08)
     return p
 
 
