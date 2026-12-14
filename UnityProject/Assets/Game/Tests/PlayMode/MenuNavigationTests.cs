@@ -112,8 +112,8 @@ namespace UncleExtraction.Tests
 
         /// Sesion 25: los campos de texto (IP, puerto, codigo de sala, nombre) escribian en crema sobre la tecla clara del kit,
         /// cuya cara es del mismo crema: el texto no se veia. Cada campo de cada pagina contrasta al menos 4,5:1 con su fondo.
-        /// Sesion 25: la lista de teclas de Opciones con un solo tamaño de letra, en una linea. Antes cada fila tomaba el maximo
-        /// del boton (40 al 150 %) y el ajuste automatico achicaba solo las largas («Agarrar izquierda: [Clic izq.]»).
+        /// Sesion 25: la lista de teclas de Opciones con un solo tamaño de letra, en una linea. Al 150 % el ajuste automatico
+        /// achicaba solo las filas largas («Agarrar izquierda: [Clic izq.]») y la lista quedaba con varios tamaños.
         [UnityTest]
         public IEnumerator Options_KeyList_SharesOneTextSize()
         {
@@ -138,8 +138,8 @@ namespace UncleExtraction.Tests
                     foreach (var r in rows) Assert.AreEqual(1, r.cachedTextGenerator.lineCount, $"{lang} {ts}: «{r.text}» en una linea");
                     int min = rows.Min(r => r.cachedTextGenerator.fontSizeUsedForBestFit), max = rows.Max(r => r.cachedTextGenerator.fontSizeUsedForBestFit);
                     Assert.LessOrEqual(max - min, 1, $"{lang} {ts}: un solo tamaño en la lista ({sizes})");
-                    Assert.GreaterOrEqual(min, Mathf.RoundToInt((Ui.FontHud + 1) * ts) * 2 / 3, $"{lang} {ts}: no baja de 2/3 ({sizes})");
-                    Assert.LessOrEqual(max, Mathf.RoundToInt((Ui.FontHud + 1) * ts), $"{lang} {ts}: tamaño de lista, no de boton grande ({sizes})");
+                    Assert.GreaterOrEqual(min, Mathf.RoundToInt(Ui.FontButton * ts) * 2 / 3, $"{lang} {ts}: no baja de 2/3 ({sizes})");
+                    Assert.LessOrEqual(max, Mathf.RoundToInt(Ui.FontButton * ts), $"{lang} {ts}: no pasa del tamaño de boton ({sizes})");
                 }
             }
             finally

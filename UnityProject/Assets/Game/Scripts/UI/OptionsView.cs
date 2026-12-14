@@ -138,15 +138,16 @@ namespace UncleExtraction
             refresh.Add(() => { lab.text = Loc.T("settings.name"); if (!f.isFocused) f.SetTextWithoutNotify(draft.name); });
         }
 
-        // sesion 25: la lista de teclas con un solo tamaño. Antes cada fila ponia fontSize = FontHud + 1, pero con el ajuste
-        // automatico Unity usa el maximo del boton (27, o 40 al 150 %): las filas salian grandes y al 150 % se achicaban solo las
-        // largas («Agarrar izquierda: [Clic izq.]»). Ahora todas usan el tamaño de la mas larga que entra, desde K(FontHud + 1).
+        // sesion 25: la lista de teclas con un solo tamaño. Cada fila ponia fontSize = FontHud + 1, que el ajuste automatico
+        // ignoraba (usa el maximo del boton: 27, o 40 al 150 %), y al 150 % se achicaban solo las largas («Agarrar izquierda:
+        // [Clic izq.]»). Ahora todas usan el tamaño de la mas larga que entra, desde el del boton: con 21 la lista quedaba chica
+        // al lado de la columna izquierda (revisado en las capturas de la auditoria).
         readonly List<Text> bindTexts = new List<Text>(); string bindFitFor;
         void FitBindings()
         {
             string all = string.Join("|", bindTexts.Select(t => t ? t.text : ""));
             if (all == bindFitFor) return;
-            bindFitFor = all; Ui.SameSize(bindTexts, Mathf.RoundToInt(Ui.K(Ui.FontHud + 1)));
+            bindFitFor = all; Ui.SameSize(bindTexts, Mathf.RoundToInt(Ui.K(Ui.FontButton)));
         }
 
         void Rebind(Transform p, string id, Vector2 pos)
