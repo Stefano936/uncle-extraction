@@ -113,7 +113,9 @@ namespace UncleExtraction
 
         Button Btn(Transform p, string name, string key, float y, System.Action a)
         {
-            var b = Ui.Button(p, name, "", new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(520, Ui.ButtonH), a);
+            // sesion 25: el ancho crece con el texto, como los paneles (pausa K(700), parte K(900)). Con 520 fijos, al 150 % el
+            // ajuste automatico achicaba solo los rotulos largos y la columna quedaba con letras de tres tamaños.
+            var b = Ui.Button(p, name, "", new Vector2(0.5f, 1f), new Vector2(0, y), new Vector2(Ui.K(520), Ui.ButtonH), a);
             b.gameObject.AddComponent<LocText>().key = key; return b;
         }
         /// Limita un texto a una franja desde arriba (para que un titulo largo se ajuste en vez de pisar lo de abajo).
