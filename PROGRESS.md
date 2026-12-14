@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `fc4da6e`, con las PR #63 a #93 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `4e91dfa`, con las PR #63 a #94 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -26,6 +26,38 @@
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · perchero con ropa de verdad, el estante y las botellas que no se veían, y el MSAA 4x que se perdía al regenerar · rama `claude/s25-perchero`
+
+En el recorrido de cámara (`-ueCamTour` sobre `S25BT`), el perchero de la esquina de la entrada era lo más tosco del bar: dos óvalos como sacos, un cilindro como paraguas y patas de caja. Ahora (`BarAmbience`, generado como el resto del salón):
+
+- **Ropa colgada:** `Garment()` arma una prenda con secciones de superelipse desde el cuello hacia abajo:
+  - el cuello va hacia atrás, contra el gancho;
+  - los hombros caen, porque cuelga sin percha;
+  - tiene pliegues verticales que se abren hacia el ruedo, y el ruedo ondula con ellos;
+  - opcionalmente, un pliegue en la abertura del frente.
+- **Prendas:**
+  - un sobretodo largo de tweed en espiga (textura `amb_tweed`), con cuello, mangas que nacen bajo el hombro y terminan en puño cerrado, botones y tapas de bolsillo;
+  - un piloto verde encerado, más corto, con cinturón y hebilla;
+  - una bufanda tejida a rayas (`amb_scarf`), doblada sobre el gancho del lado de la pared.
+- **Perchero:** palo torneado con pomo, tres patas curvas y seis ganchos de bronce en J. El sombrero tiene cinta y está apenas ladeado. El paragüero es de loza, con un paraguas cerrado de mango curvo, y quedó entre los dos ruedos sin cruzarlos.
+- **Colisión:** la caja estática se agrandó para incluir el paragüero (0,78 × 1,8 × 0,6 m). Está en la esquina, lejos de la puerta y de las rutas de arrastre.
+- **MSAA:** `UrpSetup` ponía 2x, mientras el asset de URP tenía 4x puesto a mano desde `7d07479`. Regenerar la escena lo devolvía a 2x sin avisar. Ahora `UrpSetup` pone 4x, y regenerar ya no cambia el asset.
+- **Estante alto y botellas de las mesas, que no se veían:** el recorrido mostró que los trofeos y las botellas viejas sobre la puerta de salida flotaban sin estante.
+  - La causa: `RouteDressing.ApplyBar` oculta en ejecución lo que reemplaza el modelo de la barra de la sesión 21, y buscaba los nombres `Shelf`, `Bottle`, `Neck` y `BackBar_Panel` en todo el entorno. Así también ocultaba las dos tablas del estante alto y las cinco botellas de las mesas, de las que quedaban solo los picos sueltos.
+  - El arreglo: esos nombres se buscan solo dentro de `Bar_Identity`, donde están la contrabarra vieja, sus estantes y sus botellas, que siguen ocultas. Suelta se busca solo la baranda (`Anchor_Rail`).
+  - `RouteDressingTests` lo comprueba: las 7 piezas de la ambientación se ven y las de `Bar_Identity` quedan ocultas.
+- **Capturas:**
+  - `docs/capturas/sesion25/perchero.jpg`: el perchero antes y ahora en la misma vista del recorrido, y de cerca.
+  - `docs/capturas/sesion25/estante_salida.jpg`: el estante sobre la salida antes y ahora, y una mesa con sus botellas.
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| EditMode | `b9bd8c2` | 109/110 (1 salteada, la de siempre), 0 fallas |
+| PlayMode: menú, interfaz, flujo, sesión 17, entrada real, guía, avisos de ataque y autopiloto en solitario (3 escenas) | `b9bd8c2` | 205/209 (4 salteadas), 0 fallas |
+| `RouteDressingTests` con el arreglo / con el filtro viejo | `b40c0ab` | PASS / FAIL («… debe verse») |
+| Recorrido de cámara, 16 vistas, y vistas de detalle del perchero, el estante y las mesas | `S25PU` | Revisadas a ojo: sin cambios en el resto del bar, 0 excepciones |
+| Autopiloto de arrastre `-ueRepeat 13` (14 rondas; la escena se regeneró) | `S25PU` | 14/14 Success (18,5 a 34,8 s), 0 excepciones |
 
 ## Sesión 25 · el primer arranque tarda más de 20 s sin ventana: es Windows Defender revisando cada DLL de Mono · rama `claude/s25-primer-arranque`
 
