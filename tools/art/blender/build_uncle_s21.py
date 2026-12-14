@@ -235,6 +235,12 @@ for o in pieces + [guide]: o.select_set(True)
 body.select_set(True); bpy.context.view_layer.objects.active = body
 bpy.ops.object.join()
 me = body.data
+# sesion 25: caras ordenadas por material, para que las submallas en Unity salgan siempre en el orden de MATS. Unity las
+# ordena por la primera cara de cada material: al sacar piezas cambio ese orden y la escena (que guarda los materiales por
+# indice) le puso bermuda a los brazos hasta regenerarla
+bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+bpy.ops.mesh.sort_elements(type="MATERIAL", elements={"FACE"})
+bpy.ops.object.mode_set(mode="OBJECT")
 
 # ------------------------------------------------------------------ UV (tela con textura de trama en Unity)
 bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
