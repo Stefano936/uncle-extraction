@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `4e91dfa`, con las PR #63 a #94 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `44f07c1`, con las PR #63 a #95 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -26,6 +26,29 @@
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · fotos del tío en la pared del fondo · rama `claude/s25-fotos-tio`
+
+En el recorrido de cámara, la pared del fondo entre la rockola y la pilastra de la barra estaba lisa: unos 3 m de revoque bajo el reloj, a la vista desde casi todo el salón. Ahora tiene una pared de fotos que cuenta quién es el tío (`BarAmbience`, `Photo_Wall`):
+
+- **Cinco cuadros:**
+  - retrato de estudio de joven, con bigote de manubrio, en sepia;
+  - el equipo del barrio con la copa, con la chapa «CAMPEONES 1984» y una lámpara de cuadro encima;
+  - de pesca, con un pescado casi tan grande como él;
+  - en el karaoke con el gorrito, foto con flash;
+  - un recorte de diario.
+- **Marcos:** de nogal, negro, roble y laca roja. Algunos llevan paspartú, y la copia va hundida bajo el canto. Dos cuadros están apenas torcidos.
+- **Texturas:** se generan como el resto (`amb_photo_*`, de 192 a 320 px), con tono de copia vieja: sepia, color lavado, viñeta, grano y borde blanco.
+- **Luz:** un foco cálido sin sombra (`Photo_Wash`) sobre el equipo. La lámpara de cuadro es de bronce oscuro con la boca encendida; la de bronce pulido se quemaba bajo el foco.
+- **Detalle técnico:** la cara frontal del cubo primitivo (−z) muestra la textura girada media vuelta, así que la copia va girada 180°. Las primeras capturas salieron cabeza abajo.
+- **Sin colisiones nuevas:** las piezas no llevan collider y no hay nada sobre el piso.
+- **Captura:** `docs/capturas/sesion25/fotos_tio.jpg`.
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| Vistas del muro, de cerca y desde el salón | `S25FV` (`7350891`) | Revisadas a ojo: fotos derechas, lámpara sin quemarse, la chapa se lee |
+| EditMode / PlayMode (menú, interfaz, flujo, sesión 17, entrada real, guía, avisos, autopiloto en solitario, `RouteDressingTests`) | `7350891` | 109/110 (1 salteada, la de siempre) / 206/210 (4 salteadas), 0 fallas |
+| Autopiloto de arrastre `-ueRepeat 13` (14 rondas) | `S25FV` | 14/14 Success (18,2 a 40,0 s), 0 excepciones |
 
 ## Sesión 25 · perchero con ropa de verdad, el estante y las botellas que no se veían, y el MSAA 4x que se perdía al regenerar · rama `claude/s25-perchero`
 

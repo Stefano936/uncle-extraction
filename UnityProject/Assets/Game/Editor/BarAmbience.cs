@@ -177,6 +177,117 @@ namespace UncleExtraction.EditorTools
             float n = P(u * 12f, v * 12f) * 0.7f + 0.3f * (float)r.NextDouble();
             return Color.Lerp(new Color(0.06f, 0.16f, 0.06f), new Color(0.2f, 0.36f, 0.12f), n);
         }, 108, true);
+        // ---- sesion 25: fotos viejas del tio para la pared del fondo
+        static bool Ell(float u, float v, float cx, float cy, float rx, float ry) { float a = (u - cx) / rx, b = (v - cy) / ry; return a * a + b * b <= 1f; }
+        /// Copia fotografica vieja: tono sepia, color lavado, vinieta, grano y el borde blanco del papel.
+        static Color OldPrint(Color c, float u, float v, System.Random r, float sepia, float fade)
+        {
+            float g = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+            c = Color.Lerp(c, new Color(g * 1.07f, g * 0.9f, g * 0.68f), sepia);
+            c = Color.Lerp(c, new Color(0.82f, 0.78f, 0.7f), fade);
+            float d2 = (u - 0.5f) * (u - 0.5f) + (v - 0.5f) * (v - 0.5f); c *= 1f - 0.9f * d2;
+            c *= 0.93f + 0.14f * (float)r.NextDouble();
+            if (u < 0.035f || u > 0.965f || v < 0.03f || v > 0.97f) c = new Color(0.9f, 0.87f, 0.8f);
+            c.a = 1f; return c;
+        }
+        static readonly Color Skin = new Color(0.86f, 0.64f, 0.5f), HairDark = new Color(0.12f, 0.09f, 0.07f);
+        /// Retrato de estudio del tio de joven: pelo oscuro, bigote de manubrio, nariz colorada, saco y corbata.
+        static Texture2D PhotoPortrait() => Gen("amb_photo_portrait", 192, 256, (u, v, r) =>
+        {
+            Color c = Color.Lerp(new Color(0.58f, 0.55f, 0.5f), new Color(0.3f, 0.28f, 0.26f), v);
+            if (Ell(u, v, 0.5f, 0.02f, 0.44f, 0.32f)) c = new Color(0.17f, 0.16f, 0.19f);                              // saco
+            if (Ell(u, v, 0.5f, 0.2f, 0.08f, 0.17f) && v < 0.33f) c = new Color(0.9f, 0.9f, 0.88f);                     // camisa
+            if (In(u, v, 0.48f, 0.1f, 0.52f, 0.3f)) c = new Color(0.5f, 0.1f, 0.1f);                                    // corbata
+            if (Ell(u, v, 0.5f, 0.35f, 0.07f, 0.07f)) c = Skin * 0.9f;                                                 // cuello
+            if (Ell(u, v, 0.3f, 0.56f, 0.035f, 0.06f) || Ell(u, v, 0.7f, 0.56f, 0.035f, 0.06f)) c = Skin * 0.88f;       // orejas
+            if (Ell(u, v, 0.5f, 0.56f, 0.2f, 0.23f)) c = Skin;                                                         // cara
+            if ((Ell(u, v, 0.5f, 0.7f, 0.215f, 0.12f) && v > 0.66f) || In(u, v, 0.3f, 0.52f, 0.335f, 0.68f) || In(u, v, 0.665f, 0.52f, 0.7f, 0.68f))
+                c = Ell(u, v, 0.5f, 0.7f, 0.215f, 0.12f) && Mathf.Abs(u - 0.41f) < 0.008f && v > 0.72f ? Skin * 0.7f : HairDark; // pelo con raya y patillas
+            if (In(u, v, 0.38f, 0.635f, 0.47f, 0.65f) || In(u, v, 0.53f, 0.635f, 0.62f, 0.65f)) c = HairDark;           // cejas
+            if (Ell(u, v, 0.43f, 0.6f, 0.022f, 0.015f) || Ell(u, v, 0.57f, 0.6f, 0.022f, 0.015f)) c = HairDark;         // ojos
+            if (Ell(u, v, 0.5f, 0.53f, 0.045f, 0.042f)) c = new Color(0.86f, 0.42f, 0.38f);                             // nariz
+            if ((Ell(u, v, 0.5f, 0.465f, 0.13f, 0.035f) && !(v > 0.475f && Mathf.Abs(u - 0.5f) < 0.03f))
+                || Ell(u, v, 0.365f, 0.485f, 0.028f, 0.02f) || Ell(u, v, 0.635f, 0.485f, 0.028f, 0.02f)) c = HairDark;  // bigote de manubrio
+            return OldPrint(c, u, v, r, 0.85f, 0.06f);
+        }, 141);
+        /// Equipo de futbol del barrio: seis de pie y cinco agachados con camiseta celeste; el tio, al medio, con la copa.
+        static Texture2D PhotoTeam() => Gen("amb_photo_team", 320, 224, (u, v, r) =>
+        {
+            Color c = v > 0.5f ? Color.Lerp(new Color(0.6f, 0.64f, 0.66f), new Color(0.78f, 0.8f, 0.8f), (v - 0.5f) * 2f) : new Color(0.3f, 0.44f, 0.24f);
+            if (v > 0.5f && v < 0.6f && Mathf.Repeat(u * 40f, 1f) < 0.5f) c *= 0.85f;                                  // tribuna
+            var shirt = new Color(0.47f, 0.7f, 0.88f);
+            for (int i = 0; i < 6; i++)
+            {
+                float cx = 0.18f + i * 0.128f;
+                if (In(u, v, cx - 0.03f, 0.14f, cx + 0.03f, 0.26f)) c = new Color(0.92f, 0.92f, 0.9f);                  // medias
+                if (In(u, v, cx - 0.045f, 0.26f, cx + 0.045f, 0.34f)) c = new Color(0.08f, 0.08f, 0.1f);                // pantalon
+                if (In(u, v, cx - 0.048f, 0.34f, cx + 0.048f, 0.6f)) c = shirt;
+                if (Ell(u, v, cx, 0.65f, 0.032f, 0.048f)) c = Skin;
+                if (Ell(u, v, cx, 0.69f, 0.035f, 0.025f) && v > 0.675f) c = HairDark;
+            }
+            for (int i = 0; i < 5; i++)
+            {
+                float cx = 0.24f + i * 0.13f;
+                if (In(u, v, cx - 0.055f, 0.08f, cx + 0.055f, 0.33f)) c = shirt;
+                if (Ell(u, v, cx, 0.39f, 0.034f, 0.05f)) c = Skin;
+                if (Ell(u, v, cx, 0.43f, 0.037f, 0.025f) && v > 0.415f) c = HairDark;
+                if (i == 2 && Ell(u, v, cx, 0.37f, 0.032f, 0.012f)) c = HairDark;                                     // bigote
+                if (i == 2 && (Ell(u, v, cx, 0.22f, 0.035f, 0.05f) || In(u, v, cx - 0.008f, 0.1f, cx + 0.008f, 0.18f))) c = new Color(0.85f, 0.65f, 0.2f); // copa
+            }
+            if (Ell(u, v, 0.5f, 0.06f, 0.028f, 0.04f)) c = (Mathf.Repeat(u * 60f, 1f) < 0.3f) ? new Color(0.1f, 0.1f, 0.1f) : new Color(0.95f, 0.95f, 0.95f);
+            return OldPrint(c, u, v, r, 0.3f, 0.16f);
+        }, 142);
+        /// De pesca: el tio con gorro en el bote, sosteniendo un pescado casi tan grande como el.
+        static Texture2D PhotoFishing() => Gen("amb_photo_fishing", 256, 192, (u, v, r) =>
+        {
+            Color c = v > 0.5f ? Color.Lerp(new Color(0.62f, 0.72f, 0.8f), new Color(0.82f, 0.86f, 0.88f), (v - 0.5f) * 2f)
+                : new Color(0.25f, 0.4f, 0.45f) * (0.9f + 0.15f * Mathf.Sin(u * 50f + v * 140f));
+            if (v < 0.14f) c = new Color(0.45f, 0.3f, 0.18f) * (Mathf.Repeat(v * 40f, 1f) < 0.15f ? 0.7f : 1f);         // borda del bote
+            if (In(u, v, 0.27f, 0.1f, 0.43f, 0.48f)) c = new Color(0.55f, 0.5f, 0.3f);                                  // chaleco
+            if (Ell(u, v, 0.35f, 0.57f, 0.065f, 0.09f)) c = Skin;
+            if (Ell(u, v, 0.35f, 0.645f, 0.085f, 0.035f)) c = new Color(0.6f, 0.55f, 0.35f);                            // gorro
+            if (Ell(u, v, 0.35f, 0.545f, 0.045f, 0.014f)) c = HairDark;                                                // bigote
+            if (Ell(u, v, 0.62f, 0.36f, 0.21f, 0.075f)) c = Color.Lerp(new Color(0.7f, 0.72f, 0.72f), new Color(0.45f, 0.5f, 0.5f), (v - 0.29f) / 0.15f); // pescado
+            if (u > 0.82f && u < 0.9f && Mathf.Abs(v - 0.36f) < (u - 0.82f) * 1.2f) c = new Color(0.5f, 0.52f, 0.52f);   // cola
+            if (Ell(u, v, 0.48f, 0.38f, 0.035f, 0.04f) || Ell(u, v, 0.72f, 0.33f, 0.035f, 0.04f)) c = Skin;             // manos
+            if (Ell(u, v, 0.46f, 0.38f, 0.012f, 0.012f)) c = HairDark;                                                 // ojo del pescado
+            return OldPrint(c, u, v, r, 0.25f, 0.2f);
+        }, 143);
+        /// El tio en el karaoke, con flash: camisa roja, gorrito de cumpleanos, ojos cerrados y el microfono.
+        static Texture2D PhotoKaraoke() => Gen("amb_photo_karaoke", 192, 256, (u, v, r) =>
+        {
+            Color c = new Color(0.06f, 0.04f, 0.08f);
+            if (Ell(u, v, 0.5f, 0.6f, 0.45f, 0.55f)) c = Color.Lerp(c, new Color(0.45f, 0.15f, 0.5f), 0.5f);
+            if (Ell(u, v, 0.5f, 0.15f, 0.34f, 0.3f)) c = new Color(0.82f, 0.14f, 0.12f);                                // camisa
+            if (Ell(u, v, 0.5f, 0.2f, 0.1f, 0.13f)) c = new Color(0.95f, 0.93f, 0.88f);                                 // pechera
+            if (Ell(u, v, 0.32f, 0.56f, 0.045f, 0.07f) || Ell(u, v, 0.68f, 0.56f, 0.045f, 0.07f)) c = new Color(0.8f, 0.8f, 0.8f); // pelo canoso
+            if (Ell(u, v, 0.5f, 0.55f, 0.18f, 0.19f)) c = Skin;
+            if (v > 0.7f && v < 0.95f && Mathf.Abs(u - 0.5f) < (0.95f - v) * 0.5f) c = Mathf.Repeat(v * 20f, 1f) < 0.5f ? new Color(0.95f, 0.35f, 0.6f) : new Color(1f, 0.85f, 0.3f); // gorrito
+            if (In(u, v, 0.4f, 0.6f, 0.46f, 0.61f) || In(u, v, 0.54f, 0.6f, 0.6f, 0.61f)) c = HairDark;                  // ojos cerrados
+            if (Ell(u, v, 0.5f, 0.56f, 0.04f, 0.035f)) c = new Color(0.88f, 0.3f, 0.28f);                               // nariz
+            if (Ell(u, v, 0.5f, 0.5f, 0.12f, 0.03f)) c = new Color(0.55f, 0.55f, 0.55f);                                // bigote
+            if (Ell(u, v, 0.5f, 0.45f, 0.04f, 0.03f)) c = new Color(0.35f, 0.05f, 0.05f);                               // boca cantando
+            if (In(u, v, 0.63f, 0.3f, 0.67f, 0.44f)) c = new Color(0.08f, 0.08f, 0.08f);                                // microfono
+            if (Ell(u, v, 0.65f, 0.46f, 0.035f, 0.035f)) c = new Color(0.5f, 0.5f, 0.52f);
+            if (Ell(u, v, 0.65f, 0.32f, 0.05f, 0.045f)) c = Skin;                                                      // mano
+            return OldPrint(c, u, v, r, 0.08f, 0.08f);
+        }, 144);
+        /// Recorte de diario: titular, foto en trama y columnas de texto, amarillento.
+        static Texture2D PhotoClipping() => Gen("amb_photo_clipping", 192, 256, (u, v, r) =>
+        {
+            Color c = new Color(0.88f, 0.85f, 0.76f), ink = new Color(0.2f, 0.19f, 0.18f);
+            if (In(u, v, 0.08f, 0.88f, 0.92f, 0.94f)) c = ink;                                                         // nombre del diario
+            if (In(u, v, 0.08f, 0.77f, 0.92f, 0.84f) && Mathf.Sin(u * 34f) > -0.75f) c = ink;                           // titular
+            if (In(u, v, 0.1f, 0.42f, 0.6f, 0.72f))
+            {   // foto en trama: el tio con el microfono
+                bool fig = Ell(u, v, 0.35f, 0.62f, 0.07f, 0.07f) || Ell(u, v, 0.35f, 0.47f, 0.14f, 0.1f);
+                float dots = Mathf.Sin(u * 160f) * Mathf.Sin(v * 160f);
+                c = dots > (fig ? -0.6f : 0.4f) ? new Color(0.35f, 0.34f, 0.33f) : new Color(0.8f, 0.78f, 0.7f);
+            }
+            bool col = (In(u, v, 0.08f, 0.08f, 0.48f, 0.39f) || In(u, v, 0.52f, 0.08f, 0.92f, 0.39f) || In(u, v, 0.64f, 0.42f, 0.92f, 0.72f));
+            if (col && Mathf.Repeat(v * 44f, 1f) < 0.42f && Mathf.Sin(u * 90f + Mathf.Floor(v * 44f)) > -0.9f) c = Color.Lerp(c, ink, 0.6f);
+            return Aged(c, u, v, r);
+        }, 145);
         /// Sesion 25: espiga de tweed (diagonales que cambian de sentido en cada franja) con motas de lana; se tine con el color.
         static Texture2D Tweed() => Gen("amb_tweed", 64, 64, (u, v, r) =>
         {
@@ -713,6 +824,45 @@ namespace UncleExtraction.EditorTools
                 var hourA = -(4f + 5f / 60f) * 30f; var minA = -5f * 6f;
                 B("Hour_Hand", c, p + Quaternion.Euler(0, 0, hourA) * Vector3.up * 0.045f + Vector3.back * 0.032f, new Vector3(0.016f, 0.09f, 0.004f), blackPlastic, Quaternion.Euler(0, 0, hourA));
                 B("Minute_Hand", c, p + Quaternion.Euler(0, 0, minA) * Vector3.up * 0.065f + Vector3.back * 0.036f, new Vector3(0.01f, 0.13f, 0.004f), blackPlastic, Quaternion.Euler(0, 0, minA));
+            }
+
+            // ---- sesion 25: pared de fotos del tio en el fondo, entre la rockola y la pilastra de la barra (estaba lisa):
+            // retrato de joven, el equipo del barrio con la copa, de pesca, en el karaoke y un recorte de diario
+            {
+                var f = Group("Photo_Wall", g);
+                var walnut = Mat("Frame_Walnut", new Color(0.2f, 0.11f, 0.06f), 0.5f); var black = Mat("Frame_Black", new Color(0.03f, 0.03f, 0.035f), 0.6f);
+                var oak = Mat("Frame_Oak", new Color(0.55f, 0.38f, 0.2f), 0.45f); var lacquer = Mat("Frame_Red", new Color(0.5f, 0.06f, 0.05f), 0.75f);
+                var matBoard = Mat("Photo_Mat", new Color(0.88f, 0.85f, 0.76f), 0.1f);
+                Transform Photo(string n, Vector2 c, float w, float h, Texture2D tex, Material frame, float b, float m, float tilt)
+                {   // marco con canto en relieve, paspartu opcional y la copia hundida; todo sobre el muro del fondo, mirando al salon
+                    var t = Group("Photo_" + n, f); t.SetPositionAndRotation(new Vector3(c.x, c.y, backZ), Quaternion.Euler(0f, 0f, tilt));
+                    Vector3 P(float x, float y, float z) => t.TransformPoint(new Vector3(x, y, z));
+                    float W = w + 2f * m, H = h + 2f * m;
+                    B("Photo_Back", t, P(0f, 0f, -0.012f), new Vector3(W + 2f * b, H + 2f * b, 0.02f), frame, t.rotation);
+                    B("Photo_Rim", t, P(0f, H * 0.5f + b * 0.5f, -0.028f), new Vector3(W + 2f * b, b, 0.014f), frame, t.rotation);
+                    B("Photo_Rim", t, P(0f, -H * 0.5f - b * 0.5f, -0.028f), new Vector3(W + 2f * b, b, 0.014f), frame, t.rotation);
+                    B("Photo_Rim", t, P(-W * 0.5f - b * 0.5f, 0f, -0.028f), new Vector3(b, H, 0.014f), frame, t.rotation);
+                    B("Photo_Rim", t, P(W * 0.5f + b * 0.5f, 0f, -0.028f), new Vector3(b, H, 0.014f), frame, t.rotation);
+                    if (m > 0f) B("Photo_Mat", t, P(0f, 0f, -0.0235f), new Vector3(W, H, 0.003f), matBoard, t.rotation);
+                    // la cara -z del cubo muestra la textura girada media vuelta: la copia va girada 180 grados para quedar derecha
+                    B("Photo_Print", t, P(0f, 0f, -0.026f), new Vector3(w, h, 0.002f), Mat("Photo_" + n, Color.white, 0.55f, 0f, tex), t.rotation * Quaternion.Euler(0f, 0f, 180f));
+                    return t;
+                }
+                Photo("Portrait", new Vector2(-1.45f, 1.72f), 0.34f, 0.45f, PhotoPortrait(), walnut, 0.04f, 0.04f, 0f);
+                var team = Photo("Team", new Vector2(-0.55f, 1.68f), 0.6f, 0.42f, PhotoTeam(), black, 0.035f, 0.05f, 0f);
+                Photo("Fishing", new Vector2(0.3f, 1.9f), 0.36f, 0.27f, PhotoFishing(), oak, 0.03f, 0f, 0f);
+                Photo("Karaoke", new Vector2(0.32f, 1.42f), 0.24f, 0.32f, PhotoKaraoke(), lacquer, 0.025f, 0f, 3f);
+                Photo("Clipping", new Vector2(0.95f, 1.68f), 0.26f, 0.34f, PhotoClipping(), black, 0.018f, 0.03f, -2f);
+                // chapa de bronce bajo el equipo y luz de cuadro encima
+                // chapa pintada color bronce (la de metal pulido reflejaba el salon oscuro y se veia gris)
+                B("Photo_Plaque", team, new Vector3(-0.55f, 1.33f, backZ - 0.006f), new Vector3(0.26f, 0.05f, 0.008f), Mat("Plaque_Brass", new Color(0.72f, 0.55f, 0.26f), 0.45f, 0.3f));
+                Text("Photo_Plaque_Text", team, "CAMPEONES 1984", new Vector3(-0.55f, 1.33f, backZ - 0.0115f), Quaternion.identity, new Color(0.12f, 0.08f, 0.04f), 0.0032f, PaintedText("Plaque_Ink", FontBold(), 0.35f));
+                // lampara de cuadro: cuerpo de bronce oscuro (el pulido se quemaba bajo el foco) y la boca encendida hacia abajo
+                var bronze = Mat("Bronze_Dark", new Color(0.24f, 0.17f, 0.08f), 0.45f, 0.7f);
+                B("Picture_Lamp", f, new Vector3(-0.55f, 2.08f, backZ - 0.06f), new Vector3(0.34f, 0.035f, 0.06f), bronze);
+                B("Picture_Lamp_Glow", f, new Vector3(-0.55f, 2.061f, backZ - 0.06f), new Vector3(0.3f, 0.004f, 0.03f), Glow("Picture_Lamp_Glow", Tungsten, 2f));
+                B("Picture_Lamp_Arm", f, new Vector3(-0.55f, 2.1f, backZ - 0.03f), new Vector3(0.03f, 0.03f, 0.06f), bronze);
+                L("Photo_Wash", f, LightType.Spot, new Vector3(-0.45f, 2.25f, backZ - 1.1f), Tungsten, 1.1f, 3.5f, new Vector3(-0.45f, 1.62f, backZ), 75f);
             }
 
             // ---- estante alto con trofeos y botellas viejas sobre la puerta de entrada (muro del frente, adentro)
