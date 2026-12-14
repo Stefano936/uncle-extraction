@@ -38,7 +38,7 @@ namespace UncleExtraction
                 }
                 foreach (var t in root.GetComponentsInChildren<Transform>(true))
                 {
-                    if (t.name == "Passenger_Van" && Mount(t, "route_van", HideVan(t))) n++;
+                    if (t.name == "Passenger_Van" && Mount(t, "route_van", HideVan(t))) { n++; HideBoxVanCab(scene); }
                     else if (t.name == "Facade" && Mount(null, "route_street", HideBlock(t))) n++;
                 }
             }
@@ -154,6 +154,17 @@ namespace UncleExtraction
                 if (!keep) { r.enabled = false; any = true; }
             }
             return any;
+        }
+
+        /// Sesion 25: BarShell.VanBody pone juntas, manija y espejo de la puerta de la cabina pensados para la carroceria recta de
+        /// BarDressing (lotes shell_van_cab_*). route_van trae los suyos y tiene el parabrisas inclinado: las juntas quedaban en el
+        /// aire sobre el capot y habia dos espejos y dos manijas.
+        public static int HiddenCabPieces { get; private set; }
+        static void HideBoxVanCab(Scene scene)
+        {
+            foreach (var root in scene.GetRootGameObjects())
+                foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                    if (r.name.StartsWith("shell_van_cab_") && r.enabled) { r.enabled = false; HiddenCabPieces++; }
         }
 
         /// Cuadra de enfrente: se ocultan los bloques y sus ventanas (z menor que -19). Vecinos del bar, cartel y apliques quedan.
