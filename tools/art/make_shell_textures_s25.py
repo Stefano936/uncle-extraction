@@ -138,7 +138,7 @@ margin = step(0.485, 0.43, np.maximum(abs(x - 0.5), abs(y - 0.5)))
 streak = np.asarray(Image.fromarray((noise(24, 3) * 255).astype(np.uint8)).resize((N, N // 10)).resize((N, N))) / 255.0
 d = np.sqrt(((x - 0.5) / 0.43) ** 2 + ((y - 0.5) / 0.46) ** 2) + 0.45 * (noise(3, 4) - 0.5)
 a = step(1.0, 0.25, d) * (0.42 + 0.5 * noise(6, 4)) * (0.45 + 0.9 * streak)
-wear = np.dstack([mix(np.full((N, N, 3), [0.12, 0.1, 0.08]), [0.07, 0.065, 0.06], noise(10, 3)), np.clip(a * 0.5, 0, 0.42) * margin])
+wear = np.dstack([mix(np.full((N, N, 3), [0.1, 0.075, 0.05]), [0.05, 0.045, 0.04], noise(10, 3)), np.clip(a * 0.85, 0, 0.66) * margin])
 
 
 def spill(cx, cy, sx, sy, tongue, drops, col):
@@ -156,24 +156,24 @@ def spill(cx, cy, sx, sy, tongue, drops, col):
         r0 = 0.006 + rng.random() * 0.016
         dd = np.sqrt((x - px) ** 2 + (y - py) ** 2)
         dots = np.maximum(dots, step(r0, r0 * 0.6, dd) * (0.6 + 0.4 * rng.random()))
-    a = inside * 0.22 * (0.55 + 0.9 * noise(16, 2)) + rim * 0.34 + dots * 0.36
-    return np.dstack([np.full((N, N, 3), col), np.clip(a, 0, 0.62) * margin])
+    a = inside * 0.42 * (0.6 + 0.8 * noise(16, 2)) + rim * 0.5 + dots * 0.55
+    return np.dstack([np.full((N, N, 3), col), np.clip(a, 0, 0.85) * margin])
 
 
-beer = spill(0.5, 0.5, 0.25, 0.21, 0, 9, [0.29, 0.17, 0.06])
+beer = spill(0.5, 0.5, 0.25, 0.21, 0, 9, [0.2, 0.11, 0.035])
 
 a = np.zeros((N, N))
-for _ in range(22):
+for _ in range(18):
     cx, cy = 0.2 + rng.random() * 0.6, 0.2 + rng.random() * 0.6
-    th, ln, w, bend = rng.random() * 3.1416, 0.05 + rng.random() * 0.16, 0.003 + rng.random() * 0.008, (rng.random() - 0.5) * 6
+    th, ln, w, bend = rng.random() * 3.1416, 0.04 + rng.random() * 0.09, 0.008 + rng.random() * 0.014, (rng.random() - 0.5) * 8
     c, s_ = np.cos(th), np.sin(th)
     along, across = (x - cx) * c + (y - cy) * s_, -(x - cx) * s_ + (y - cy) * c
     across = across - bend * along ** 2
     taper = step(ln * 0.5, ln * 0.5 - 0.03, abs(along)) * (0.55 + 0.45 * step(-ln * 0.5, ln * 0.3, along))
     a = np.maximum(a, np.exp(-(across / w) ** 2) * taper * (0.5 + 0.5 * rng.random()))
-scuff = np.dstack([np.full((N, N, 3), [0.035, 0.032, 0.03]), np.clip(a * (0.55 + 0.45 * noise(20, 2)) * 0.8, 0, 0.8) * margin])
+scuff = np.dstack([np.full((N, N, 3), [0.03, 0.028, 0.026]), np.clip(a * (0.55 + 0.45 * noise(20, 2)) * 0.9, 0, 0.85) * margin])
 
-tipped = spill(0.56, 0.5, 0.17, 0.12, 1.2, 16, [0.27, 0.16, 0.06])
+tipped = spill(0.56, 0.5, 0.17, 0.12, 1.2, 16, [0.19, 0.1, 0.03])
 atlas = np.concatenate([np.concatenate([wear, beer], 1), np.concatenate([scuff, tipped], 1)], 0)
 save("s25_floorwear.png", atlas)
 print("listo", os.listdir(OUT))
