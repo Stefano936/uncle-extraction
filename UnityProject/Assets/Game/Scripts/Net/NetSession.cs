@@ -50,7 +50,7 @@ namespace UncleExtraction
         static void ResetSessionStatics()
         {
             Mode = NetMode.Solo; Address = "127.0.0.1"; ListenAddress = "0.0.0.0"; Online = false; JoinCode = ""; RelayRegion = "";
-            StatusMessage = ""; StatusUntil = 0f; argsParsed = false; NetAuth.Frozen = false;
+            StatusMessage = ""; StatusUntil = 0f; argsParsed = false; NetAuth.Frozen = false; ReturningToMenu = false;
         }
         void OnDestroy() { if (Instance == this) Instance = null; }
 
@@ -186,8 +186,30 @@ namespace UncleExtraction
             if (wasHost || !Application.isPlaying || Instance == null || Mode != NetMode.Client) return;
             NetAuth.Frozen = true;
             // Sin migracion de anfitrion (especificacion 07): la partida termina y se vuelve a un estado seguro.
-            Mode = NetMode.Solo;
+            BeginReturnToMenu();
+        }
+
+        /// El invitado perdio al anfitrion: modo individual, aviso en pantalla y menu en 2 s (o antes, con el boton del aviso).
+        public static void BeginReturnToMenu()
+        {
+            if (Instance == null) return;
+            Mode = NetMode.Solo; ReturningToMenu = true;
             Instance.StartCoroutine(Instance.BackToMenu());
+        }
+
+        /// Sesion 25: el invitado perdio al anfitrion y vuelve al menu en 2 s. NGO ya saco al jugador propio y la ronda dejo de
+        /// informar el final: sin esto, esos 2 s se veia la camara general de la escena (la camioneta desde afuera) sin ningun
+        /// texto. GameFlowUI muestra mientras tanto «El anfitrion salio · Volviendo al menu...» con un boton para no esperar.
+        public static bool ReturningToMenu { get; private set; }
+        /// Motivo de la vuelta, con la misma clave que despues muestra el menu: el que dio el anfitrion al rechazarlo
+        /// (OnClientDisconnect lo deja en la linea de estado antes de que NGO cierre el cliente) o «error.host_left».
+        public static string ReturnReason
+        {
+            get
+            {
+                string m = Time.unscaledTime < StatusUntil ? StatusMessage ?? "" : "";
+                return m.Split('|')[0].StartsWith("error.") ? m : "error.host_left";
+            }
         }
 
         IEnumerator BackToMenu()
@@ -204,7 +226,7 @@ namespace UncleExtraction
             if (nm != null && (nm.IsListening || nm.IsClient)) nm.Shutdown();
             Time.timeScale = 1f;
             int menu = SceneUtility.GetBuildIndexByScenePath(MenuScenePath);
-            Mode = NetMode.Solo; Online = false; JoinCode = ""; RelayRegion = ""; Attempt++;
+            Mode = NetMode.Solo; Online = false; JoinCode = ""; RelayRegion = ""; Attempt++; ReturningToMenu = false;
             if (menu >= 0) SceneManager.LoadScene(menu);
             else SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }

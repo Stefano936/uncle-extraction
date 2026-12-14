@@ -371,7 +371,11 @@ for ($run = 1; $run -le $Runs; $run++) {
       'clientdrop' {
         $hostG = Start-Game "${tag}_host" (HostArgs @()); Start-Sleep 4
         $cliG = Start-Game "${tag}_client" (ClientArgs @('-ueAutopilot','drag','-ueAutopilotDelay','3'))
-        Start-Sleep 16; $cliG.p.Kill(); Start-Sleep 9; Stop-Game $hostG
+        # Sesion 25: como en hostkill, espera (hasta 40 s) una muestra del anfitrion con agarres y corta al invitado en ese
+        # momento. Con 16 s fijos quedaba NOT_RUN si la sacudida lo habia soltado justo en la ultima muestra.
+        Start-Sleep 8; $waitAt = Get-Date
+        while (((Get-Date) - $waitAt).TotalSeconds -lt 40) { if ((Grep $hostG 'NetDiag\] anfitrion: jugadores=2.*agarres=[1-9]').Count -gt 0) { break }; Start-Sleep -Milliseconds 250 }
+        $cliG.p.Kill(); Start-Sleep 9; Stop-Game $hostG
         if ((Crashed $hostG) -or (Crashed $cliG)) { Record $label 'BLOCKED' "crash al arrancar; ver $Log\${tag}_*.log"; break }
         $held = (Grep $hostG 'NetDiag\] anfitrion: jugadores=2.*agarres=[1-9]').Count -gt 0
         $after = Last $hostG 'NetDiag\] anfitrion: jugadores=1 agarres='
