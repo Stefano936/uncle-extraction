@@ -26,7 +26,9 @@ namespace UncleExtraction.EditorTools
             {
                 mi.animationType = ModelImporterAnimationType.Generic; mi.importAnimation = false; mi.optimizeGameObjects = false;
                 mi.importCameras = false; mi.importLights = false; mi.importNormals = ModelImporterNormals.Import;
-                mi.importTangents = ModelImporterTangents.CalculateMikk; mi.isReadable = false;
+                // sesion 25: legible para que la mano visible se apoye en la camisa al agarrar el cinturon (PlayerHands.VisibleSurface
+                // mide la malla horneada una vez por agarre); en la build sin esto no hay vertices que medir
+                mi.importTangents = ModelImporterTangents.CalculateMikk; mi.isReadable = true;
                 return;
             }
             mi.animationType = uncle ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
