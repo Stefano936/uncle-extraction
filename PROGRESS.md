@@ -19,6 +19,35 @@
   - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus` falló una vez esperando el parte (3 s); repetida, pasó. Vigilar.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
 
+## Sesión 25 · la herradura canosa del tío tiene mechones · rama `claude/s25-pelo-tio`
+
+Sobre `main` `7b2711f` (PR #78 fusionada).
+
+- **Antes:** la herradura de pelo canoso alrededor de la pelada era lisa, de un gris parejo y con el borde de abajo recto. Vista desde atrás, en la barra, se leía como una venda alrededor de la cabeza ([antes y ahora](docs/capturas/sesion25/pelo_tio.jpg)).
+- **Ahora:**
+  - La malla de la capa tiene coordenadas: de oreja a oreja por la nuca, y de la raíz a la punta.
+  - Material propio, `Uncle_GreyStrands`, con una textura de mechones generada en el juego:
+    - franjas de 2 a 4 píxeles de distinto brillo;
+    - raíz más oscura contra la nuca;
+    - puntas que se cortan a distintas alturas.
+
+    El gris de base sube un 10 % para que el tono general no cambie. El nombre evita el prefijo `Uncle_Hair`, porque `Mat()` y `UncleFace` buscan por prefijo.
+  - El borde de abajo cae en puntas irregulares sobre la nuca, sin puntas en las sienes. La capa pasa de 36 a 72 columnas para que las puntas no se pierdan entre muestras.
+  - Las patillas y los mechones sueltos siguen con el gris liso.
+  - Es solo presentación: no agrega colliders, cuerpos ni puntos de agarre.
+- **Prueba nueva:** `Session20HeadTests.HairShell_HasStrands_AndARaggedLowerEdge`.
+  - La capa tiene textura y coordenadas, y las patillas siguen lisas.
+  - El borde de abajo sobre la nuca tiene al menos 3 mínimos locales; tiene 3 en 35 puntos.
+  - Con la cabeza anterior falla: «la capa de pelo tiene mechones. Expected: not null».
+- **Visto a ojo:** de cerca, la diferencia grande la hacen los mechones. Las puntas del borde se notan poco desde el ángulo de la vista fija.
+
+| Comprobación | Resultado |
+| --- | --- |
+| PlayMode conjunto habitual y `Session20HeadTests` | PASS 77/77 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Recorrido de cámara (`-ueCamTour`) en `UncleExtraction_S25VD` (antes) y `UncleExtraction_S25PE` (ahora, commit `b4d2f7a`) | 20 vistas, 0 excepciones. Revisado a ojo en «tío» y en el fondo del menú: la herradura se ve peinada, sin parecer una venda; de frente no cambia |
+| Auditoría de interfaz, bots, red y rendimiento | NOT_RUN: el cambio es un material y una malla de la cabeza, creados una vez al armarla |
+
 ## Sesión 25 · el vaso señuelo se endereza mientras se lo lleva · rama `claude/s25-vaso-derecho`
 
 Sobre `main` `d19e38d` (PR #77 fusionada).
