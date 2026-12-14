@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `521ac57`, con las PR #63 a #88 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `c372ec5`, con las PR #63 a #89 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -24,6 +24,29 @@
   - `-ueQuitOnEnd` cierra el juego solo después de que arrancó el autopiloto. Si `-ueAutopilotDelay` es más largo que `-ueRoundTime`, la ronda termina y el proceso queda abierto: en una captura sola, usar una espera más corta que la ronda o cortarlo con `timeout`. No se cambió porque esa misma condición evita que cierre en la sala.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · el invitado que pierde al anfitrión ve por qué mientras vuelve al menú · rama `claude/s25-invitado-sale`
+
+Sobre `main` `c372ec5` (PR #89 fusionada).
+
+- **Antes:** al perder al anfitrión, el invitado vuelve al menú a los 2 s. Para entonces NGO ya sacó al jugador propio y la ronda dejó de informar el final, así que el parte desaparecía. Durante esos 2 s se veía la cámara general de la escena (la camioneta desde afuera), sin ningún texto, y después el menú.
+- **Ahora:**
+  - `NetSession.BeginReturnToMenu` marca la vuelta (`ReturningToMenu`). Es lo que hace el invitado al perder al anfitrión, y las pruebas lo pueden llamar sin dos procesos.
+  - `GameFlowUI` muestra, en el mismo panel que «Conectando...» y sobre el velo, «EL ANFITRIÓN SALIÓ · Volviendo al menú...». El botón «VOLVER AL MENÚ» evita la espera.
+  - Después, el menú abre su diálogo como antes.
+  - Texto nuevo: `net.returning_menu` (en, es_UY).
+- **`net_smoke.ps1`:** `clientdrop` tenía la misma espera fija que `hostkill`: 16 s y una mirada a las muestras. Salió NOT_RUN con esta build porque la sacudida había soltado al invitado justo en la última muestra. Ahora espera hasta 40 s una muestra con agarres y corta al invitado en ese momento.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `UiTests.GuestLosingTheHost_SeesWhyWhileReturningToTheMenu` | PASS: con el parte en pantalla, el aviso lo reemplaza, dice el motivo y que vuelve, tiene el botón y el cursor libre; a los 2 s llega al menú con el diálogo |
+| La misma sin mostrar el aviso | FAIL, como corresponde: «aviso de que vuelve al menu» |
+| EditMode completo | PASS 108/109 (1 omitido que ya se omitía) |
+| PlayMode estándar | PASS 79/79 |
+| Build `Builds/UncleExtraction_S25IS` (`842c1ab`), dos procesos con ronda de 18 s y capturas cada medio segundo | PASS: parte (21,5 s), aviso sobre la cámara general oscurecida (22–23,5 s), menú con su diálogo (24 s). 0 excepciones. [Antes y ahora](docs/capturas/sesion25/invitado_vuelve_menu.jpg) |
+| `net_smoke -Build UncleExtraction_S25IS`: `hostleave`, `hostkill`, `latejoin`, `coop` | PASS 4/4 |
+| `clientdrop` | Con la espera fija: NOT_RUN (`agarraba=False`). Con la espera nueva: PASS 2/2, sin agarres huérfanos |
+| Auditoría de interfaz, bots y rendimiento | NOT_RUN: el panel es el de «Conectando...», que ya cubre la auditoría, y solo aparece al perder al anfitrión |
 
 ## Sesión 25 · al cerrarse el anfitrión, el invitado ve «El anfitrión salió» y no el diagnóstico de NGO · rama `claude/s25-motivo-desconexion`
 
