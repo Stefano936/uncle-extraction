@@ -80,6 +80,9 @@ namespace UncleExtraction
             var fs = FirstSteps.Instance; if (fs) { fs.ShowForTool(); yield return Frames(3); yield return Check("hud_guide"); }
             var cm = CoopMarkers.Instance; var me = PlayerControls.Local;
             if (cm && me && NpcBrain.Instance) { cm.Show(me.OwnerClientId, me.GetComponent<PlayerMotor>().ShownName, MarkKind.Uncle, NpcBrain.Instance.transform.position); yield return Frames(3); yield return Check("hud_mark"); }
+            // sesion 25: aviso de la ronda para el grupo (se desconecto un compañero), en el lugar del aviso de ataque
+            var gh = GameHud.Instance;
+            if (gh) { NetSession.Say("round.player_left|secs=10|time=45", 6f); yield return Frames(3); yield return Check("hud_team_notice"); gh.DismissTeamNotice(); NetSession.StatusUntil = 0f; yield return Frames(2); }
             float ts0 = Ui.TextScale; Ui.TextScale = ts0 >= 1.4f ? 1f : 1.5f; GameSettings.TextScale = Ui.TextScale; yield return Frames(4);
             yield return Check("hud_textsize_live"); Ui.TextScale = ts0; GameSettings.TextScale = ts0; yield return Frames(4);
             if (fs) fs.HideForTool();

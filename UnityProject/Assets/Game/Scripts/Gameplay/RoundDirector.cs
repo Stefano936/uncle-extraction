@@ -172,7 +172,8 @@ namespace UncleExtraction
                 float a = LabBalance.RoundTime(connected, difficulty), b = LabBalance.RoundTime(partySize, difficulty);
                 dropTimeCredit = a > 0f && b > 0f ? Mathf.Max(0f, a - b) : 0f; timeBonus += dropTimeCredit; // tiempo: ya
                 Debug.Log($"[Round] baja de jugador ({partySize} -> {connected}) a los {Elapsed:0.0}s, quedaban {(TimeLimit > 0f ? TimeLimit - dropTimeCredit - Elapsed : -1f):0.0}s; tiempo +{dropTimeCredit:0}s ya; resistencia y ataques en {DisconnectGrace:0}s");
-                Notice($"round.player_left|secs={DisconnectGrace:0}|time={dropTimeCredit:0}");
+                // sin segundos de mas (de 4 a 3 jugadores, o en Relajado, sin reloj) no se anuncia «+0 s de reloj»
+                Notice(dropTimeCredit >= 1f ? $"round.player_left|secs={DisconnectGrace:0}|time={dropTimeCredit:0}" : $"round.player_left_notime|secs={DisconnectGrace:0}");
                 return;
             }
             if (now - dropSince < DisconnectGrace) return;
@@ -181,7 +182,7 @@ namespace UncleExtraction
             float after = TimeLimit;
             if (after > 0f && after - Elapsed < MinRemainingAfterDrop) timeBonus += MinRemainingAfterDrop - (after - Elapsed);
             Debug.Log($"[Round] grupo {was} -> {partySize} tras la gracia; transcurrido {Elapsed:0.0}s conservado; limite {before:0} -> {TimeLimit:0}s");
-            Notice($"round.party_adjusted|n={partySize}");
+            Notice(partySize == 1 ? "round.party_adjusted_one" : $"round.party_adjusted|n={partySize}");
         }
         void Notice(string code) { if (IsSpawned && IsServer) NoticeRpc(new Unity.Collections.FixedString128Bytes(code)); else NetSession.Say(code, 6f); }
         [Rpc(SendTo.Everyone)] void NoticeRpc(Unity.Collections.FixedString128Bytes code) => NetSession.Say(code.ToString(), 6f);

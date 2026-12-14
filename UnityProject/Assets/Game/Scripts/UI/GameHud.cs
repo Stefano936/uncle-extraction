@@ -45,6 +45,24 @@ namespace UncleExtraction
 
         public HandState StateOf(int h) => hand[h] != null ? hand[h].s : HandState.Unavailable;
         public string AttackText => Visible && attackBox && attackBox.gameObject.activeSelf ? attackTitle.text : "";
+        public string TeamNoticeText => Visible && teamBox && teamBox.gameObject.activeSelf ? teamText.text : "";
+        public RectTransform TeamNoticeBox => teamBox;
+
+        /// Sesion 25: los avisos de la ronda para el grupo (RoundDirector.Notice: se desconecto un compañero, el tio se ajusto al
+        /// grupo) llegaban a la linea de estado de NetSession, que en partida solo muestra el HUD de depuracion: en la build normal
+        /// nadie se enteraba de que se habia ido un compañero ni de los segundos de reloj que se sumaban. Ahora salen en el HUD, donde
+        /// va el aviso de ataque en el HUD detallado (debajo de la caja del objetivo, tambien en el contextual: ahi el objetivo
+        /// puede estar a la vista). El ataque tiene prioridad: mientras se ve, el aviso espera y su tiempo no corre.
+        RectTransform teamBox; Text teamText; string teamMsg = ""; float teamSeenUntil = -1f, teamLeft;
+        public const float TeamNoticeSeconds = 8f;
+        /// Para las capturas de la auditoria de interfaz: que el aviso no aparezca en las siguientes.
+        public void DismissTeamNotice() => teamLeft = 0f;
+        public static bool IsTeamNotice(string msg)
+        {
+            if (string.IsNullOrEmpty(msg)) return false;
+            string k = msg.Split('|')[0];
+            return k.StartsWith("round.") && Loc.Has(k);
+        }
         public string PromptText => Visible && promptBox && promptBox.gameObject.activeSelf ? prompt.text : "";
         public bool Visible => root && root.gameObject.activeSelf;
 
@@ -106,6 +124,11 @@ namespace UncleExtraction
             attackTitle = Ui.Label(attackBox, "Title", "", Ui.FontSection + 4, Ui.Text, TextAnchor.UpperLeft, true); Inset(attackTitle, 120, AttackPad, 20, 0);
             attackHint = Ui.Label(attackBox, "Hint", "", Ui.FontHud + 2, Ui.Text, TextAnchor.MiddleLeft); Inset(attackHint, 120, 14 + Ui.K(44), 20, 0); attackHint.rectTransform.offsetMin = new Vector2(120, 16 + Ui.K(28));
             attackSub = Ui.Label(attackBox, "Subtitle", "", Ui.FontHud, Ui.Muted, TextAnchor.LowerLeft); Inset(attackSub, 120, 0, 20, AttackPad); attackSub.rectTransform.offsetMax = new Vector2(-20, -(14 + Ui.K(44) + Ui.K(34)));
+            // avisos de la ronda para el grupo: debajo de la caja del objetivo, con el ancho del aviso de ataque; el alto sigue al texto
+            teamBox = Ui.PanelBox("TeamNotice", root, new Vector2(0.5f, 1f), new Vector2(0, -AttackTop(false)), new Vector2(760, Ui.K(72)));
+            Ui.Icon(teamBox, "Icon", "disconnect", new Vector2(0, 0.5f), new Vector2(52, 0), 48, Ui.Accent);
+            teamText = Ui.Label(teamBox, "Text", "", Ui.FontHud + 2, Ui.Text, TextAnchor.MiddleLeft); Inset(teamText, 96, TeamPad, 24, TeamPad);
+            teamBox.gameObject.SetActive(false); teamFitFor = null;
             // interaccion (abajo al centro, encima de la energia)
             promptBox = Ui.PanelBox("Prompt", root, new Vector2(0.5f, 0f), new Vector2(0, 300 + Ui.K(50) - 50), new Vector2(820, Ui.K(80)));
             promptPanel = promptBox.GetComponent<Image>();
@@ -162,6 +185,7 @@ namespace UncleExtraction
         {
             if (builtScale > 0f && Mathf.Abs(builtScale - Ui.TextScale) > 0.01f) { Rebuild(); return; }
             if (!root) return;
+            CatchTeamNotice();
             var pc = PlayerControls.Local; var motor = pc ? pc.GetComponent<PlayerMotor>() : null; var hands = pc ? pc.GetComponent<PlayerHands>() : null;
             bool running = round && round.State == RoundState.Running && !round.InLobby; // en la sala no hay HUD de juego
             bool show = motor && hands && running && !(GameFlowUI.Instance && GameFlowUI.Instance.Paused);
@@ -179,6 +203,7 @@ namespace UncleExtraction
                 energyUntil = composureShowUntil = 0f;
                 lastComposure = motor.Composure;
                 notice = "";
+                teamLeft = 0f; // un aviso de la ronda anterior (o de la sala) no pasa a la nueva
                 objectiveUntil = Time.time + (contextual ? 7f : 12f);
                 foreach (var u in hand) { u.lastHeld = ""; u.releasedUntil = 0f; }
             }
@@ -243,6 +268,7 @@ namespace UncleExtraction
                 if (message != "") toast.text = Key(Loc.Coded(message));
             }
             UpdateObjective(contextual);
+            UpdateTeamNotice(contextual);
             var dlg = UncleDialogue.Instance; string line = dlg ? dlg.Current : "";
             if (line != "") PlaceSubtitle(contextual);
             bool subtitleFits = !(attackBox.gameObject.activeSelf && Overlap(attackBox, subBox));
@@ -455,6 +481,34 @@ namespace UncleExtraction
             return d.magnitude <= range + LabBalance.CapsuleRadius + AttackWarnMargin;
         }
 
+        void CatchTeamNotice()
+        {
+            if (NetSession.StatusUntil == teamSeenUntil || Time.unscaledTime >= NetSession.StatusUntil) return;
+            teamSeenUntil = NetSession.StatusUntil;
+            if (IsTeamNotice(NetSession.StatusMessage)) { teamMsg = NetSession.StatusMessage; teamLeft = TeamNoticeSeconds; }
+        }
+
+        const float TeamPad = 14f;
+        string teamFitFor;
+        void UpdateTeamNotice(bool contextual)
+        {
+            bool waits = attackBox.gameObject.activeSelf;
+            if (!waits && teamLeft > 0f) teamLeft -= Time.unscaledDeltaTime;
+            bool on = teamLeft > 0f && !waits;
+            if (teamBox.gameObject.activeSelf != on) teamBox.gameObject.SetActive(on);
+            if (!on) return;
+            teamText.text = Loc.Coded(teamMsg); // con el idioma actual, aunque cambie mientras se ve
+            teamBox.anchoredPosition = new Vector2(0f, -AttackTop(false)); // en los dos HUD, debajo de la caja del objetivo
+            string key = teamText.text + "|" + teamText.resizeTextMaxSize;
+            if (key == teamFitFor) return;
+            teamFitFor = key;
+            // el alto sigue al texto a la letra entera, sin pasar el del aviso de ataque (el subtitulo alto va debajo de ese)
+            var gs = teamText.GetGenerationSettings(new Vector2(teamBox.sizeDelta.x - 96f - 24f, 0f));
+            gs.resizeTextForBestFit = false; gs.fontSize = teamText.resizeTextMaxSize;
+            float need = teamText.cachedTextGeneratorForLayout.GetPreferredHeight(teamText.text, gs) / teamText.pixelsPerUnit;
+            teamBox.sizeDelta = new Vector2(teamBox.sizeDelta.x, Mathf.Clamp(need + 2f * TeamPad + 4f, Ui.K(72), AttackH));
+        }
+
         /// En el HUD detallado el aviso va debajo de la caja del objetivo, que crece con un detalle de dos lineas.
         float AttackTop(bool contextual) => contextual ? Ui.Margin * 0.5f + 64f + 12f : Mathf.Max(150f, Ui.Margin * 0.5f + ObjectiveHeight + 14f);
         float ObjectiveHeight => objectiveDetail ? ((RectTransform)objectiveDetail.transform.parent).sizeDelta.y : Ui.K(96);
@@ -480,6 +534,7 @@ namespace UncleExtraction
             }
             SubtitleHigh = Time.time < subHighUntil;
             float bannerBottom = AttackTop(contextual) + AttackH;
+            if (teamBox.gameObject.activeSelf) bannerBottom = Mathf.Max(bannerBottom, -teamBox.anchoredPosition.y + teamBox.sizeDelta.y);
             float y = SubtitleHigh ? root.rect.height - bannerBottom - 16f - h : low;
             subBox.anchoredPosition = new Vector2(0f, y);
             if (contextual && (fallBox.gameObject.activeSelf && Overlap(fallBox, subBox)

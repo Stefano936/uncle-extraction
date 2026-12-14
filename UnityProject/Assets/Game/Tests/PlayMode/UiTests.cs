@@ -59,7 +59,7 @@ namespace UncleExtraction.Tests
             static Rect Local(RectTransform r) => new Rect((Vector2)r.localPosition + r.rect.position, r.rect.size);
             var canvas = Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None).Single(c => c.name == "HUD");
             var icons = canvas.GetComponentsInChildren<Image>(true).Where(i => i.name == "Icon" && i.transform.parent.GetComponent<Image>()).ToList();
-            Assert.AreEqual(5, icons.Count, "dos manos, energia, compostura y ataque: " + string.Join(", ", icons.Select(i => i.transform.parent.name)));
+            Assert.AreEqual(6, icons.Count, "dos manos, energia, compostura, ataque y aviso al grupo: " + string.Join(", ", icons.Select(i => i.transform.parent.name)));
             foreach (var icon in icons)
             {
                 var box = (RectTransform)icon.transform.parent; var ir = Local(icon.rectTransform);
@@ -314,6 +314,81 @@ namespace UncleExtraction.Tests
                 }
             }
             finally { Ui.TextScale = ts0; GameSettings.TextScale = gs0; Loc.SetLanguage(l0); GameSettings.Hud = hud0; }
+        }
+
+        /// Sesion 25: el aviso de que se desconecto un compañero (y de los segundos de reloj que se suman) solo llegaba a la linea
+        /// de estado, que en partida muestra el HUD de depuracion. Ahora sale en el HUD, en el lugar del aviso de ataque: entero,
+        /// sin achicarse de mas, sin tocar el objetivo, el reloj, el subtitulo ni la guia, en los dos HUD, en es_UY y en, al 100 % y al 150 %. Un ataque
+        /// que alcanza al jugador lo tapa y su tiempo no corre mientras tanto; despues vuelve y a los 8 s se va.
+        [UnityTest]
+        public IEnumerator Hud_TeamNotice_TellsThePlayerSomeoneLeft()
+        {
+            float ts0 = Ui.TextScale, gs0 = GameSettings.TextScale; string l0 = Loc.Language; var hud0 = GameSettings.Hud;
+            try
+            {
+                yield return LoadGame("Bar_LastRound");
+                var hud = Object.FindAnyObjectByType<GameHud>(); Assert.IsNotNull(hud);
+                var npc = Object.FindAnyObjectByType<NpcBrain>(); npc.brainEnabled = false;
+                bool Overlap(RectTransform a, RectTransform b)
+                {
+                    var ca = new Vector3[4]; var cb = new Vector3[4]; a.GetWorldCorners(ca); b.GetWorldCorners(cb);
+                    return ca[0].x < cb[2].x && cb[0].x < ca[2].x && ca[0].y < cb[2].y && cb[0].y < ca[2].y;
+                }
+                RectTransform[] all;
+                foreach (var profile in new[] { HudProfile.Contextual, HudProfile.Detailed })
+                foreach (var (lang, ts) in new[] { ("es_UY", 1f), ("en", 1f), ("es_UY", 1.5f), ("en", 1.5f) })
+                foreach (var msg in new[] { "round.player_left|secs=10|time=45", "round.player_left_notime|secs=10", "round.party_adjusted_one", "round.party_adjusted|n=3" })
+                {
+                    GameSettings.Hud = profile; Loc.SetLanguage(lang); Ui.TextScale = ts; GameSettings.TextScale = ts;
+                    for (int f = 0; f < 4; f++) yield return null;
+                    hud = Object.FindAnyObjectByType<GameHud>();
+                    NetSession.Say(msg, 6f); yield return null; yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    string want = Loc.Coded(msg);
+                    Assert.AreEqual(want, hud.TeamNoticeText, $"{profile} {lang} {ts}: el aviso «{msg}» se ve en el HUD");
+                    var box = hud.TeamNoticeBox; var text = box.Find("Text").GetComponent<Text>();
+                    var gen = text.cachedTextGenerator;
+                    int used = gen.fontSizeUsedForBestFit, full = Mathf.FloorToInt(text.resizeTextMaxSize * text.pixelsPerUnit);
+                    Debug.Log($"[Aviso grupo] {profile} {lang} {ts}: {msg} en {gen.lineCount} lineas, caja {box.rect.height:0}, letra {used}/{full} px");
+                    Assert.AreEqual(want.Length, gen.characterCountVisible, $"{profile} {lang} {ts}: «{msg}» se corta");
+                    Assert.GreaterOrEqual(used, Mathf.FloorToInt(full * 0.9f), $"{profile} {lang} {ts}: «{msg}» se achico a {used} px de {full}");
+                    all = Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                    foreach (var name in new[] { "Objective", "Timer", "Subtitle", "Guide" })
+                        foreach (var other in all.Where(r => r && r != box && r.name == name && r.gameObject.activeInHierarchy && r.GetComponent<Image>()))
+                            Assert.IsFalse(Overlap(box, other), $"{profile} {lang} {ts} ({Screen.width}x{Screen.height}): el aviso toca «{name}»");
+                    // la caja del objetivo puede aparecer en cualquier momento (desafio, «cerrá la camioneta»): el aviso empieza debajo
+                    var ob = all.Single(r => r && r.name == "Objective" && r.Find("Detail") && r.transform.parent == box.parent);
+                    float noticeTop = -box.anchoredPosition.y, objectiveBottom = -ob.anchoredPosition.y + ob.sizeDelta.y;
+                    Assert.GreaterOrEqual(noticeTop - objectiveBottom, 8f, $"{profile} {lang} {ts}: el aviso (arriba en {noticeTop}) queda pegado a la caja del objetivo (abajo en {objectiveBottom})");
+                }
+
+                // un ataque que lo alcanza tapa el aviso y lo deja esperando; despues vuelve y a los 8 s de verse se va
+                GameSettings.Hud = HudProfile.Contextual; Loc.SetLanguage("es_UY"); Ui.TextScale = 1f; GameSettings.TextScale = 1f;
+                for (int f = 0; f < 4; f++) yield return null;
+                hud = Object.FindAnyObjectByType<GameHud>();
+                var body = npc.GetComponent<NpcBody>(); var player = PlayerControls.Local.GetComponent<PlayerMotor>();
+                Vector3 dir = player.transform.position - body.Body.position; dir.y = 0f; dir = dir.sqrMagnitude > 0.01f ? dir.normalized : body.Forward;
+                Vector3 at = body.Body.position + dir * 2.8f; at.y = player.transform.position.y;
+                player.Body.position = player.transform.position = at; player.Body.linearVelocity = Vector3.zero;
+                yield return new WaitForFixedUpdate(); yield return null;
+                NetSession.Say("round.player_left|secs=10|time=45", 6f); yield return null; yield return null;
+                Assert.AreNotEqual("", hud.TeamNoticeText);
+                Assert.IsTrue(npc.ForceAttack(AttackId.Kick)); yield return null; yield return null;
+                Assert.AreEqual(Loc.T("hud.kick"), hud.AttackText);
+                Assert.AreEqual("", hud.TeamNoticeText, "el ataque tiene prioridad");
+                float since = Time.unscaledTime;
+                for (float t = 0; t < 6f && (npc.State == NpcState.Windup || npc.State == NpcState.Attack); t += Time.deltaTime) yield return null;
+                yield return null; yield return null;
+                float attackSecs = Time.unscaledTime - since;
+                Assert.AreNotEqual("", hud.TeamNoticeText, $"despues del ataque ({attackSecs:0.0} s) el aviso vuelve");
+                float shown = Time.unscaledTime;
+                for (float t = 0; t < 12f && hud.TeamNoticeText != ""; t += Time.unscaledDeltaTime) yield return null;
+                float rest = Time.unscaledTime - shown;
+                Debug.Log($"[Aviso grupo] ataque {attackSecs:0.0} s; despues el aviso siguio {rest:0.0} s");
+                Assert.AreEqual("", hud.TeamNoticeText, "el aviso se va");
+                Assert.Greater(rest, GameHud.TeamNoticeSeconds - 1.5f, "el tiempo del aviso no corrio durante el ataque");
+            }
+            finally { Ui.TextScale = ts0; GameSettings.TextScale = gs0; Loc.SetLanguage(l0); GameSettings.Hud = hud0; NetSession.Say("", 0f); }
         }
 
         /// Sesion 25 (capturas en cooperativo): el aviso de ataque salia para todos, tambien para quien estaba lejos y no lo
