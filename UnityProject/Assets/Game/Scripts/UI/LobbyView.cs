@@ -28,13 +28,16 @@ namespace UncleExtraction
         {
             this.round = round;
             // con texto grande todo baja lo que crecen el titulo y el modo, y la lista crece (UI_SPEC: el layout crece)
-            float modeTop = 26 + Ui.K(74), d = Ui.K(100) - 100f, crewH = Ui.K(380);
-            Root = Ui.PanelBox("Lobby", parent, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1100, 160 + d + crewH + 220 + Ui.K(60) - 60));
+            // sesion 25: con texto grande el panel tambien se ensancha (todo lo extra va a la lista de jugadores), y si el modo no
+            // entra en una linea va en dos (variante / consigna) con lugar reservado para que la segunda no pise la lista
+            float modeTop = 26 + Ui.K(74), crewH = Ui.K(380), dW = Ui.K(100) - 100f, modeLineH = Ui.K(Ui.FontHud + 2) * 1.2f;
+            float d = dW + Mathf.Max(0f, Mathf.Ceil(modeTop + 2f * modeLineH + 8f - (160f + dW)));
+            Root = Ui.PanelBox("Lobby", parent, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1100 + 2f * dW, 160 + d + crewH + 220 + Ui.K(60) - 60));
             Ui.FitInCanvas(Root);
             title = Ui.Label(Root, "Title", "", Ui.FontTitle, Ui.Text, TextAnchor.UpperCenter, true);
             { var t = title.rectTransform; t.anchorMin = new Vector2(0, 1); t.anchorMax = new Vector2(1, 1); t.pivot = new Vector2(0.5f, 1); t.offsetMin = new Vector2(20, -(modeTop - 4)); t.offsetMax = new Vector2(-20, -26); } // una linea: se ajusta en vez de pisar el modo
             mode = Ui.Label(Root, "Mode", "", Ui.FontHud + 2, Ui.Muted, TextAnchor.UpperCenter); Inset(mode, 40, modeTop, 40, 0);
-            var crew = Ui.PanelBox("Crew", Root, new Vector2(0f, 1f), new Vector2(48, -160 - d), new Vector2(560, crewH)); crew.pivot = new Vector2(0, 1);
+            var crew = Ui.PanelBox("Crew", Root, new Vector2(0f, 1f), new Vector2(48, -160 - d), new Vector2(560 + 2f * dW, crewH)); crew.pivot = new Vector2(0, 1);
             members = Ui.Label(crew, "Members", "", Ui.FontBody, Ui.Text, TextAnchor.UpperLeft); Inset(members, 24, 20, 24, 20);
             // sesion 25: columna derecha apilada de arriba abajo con alturas que crecen con el texto. Antes el desafio iba dentro de
             // su boton («Desafío: Ronda estándar ▸», partido en dos lineas chicas) y el codigo de sala (solo por internet) empezaba
@@ -68,7 +71,9 @@ namespace UncleExtraction
             Root.gameObject.SetActive(false);
         }
 
-        string diffFitFor, chFitFor;
+        string diffFitFor, chFitFor, modeFitFor, membersFitFor, modeShown = "";
+        /// Lo que puede achicarse el modo o la lista con texto grande antes de buscar otra forma de que entren (sesion 25).
+        public const float MinShare = 0.85f;
         /// Texto de un selector en una linea; se vuelve a medir solo cuando cambia (idioma, valor o rol).
         static void OneLine(Button b, string text, ref string fitFor)
         {
@@ -96,7 +101,19 @@ namespace UncleExtraction
             if (!wasVisible) { wasVisible = true; EventSystem.current?.SetSelectedGameObject(readyBtn.gameObject); }
             bool host = NetAuth.IsServer;
             title.text = Loc.T("lobby.crew");
-            mode.text = Loc.T("lobby.variant") + "  ·  " + Loc.T("lobby.mode_hint");
+            // sesion 25: con texto grande el modo se partia en cualquier palabra («sacarlo.» suelto) y la segunda linea pisaba el borde
+            // de la lista. Va en una linea si entra sin achicarse mas del 15 %; si no, en dos lineas con sentido (variante / consigna),
+            // en el lugar reservado al armar el panel. Achicarlo hasta que entre dejaba el texto grande casi del tamaño normal.
+            string variant = Loc.T("lobby.variant"), hint = Loc.T("lobby.mode_hint");
+            string mkey = variant + "|" + hint + "|" + (mode.canvas ? mode.canvas.scaleFactor : 1f);
+            if (mkey != modeFitFor)
+            {
+                modeFitFor = mkey; int full = Mathf.RoundToInt((Ui.FontHud + 2) * Ui.TextScale);
+                mode.text = variant + "  ·  " + hint; int one = Ui.FitOneLineSize(mode, full);
+                if (one >= Mathf.CeilToInt(full * MinShare)) { modeShown = mode.text; Ui.SetSize(mode, one); }
+                else { modeShown = variant + "\n" + hint; Ui.SetSize(mode, Ui.FitLinesSize(mode, modeShown, full)); }
+            }
+            mode.text = modeShown;
             var lines = new List<string>();
             var local = PlayerControls.Local;
             foreach (var pm in PlayerMotor.All)
@@ -108,9 +125,15 @@ namespace UncleExtraction
                 string ready = pc && pc.Ready ? "✓ " + Loc.T("button.ready") : "· " + Loc.T("button.not_ready"); // forma y texto, no solo color
                 // sesion 24: nombre destacado, rol atenuado y estado en color (verde listo, ambar pendiente); simbolo y texto dicen
                 // lo mismo sin color. El nombre ya viene sin < ni >, asi que no puede inyectar etiquetas.
-                lines.Add($"<b>{name}</b>{you}  <color=#{MutedHex}>—  {role}</color>\n    <color=#{(pc && pc.Ready ? ReadyHex : PendingHex)}>{ready}</color>");
+                // sesion 25: el rol pasa a la linea del estado; «Jugador 1 (VOS) — Anfitrión» no entraba en la lista con texto grande
+                lines.Add($"<b>{name}</b>{you}\n   <color=#{MutedHex}>{role}</color>  <color=#{(pc && pc.Ready ? ReadyHex : PendingHex)}>{ready}</color>");
             }
-            members.text = Loc.T(lines.Count == 1 ? "lobby.players_one" : "lobby.players_other", ("count", lines.Count.ToString())) + "\n\n" + string.Join("\n", lines);
+            string mtx = Loc.T(lines.Count == 1 ? "lobby.players_one" : "lobby.players_other", ("count", lines.Count.ToString())) + "\n\n" + string.Join("\n", lines);
+            members.text = mtx;
+            // ninguna fila se parte: con texto grande la lista es mas ancha y la letra baja lo justo (los glifos se miden en pixeles
+            // redondeados, por eso la escala del lienzo entra en la clave)
+            string lkey = mtx + "|" + (members.canvas ? members.canvas.scaleFactor : 1f);
+            if (lkey != membersFitFor) { membersFitFor = lkey; Ui.SetSize(members, Ui.FitLinesSize(members, mtx, Mathf.RoundToInt(Ui.FontBody * Ui.TextScale))); }
             var d = round.CurrentDifficulty;
             string dn = Loc.T(d == Difficulty.Relaxed ? "lobby.relaxed" : d == Difficulty.Hard ? "lobby.hard" : "lobby.normal");
             difficulty.text = Loc.T("lobby.difficulty");
