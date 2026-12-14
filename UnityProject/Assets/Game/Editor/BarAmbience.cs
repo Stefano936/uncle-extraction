@@ -388,7 +388,7 @@ namespace UncleExtraction.EditorTools
         /// Sesion 25: malla de revolucion. El perfil (radio, altura) va del eje abajo hacia afuera, sube por la pared, pasa el
         /// borde y baja por adentro hasta el eje: asi cada cara mira hacia donde se la ve (afuera la pared, arriba el fondo de
         /// adentro). Un punto repetido en el perfil deja una arista viva (el tramo entre los dos es de area cero y no suaviza).
-        static Mesh Lathe(string name, Vector2[] prof, int seg = 28)
+        internal static Mesh Lathe(string name, Vector2[] prof, int seg = 28)
         {
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>(); int rows = prof.Length;
             for (int i = 0; i <= seg; i++)
@@ -582,7 +582,7 @@ namespace UncleExtraction.EditorTools
         static GameObject Cyl(string n, Transform parent, Vector3 pos, float radius, float height, Material m, Quaternion? rot = null)
             => V(PrimitiveType.Cylinder, n, parent, pos, new Vector3(radius * 2f, height * 0.5f, radius * 2f), m, rot);
         static GameObject Ball(string n, Transform parent, Vector3 pos, Vector3 size, Material m, Quaternion? rot = null) => V(PrimitiveType.Sphere, n, parent, pos, size, m, rot);
-        static GameObject MeshObj(string n, Transform parent, Mesh mesh, Material m, Vector3 pos, Quaternion rot, Vector3 scale, bool shadows = false)
+        internal static GameObject MeshObj(string n, Transform parent, Mesh mesh, Material m, Vector3 pos, Quaternion rot, Vector3 scale, bool shadows = false)
         {
             var g = new GameObject(n); g.transform.SetParent(parent ? parent : root, false);
             g.transform.SetPositionAndRotation(pos, rot); g.transform.localScale = scale;
