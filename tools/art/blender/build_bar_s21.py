@@ -55,15 +55,16 @@ def till(p, tx):
     p.box((tx, 1.235, 0.1), (0.3, 0.15, 0.1), TB, 0.015)                               # cuerpo del visor (z 0,05 .. 0,15)
     p.box((tx, 1.255, 0.049), (0.24, 0.06, 0.004), "RS_TillGlass", 0.0)                 # vidrio del visor, hacia el salon
     digits(p, "1250", tx - 0.045, 1.255, 0.0455)
-    p.box((tx + 0.075, 1.239, 0.0455), (0.005, 0.005, 0.002), "RS_TillDigit", 0.0)       # coma decimal: 12,50
-    # teclado inclinado 12 grados hacia el barman, con teclas crema y la columna de la derecha roja (total, efectivo)
+    p.box((tx, 1.239, 0.0455), (0.005, 0.005, 0.002), "RS_TillDigit", 0.0)              # coma decimal entre el 2 y el 5: 12,50
+    # teclado inclinado 12 grados hacia el barman, con teclas crema y la columna roja (total, efectivo) a su derecha: el
+    # barman mira hacia -z, asi que su derecha es -x
     r = Matrix.Rotation(math.radians(12), 3, "X"); c = Vector((tx, 1.19, 0.26))
     p.box(tuple(c), (0.34, 0.05, 0.18), TB, 0.01, rot=r)
     p.box(tuple(c + r @ Vector((0, 0.026, 0))), (0.31, 0.004, 0.15), K, 0.0, rot=r)
     for row in range(4):
         for col in range(5):
             k = c + r @ Vector(((col - 2) * 0.058, 0.033, (row - 1.5) * 0.034))
-            p.box(tuple(k), (0.044, 0.012, 0.026), "RS_BottleRed" if col == 4 else "RS_Label", 0.003, rot=r)
+            p.box(tuple(k), (0.044, 0.012, 0.026), "RS_BottleRed" if col == 0 else "RS_Label", 0.003, rot=r)
 
 
 # ================================================================== BARRA + MUEBLE DEL FONDO (origen: centro de la barra en el piso)
