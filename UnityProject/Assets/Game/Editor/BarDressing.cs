@@ -299,7 +299,9 @@ namespace UncleExtraction.EditorTools
             var bulb = Glow("Bulb", Tungsten, 3f);
             // sesion 25: pantalla de chapa esmaltada de verdad (antes un cilindro plano con una esfera debajo): campana verde
             // por fuera con el borde enrollado, blanca por dentro, portalamparas, florón en el techo y la lamparita metida adentro
-            var enamel = Lit("Lamp_Enamel", new Color(0.86f, 0.83f, 0.74f), 0.65f);
+            // la luz de la colgante es un foco hacia abajo (BarShell.Shadows) y no alcanza el interior de la pantalla, que queda por
+            // encima: el esmalte brilla un poco por su cuenta, como si lo iluminara la lamparita (sin eso se veia negro desde abajo)
+            var enamel = Glow("Lamp_Enamel", new Color(1f, 0.86f, 0.64f), 0.55f);
             var socket = Lit("Lamp_Socket", new Color(0.05f, 0.045f, 0.04f), 0.45f, 0.4f);
             var shadeOut = BarAmbience.Lathe("lamp_shade_out", new[] { new Vector2(0.204f, -0.02f), new Vector2(0.213f, -0.022f), new Vector2(0.216f, -0.014f), new Vector2(0.211f, -0.006f),
                 new Vector2(0.196f, 0.012f), new Vector2(0.165f, 0.04f), new Vector2(0.12f, 0.072f), new Vector2(0.075f, 0.098f), new Vector2(0.048f, 0.116f),
