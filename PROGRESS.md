@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `7bddd3b`, con las PR #63 a #87 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `521ac57`, con las PR #63 a #88 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -22,7 +22,34 @@
   - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus`: la espera ahora va en dos tramos y anota los tiempos; si vuelve a fallar, el mensaje dice en qué tramo.
   - Los brazos propios ya no reciben la luz de relleno del tío. Ahora los alumbra solo el bar y se ven más oscuros (jean azul marino, manos tostadas). Si molesta en las zonas con poca luz, probar una luz suave propia de los brazos, en su propia capa de render y a distancia fija de la cámara.
   - `-ueQuitOnEnd` cierra el juego solo después de que arrancó el autopiloto. Si `-ueAutopilotDelay` es más largo que `-ueRoundTime`, la ronda termina y el proceso queda abierto: en una captura sola, usar una espera más corta que la ronda o cortarlo con `timeout`. No se cambió porque esa misma condición evita que cierre en la sala.
+- **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · al cerrarse el anfitrión, el invitado ve «El anfitrión salió» y no el diagnóstico de NGO · rama `claude/s25-motivo-desconexion`
+
+Sobre `main` `521ac57` (PR #88 fusionada).
+
+- **Visto en:** una partida cooperativa en localhost con ronda corta (`-ueRoundTime 18`). El invitado se queda hasta que el anfitrión cierra.
+- **Antes:** el invitado volvía al menú con una línea roja al pie, en inglés y técnica: «[Disconnect Event][Client-1][TransportClientId-4294967296][ClosedByRemote] Connection was closed by remote endpoint.». Si el anfitrión se cae de golpe, dice «...[ProtocolTimeout] Connection closed due to timed out.».
+  - El invitado tomaba cualquier motivo de desconexión como una clave nuestra: las que manda el anfitrión al rechazar a alguien (`error.full`, `error.version`, `error.already_started`).
+  - Cuando el anfitrión simplemente cierra, NGO llena ese motivo con su propio diagnóstico. El texto no empieza con `error.`, así que no abría el diálogo de error del menú y caía, tal cual, en la línea de estado.
+- **Ahora:**
+  - `NetSession.DisconnectKey` conserva las claves del anfitrión y convierte cualquier otro motivo en `error.host_left`. El menú abre su diálogo: «EL ANFITRIÓN SALIÓ · La partida terminó. Podés volver al menú y empezar otra.».
+  - El diagnóstico de NGO queda en el registro, en su propia línea («[Net] motivo del transporte: ...»), que es lo que busca el escenario `hostleave`.
+- **`net_smoke.ps1`:**
+  - `-Build` elige la build, como en `ui_audit.ps1`. Antes probaba siempre la de referencia (0.17.0, `66b7e1c`), y el chequeo previo la rechazaba por vieja aunque se quisiera probar otra.
+  - `hostkill` esperaba 18 s fijos y buscaba una muestra con agarres, pero el anfitrión informa agarres cada 5 s y se lo mataba antes de la tercera muestra. Cuando la sacudida soltaba al invitado justo en una muestra, el escenario quedaba NOT_RUN aunque agarrara antes y después: pasó cuatro veces seguidas con `S25MD` y una pasó con `S25AQ`, por el momento de la sacudida, no por el cambio.
+  - Ahora espera hasta 40 s una muestra con agarres y mata al anfitrión en ese momento. La condición no se afloja: el invitado está agarrando de verdad al perder al anfitrión, cuando antes alcanzaba con haber agarrado en algún momento.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `AdmissionTests.DisconnectReason_FromTheTransport_BecomesHostLeft` y `DisconnectReason_FromTheHost_IsKept` | PASS. El texto exacto de NGO, vacío y nulo dan `error.host_left`; las tres claves del anfitrión se conservan |
+| EditMode completo | PASS 108/109; 1 omitido que ya se omitía (`RelayProviderTests...WithoutLinkedProject...`, no aplica en esta configuración) |
+| PlayMode estándar | PASS 78/78 |
+| Build `Builds/UncleExtraction_S25MD` (`15932ef`), dos procesos con ronda de 18 s: el invitado vuelve al menú | PASS: diálogo «EL ANFITRIÓN SALIÓ». [Antes y ahora](docs/capturas/sesion25/motivo_desconexion.jpg) |
+| `net_smoke -Build UncleExtraction_S25MD`: `hostleave` ×3, `hostkill` ×2 con la espera nueva, `latejoin` y `coop` | PASS los 7. `hostkill`: detecta en 10,0–10,1 s, vuelve al menú, 0 excepciones. `latejoin`: el invitado recibe `error.already_started` |
+| `hostkill` con la espera vieja de 18 s | NOT_RUN 4/4 con `S25MD`, PASS 1/1 con `S25AQ`: dependía de si la sacudida caía en la muestra |
+| Interfaz, bots y rendimiento | NOT_RUN: el diálogo ya existía y su prueba (`MenuNavigationTests`) pasa |
 
 ## Sesión 25 · el aviso de ataque sale solo a quien el ataque puede alcanzar · rama `claude/s25-aviso-quien`
 
