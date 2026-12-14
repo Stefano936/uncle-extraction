@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `8cc4adb`, con las PR #63 a #84 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `ceaee89`, con las PR #63 a #85 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -13,14 +13,46 @@
      - escena y personajes: `-ueCamTour`.
   4. Mirar las capturas, no solo los resultados: la auditoría no ve texto que se sale de su botón, tamaños desparejos ni texto grande que quedó chico.
   5. Rama, PR, una consulta de CI y fusión.
+- **Capa de render «Tio»** (bit 1, en `ProjectSettings/TagManager`): la usa la luz de relleno del tío para alumbrar solo a él. URP descarta las capas sin nombre: si se borra, la luz alumbra todo como antes y avisa en el log.
 - **Ayudantes nuevos:**
   - `Ui.OneLine`, `Ui.FitOneLineSize`, `Ui.SameSize`, `Ui.SetSize` y `Ui.WidthAt`;
   - botones y columnas que crecen con `Ui.K`;
   - `PlayerHands.GripSurface` y `VisibleSurface`: la mano visible se apoya en la superficie de los colliders o, fuera de ellos, en la de la malla.
 - **Candidatos siguientes:**
   - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus`: la espera ahora va en dos tramos y anota los tiempos; si vuelve a fallar, el mensaje dice en qué tramo.
-  - En las capturas en movimiento (`-ueAutopilot drag` con `-ueShot` cada medio segundo), el antebrazo de la mano que agarra sale a veces blanco quemado (255, 255, 249) al lado de dedos del mismo material (220, 201, 171). No pasa en todos los cuadros. Falta encontrar la luz o el ángulo que lo provoca.
+  - Los brazos propios ya no reciben la luz de relleno del tío. Ahora los alumbra solo el bar y se ven más oscuros (jean azul marino, manos tostadas). Si molesta en las zonas con poca luz, probar una luz suave propia de los brazos, en su propia capa de render y a distancia fija de la cámara.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · la luz de relleno del tío ya no quema los brazos propios ni sus piernas · rama `claude/s25-luz-brazos`
+
+Sobre `main` `ceaee89` (PR #85 fusionada).
+
+- **Antes:** `CharacterFill` pone una luz puntual a 1,1 m del pecho del tío hacia la cámara, 0,45 m más arriba, para que la cara se lea en la penumbra. Como la luz cae con el cuadrado de la distancia, lo que quedaba cerca salía blanco quemado en las capturas en movimiento:
+  - con el jugador cerca o la mano estirada, la manga, el puño y el antebrazo propios (antebrazo en 255, 255, 249 al lado de dedos en 220, 201, 171);
+  - arrastrado de los tobillos, con el tío en el piso y las piernas hacia la cámara, sus muslos y zapatos.
+- **Probado y descartado:** girar la luz alrededor del tío o subirla para alejarla de los brazos. Se alejaba, pero la cara del tío quedaba más oscura vista desde la cámara: los brazos van justo entre la cámara y él.
+- **Ahora:**
+  - La luz alumbra solo al tío, con una capa de render propia: «Tio», bit 1. Se activaron las capas de render en el asset de URP. `CharacterFill` le suma esa capa cada 0,5 s a todo lo que cuelga de su cuerpo, porque las piezas de la cabeza y el gorro aparecen después. La capa de siempre queda, así que las demás luces lo tratan igual.
+  - Como ya no alumbra nada más, la luz puede moverse. Si alguna parte del tío recibiría más luz que a 0,75 m con la intensidad de la escena, sube de a 15 cm, hasta 1,5 m, a 3 m/s y salteando lugares que tapa una pared. Su intensidad y alcance crecen con la distancia, así que el pecho recibe lo mismo. Lo que siga cerca (mientras sube, o con techo) se compensa atenuándola.
+  - De pie, con la luz en su lugar, la cara queda a unos 0,8 m: no cambia nada.
+  - Para comparar: `-ueOldFillLayers` vuelve a alumbrar todo y `-ueOldFillNear` deja la luz quieta.
+- **Pruebas nuevas en `HandGripTests`:**
+  - `FillLight_LightsTheUncle_ButNotTheOwnArms` agarra el cinturón, el antebrazo y el hombro. Renderiza la vista sin posprocesado tres veces: con la luz, sin ella y con los brazos de un magenta plano sin luz, que marca sus píxeles. Sacar los brazos no sirve para marcarlos, porque el sombreado de contacto del tío también cambia alrededor de la mano. En los brazos la luz no puede cambiar nada (media hasta 2/255); en la imagen tiene que sumar.
+  - `FillLight_DoesNotBurnTheUncle_LyingWithLegsTowardTheCamera` mide con los vértices de todas las mallas del tío, gorro y pompón incluidos, no con los colliders que usa la luz. Lo más cercano no puede pasar del 130 % del tope de 0,75 m, y el pecho tiene que recibir al menos el 80 % de lo previsto.
+  - La asamblea de pruebas ahora referencia URP, para apagar el posprocesado en esas tomas.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `FillLight_LightsTheUncle_ButNotTheOwnArms` | PASS: brazos 0,000 en los tres agarres; la imagen suma +0,053, +0,033 y +0,026 de media (hasta +0,51) |
+| La misma con `-ueOldFillLayers` | FAIL, como corresponde: los brazos cambian +0,116 de media al agarrar el cinturón |
+| `FillLight_DoesNotBurnTheUncle_LyingWithLegsTowardTheCamera` | PASS. De pie: no sube, el pompón a 0,74 m (1,03 del tope), pecho 1,00. En el piso: sube 0,60 m, el cuerpo a 1,02 m (0,89 del tope), pecho 1,00 |
+| La misma con `-ueOldFillNear` | FAIL, como corresponde: en el piso, el cuerpo a 0,44 m (2,95 del tope) |
+| PlayMode: estándar, `HandGripTests`, `Session20HeadTests`, `PhysicsLabPlayTests` y la luz detrás de las puertas cerradas de la camioneta | PASS 149/149 |
+| Build `Builds/UncleExtraction_S25LD` (`25c816d`), ronda completa del autopiloto con capturas | PASS: éxito en 32,2 s, 0 excepciones. En el cuadro del tío en el piso, los píxeles quemados bajan de 10 814 a 2 564 (medias blancas). [Antes y ahora](docs/capturas/sesion25/luz_relleno.jpg) |
+| Banco sin vsync, `S25AR` (sin capas de render) contra `S25LD`, dos vueltas | GPU automática, calidad alta: 404 / 385 → 369 / 352 fps, GPU 2,26 / 2,37 → 2,48 / 2,63 ms. Iris Xe, calidad baja (la de por defecto en integradas): 230 / 230 → 216 / 216 fps, GPU 3,63 → 3,91 ms (la segunda lectura de GPU de `S25LD` salió inválida). Iris Xe, calidad alta: 69–71 → 64–67 fps, GPU 13,4–13,7 → 14,2–14,8 ms, p95 16,7–17,4 → 18,4–19,4 ms |
+| Auditoría de interfaz, bots y red | NOT_RUN: no cambia interfaz, física ni red |
+
+- **Costo aceptado:** las capas de render suman unos 0,25–0,3 ms de GPU con la calidad por defecto de cada placa, porque cada píxel compara capas por cada luz. Quedan 216 fps en la Iris Xe en baja. En la Iris Xe en alta (no es la de por defecto), el p95 pasa de 60 Hz. Si hiciera falta recuperarlo, la alternativa es un segundo asset de URP sin capas para Baja, con la luz de relleno como antes.
 
 ## Sesión 25 · la línea del autopiloto ya no tapa el reloj · rama `claude/s25-autopiloto-reloj`
 
