@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `a161ac7`, con las PR #63 a #99 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `c2b02de`, con las PR #63 a #100 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -27,6 +27,26 @@
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · la camioneta tiene parabrisas y sin juntas en el aire · rama `claude/s25-parabrisas`
+
+La camioneta que se ve es `route_van`, el modelo de `build_route_s21.py` que monta `RouteDressing`; la caja de `BarDressing` queda oculta. Al mirarla de cerca aparecieron dos fallas.
+
+- **Parabrisas:** el vidrio se corría por la normal de la cara inclinada con −0,012. Esa normal, `(0, d.z, −d.y)`, apunta hacia afuera, así que el vidrio quedaba 1,2 cm adentro de la cabina maciza y no se veía. De frente, la camioneta no tenía parabrisas, solo chapa crema, y los limpiaparabrisas también estaban enterrados. Ahora el vidrio apoya sobre la cara (+0,008) y los limpiaparabrisas van encima (+0,026).
+- **Junta delantera de la puerta de la cabina (modelo):** subía hasta 2,2 m en z −13,5, donde el parabrisas baja el techo a unos 2,0 m. Ahora llega a 1,9.
+- **Juntas, manija y espejo en el aire:** `BarShell.VanBody` (de esta sesión) ponía juntas de puerta (z −12,55 y −14,42, hasta 2,05 m), una manija y un espejo en z −14,38, pensados para la caja de frente recto de `BarDressing`. Con `route_van` las juntas formaban un marco negro en el aire sobre el capot, y había dos espejos y dos manijas. Esas piezas pasaron a lotes propios (`shell_van_cab_rubber`, `_iron`, `_mirror`) y `RouteDressing` las oculta cuando monta `route_van`. El lote `shell_mirror` era solo ese espejo y se borró.
+- **Prueba:** `RouteDressingTests` exige los 3 lotes `shell_van_cab_*` ocultos. Sin la llamada que los oculta, FALLA: «shell_van_cab_rubber es de la carroceria recta y debe ocultarse con route_van».
+- **Script:** `build_route_s21.py` acepta `--only route_van,...` para exportar solo lo que cambió. Esta vez se reexportaron `route_van.fbx` y `route_s21.blend`; las otras FBX no cambiaron.
+- **Captura:** `docs/capturas/sesion25/camioneta_parabrisas.jpg`.
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| Vistas de control de Blender (`--preview`) | `d9400e0` | Parabrisas visible, junta dentro de la carrocería |
+| Frente, cabina de costado y desde arriba | `S25PZ` (`d9400e0`), `S25QA` (`db6698f`); antes con `S25PY` | Revisadas: parabrisas, un espejo, una manija, sin marco en el aire |
+| `RouteDressingTests` sin `HideBoxVanCab` | `db6698f` con la llamada quitada | FAIL, como se esperaba (prueba negativa) |
+| EditMode | `db6698f` | PASS: 109/110, 0 fallas, 1 omitida (la de siempre) |
+| PlayMode: grupo de siempre, `RouteDressingTests` y `StuckRecoveryTests` | `db6698f` | PASS: 225/236, 0 fallas, 11 omitidas |
+| Autopiloto de arrastre `-ueRepeat 13` | `S25QA` | PASS: 14/14 Success, 21,0 a 34,2 s, 0 excepciones |
 
 ## Sesión 25 · pelo de la tripulación y del barman · rama `claude/s25-pelo`
 
