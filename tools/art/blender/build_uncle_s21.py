@@ -132,6 +132,14 @@ for co, no in V_PLANES + [(Vector((0.0, 0.0, V_CUT_Z)), Vector((0.0, 0.0, 1.0)))
     faces = [f for f in bm.faces if (lambda c: c.y < -0.02 and abs(c.x) < 0.3 and 1.0 < c.z < 1.46)(f.calc_center_median())]
     geom = list({v for f in faces for v in f.verts}) + list({e for f in faces for e in f.edges}) + faces
     bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, clear_inner=False, clear_outer=False)
+# borde de la manga: corte exacto perpendicular al hueso, al 55 % (donde va el puño). Sesion 25: por centro de cara, una
+# cara de piel que cruzaba el corte asomaba sobre el puño en la parte de atras del brazo (una cuña clara)
+SLEEVE_T = 0.55
+for s in ("L", "R"):
+    ua = B["upper_arm." + s]; d = ua[1] - ua[0]; co = ua[0] + d * SLEEVE_T; no = d.normalized()
+    faces = [f for f in bm.faces if (lambda c: (c - co).length < 0.2 and abs((c - co).dot(no)) < 0.05)(f.calc_center_median())]
+    geom = list({v for f in faces for v in f.verts}) + list({e for f in faces for e in f.edges}) + faces
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, clear_inner=False, clear_outer=False)
 bm.to_mesh(me); bm.free()
 
 # ------------------------------------------------------------------ materiales por zona
@@ -154,7 +162,7 @@ def zone(p):
     if ax > 0.44:   # brazos: manga corta hasta el puño (55 % del hueso). Sesion 25: el corte iba por x y z fijos y el brazo
         # esta inclinado: el borde salia escalonado, cara por cara, y quedaban caras de camisa sueltas sobre la piel (una
         # cruz roja bajo el puño). Ahora corta perpendicular al hueso, como el puño, que tapa el borde.
-        return "wine" if sleeve_t(p) < 0.55 else "skin"
+        return "wine" if sleeve_t(p) < SLEEVE_T else "skin"
     # camisa y bermuda: el corte va al centro del cinturon (0,909 a 0,961), que tapa el escalon de caras (antes en 0,965,
     # justo bajo el ruedo, y asomaban triangulos de bermuda sobre la camisa)
     if p.z >= 0.935:
@@ -206,7 +214,7 @@ bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.008)
 cm = bpy.data.meshes.new("Collar"); bm.to_mesh(cm); bm.free()
 co = bpy.data.objects.new("Collar", cm); bpy.context.collection.objects.link(co); co.data.materials.append(bpy.data.materials["wine"]); pieces.append(co)
 for sx, s in ((1, "L"), (-1, "R")):
-    ua = B["upper_arm." + s]; c = ua[0] + (ua[1] - ua[0]) * 0.55
+    ua = B["upper_arm." + s]; c = ua[0] + (ua[1] - ua[0]) * SLEEVE_T
     band("Cuff_" + s, c, ua[1] - ua[0], fwd, 0.03, 0.01, "wine", flare=0.006, n=32)
     cf = B["calf." + s]
     band("Sock_Top_" + s, Vector((cf[1].x, 0.01, 0.30)), up, fwd, 0.02, 0.004, "sock", n=32)
