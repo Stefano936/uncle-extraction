@@ -22,6 +22,11 @@ namespace UncleExtraction
         Outline timerEdge;
         Text timer, objective, objectiveDetail, prompt, toast, fallTitle, fallDetail, attackTitle, attackHint, attackSub, effortHint;
         string objectiveKey; const float ObjectiveInsetX = 36f; // margen izquierdo (20) y derecho (16) del detalle del objetivo
+        bool attackConcern; NpcBody npcBody;
+        /// Para comparar: el aviso de ataque como antes, para todos los jugadores.
+        static readonly bool OldAttackWarning = System.Array.IndexOf(QaArgs.All, "-ueOldAttackWarning") >= 0;
+        /// Margen sobre el alcance del ataque: medio segundo caminando (4,2 m/s) avisa también a quien está por meterse.
+        public const float AttackWarnMargin = 2f;
         Color promptPanelColor;
         Image promptBar, promptTrack, attackIcon, fallBar; RectTransform attackBox, promptBox, fallBox, toastBox, subBox; Text subtitle;
         public string SubtitleText => subBox && subBox.gameObject.activeSelf ? subtitle.text : "";
@@ -199,6 +204,10 @@ namespace UncleExtraction
             // ataque (prioridad: caida/control > ataque > ayuda contextual)
             bool windup = npc && (npc.State == NpcState.Windup || npc.State == NpcState.Attack) && !npc.WriggleAttempt;
             bool wriggle = npc && npc.State == NpcState.Windup && npc.WriggleAttempt;
+            // a quien no puede alcanzar no le avisa (ni le esconde la retícula y las ayudas); se fija una vez por preparación
+            if (!(windup || wriggle)) attackConcern = false;
+            else if (!attackConcern && !OldAttackWarning) attackConcern = AttackReaches(motor, hands);
+            if (!OldAttackWarning) { windup &= attackConcern; wriggle &= attackConcern; }
             bool exhausted = npc && npc.State == NpcState.ForcedRecovery;
             attackBox.gameObject.SetActive(windup || wriggle || !contextual && exhausted);
             if (windup)
@@ -427,6 +436,25 @@ namespace UncleExtraction
         /// unidades del borde y el titulo a 14; con texto grande casi tocaba el borde. Las tres franjas conservan su alto.
         public const float AttackPad = 14f;
         static float AttackH => 2f * AttackPad + 2f + Ui.K(44) + Ui.K(34) + Ui.K(28);
+        /// Sesion 25 (capturas en cooperativo): el aviso de ataque salía para todos los jugadores. Al que abría la camioneta o
+        /// estaba lejos le decía «Hacete a un lado o soltalo» y, en el HUD contextual, le escondía la retícula, el objetivo y la
+        /// ayuda de interacción durante cada preparación. Ahora avisa a quien el ataque puede alcanzar o está por meterse: a
+        /// quien agarra al tío y a quien está a menos del alcance más el radio de la cápsula y un margen, medido en el piso desde
+        /// la pelvis, como el impacto. La sacudida alcanza solo a quien lo agarra, pero quien está cerca puede agarrarlo en plena
+        /// preparación: se mide como el forcejeo en el carrito, con el alcance de la patada, el mayor. En individual el tío solo
+        /// prepara un golpe con el jugador cerca o agarrándolo: no cambia.
+        public bool AttackReaches(PlayerMotor motor, PlayerHands hands)
+        {
+            if (!npc || !motor) return true;
+            if (!npcBody) npcBody = npc.GetComponent<NpcBody>();
+            if (!npcBody || !npcBody.Body) return true;
+            for (int h = 0; h < 2; h++) { var s = hands ? hands.HeldSocket(h) : null; if (s && npcBody.Owns(s.body)) return true; }
+            bool wide = npc.WriggleAttempt || npc.CurrentAttack.id == AttackId.Shake;
+            float range = wide ? LabBalance.Attack(AttackId.Kick).range : npc.CurrentAttack.range;
+            Vector3 d = motor.transform.position - npcBody.Body.position; d.y = 0f;
+            return d.magnitude <= range + LabBalance.CapsuleRadius + AttackWarnMargin;
+        }
+
         /// En el HUD detallado el aviso va debajo de la caja del objetivo, que crece con un detalle de dos lineas.
         float AttackTop(bool contextual) => contextual ? Ui.Margin * 0.5f + 64f + 12f : Mathf.Max(150f, Ui.Margin * 0.5f + ObjectiveHeight + 14f);
         float ObjectiveHeight => objectiveDetail ? ((RectTransform)objectiveDetail.transform.parent).sizeDelta.y : Ui.K(96);

@@ -13,7 +13,8 @@ namespace UncleExtraction
     ///   jugador (en red lo simula el anfitrion) y la ronda ya esta ganada: no cambia el resultado.
     /// -ueShotMenu archivo.png@s: captura del menu (sin escena de juego);
     /// -ueForceAttack slap|push|kick|shake@s (repetible, anfitrion): fuerza ese ataque a los s segundos, para capturar
-    ///   la preparacion. No cambia reglas: es lo mismo que el boton «Forzar ataque» del panel de depuracion.
+    ///   la preparacion. No cambia reglas: es lo mismo que el boton «Forzar ataque» del panel de depuracion. El aviso del HUD
+    ///   sale solo si el jugador esta al alcance (mas 2 m) o lo agarra: para capturarlo, sumar -ueFaceUncle antes.
     /// -ueFaceUncle s: a los s segundos pone al jugador local de frente al tio, a 1,3 m, mirando su cara (capturas de la
     ///   expresion y de las manos; solo pruebas).
     public class ShotOnArgs : MonoBehaviour
