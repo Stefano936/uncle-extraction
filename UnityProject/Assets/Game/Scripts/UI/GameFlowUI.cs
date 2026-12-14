@@ -173,9 +173,12 @@ namespace UncleExtraction
                 CloseOverlays(); paused = false; resultsRoot.gameObject.SetActive(false); if (lobby != null && lobby.Root) lobby.Root.gameObject.SetActive(false);
                 if (pauseRoot) pauseRoot.gameObject.SetActive(false);
                 connecting.gameObject.SetActive(true); connecting.SetAsLastSibling();
-                var lt = connectingButton ? connectingButton.GetComponent<LocText>() : null; if (lt) Destroy(lt);
-                if (connectingButton) { connectingButton.GetComponentInChildren<Text>().text = Loc.T("button.back_menu"); EventSystem.current?.SetSelectedGameObject(connectingButton.gameObject); }
+                if (connectingButton) EventSystem.current?.SetSelectedGameObject(connectingButton.gameObject);
             }
+            // el boton dice «Cancelar» mientras se conecta y «Volver al menu» en la vuelta, tambien cuando el rechazo del
+            // anfitrion llega con el panel de «Conectando...» ya abierto
+            var lt = connectingButton ? connectingButton.GetComponent<LocText>() : null;
+            if (lt && lt.key != "button.back_menu") lt.key = "button.back_menu";
             connectingText.text = Loc.Coded(NetSession.ReturnReason) + "\n" + Loc.T("net.returning_menu");
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
             UpdateBackdrop(true);

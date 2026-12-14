@@ -414,11 +414,16 @@ namespace UncleExtraction.Tests
             {
                 yield return LoadGame("Bar_LastRound");
                 var flow = GameFlowUI.Instance; Assert.IsNotNull(flow);
+                // como en el caso real: el rechazo llega mientras el invitado ve «Conectando...» (boton «Cancelar»)
+                var conn = Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None).Single(r => r.name == "Connecting");
+                conn.gameObject.SetActive(true);
                 NetSession.Say("error.already_started", 10f);
                 NetSession.BeginReturnToMenu();
                 yield return null; yield return null;
                 Assert.IsTrue(flow.ReturningShown);
                 var texts = Object.FindObjectsByType<Text>(FindObjectsSortMode.None).Where(x => x.isActiveAndEnabled).Select(x => x.text).ToList();
+                CollectionAssert.Contains(texts, Loc.T("button.back_menu"), "el boton dice que vuelve al menu");
+                CollectionAssert.DoesNotContain(texts, Loc.T("button.cancel"), "y ya no «Cancelar»");
                 Assert.IsTrue(texts.Any(x => x.Contains(Loc.T("error.already_started")) && x.Contains(Loc.T("net.returning_menu"))), "dice el motivo del anfitrion: " + string.Join(" | ", texts));
                 Assert.IsFalse(texts.Any(x => x.Contains(Loc.T("error.host_left"))), "y no que el anfitrion salio");
                 for (float w = 0; w < 4f && Object.FindAnyObjectByType<FrontendMenu>() == null; w += Time.unscaledDeltaTime) yield return null;
