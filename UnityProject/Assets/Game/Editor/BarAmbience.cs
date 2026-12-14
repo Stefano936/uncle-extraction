@@ -422,7 +422,7 @@ namespace UncleExtraction.EditorTools
                         float th = i * Mathf.PI * 2f / U, ph = j * Mathf.PI / W - Mathf.PI * 0.5f;
                         var d = new Vector3(Mathf.Cos(ph) * Mathf.Cos(th), Mathf.Sin(ph), Mathf.Cos(ph) * Mathf.Sin(th));
                         v.Add(c + q * Vector3.Scale(d, ax)); n.Add((q * new Vector3(d.x / ax.x, d.y / ax.y, d.z / ax.z)).normalized);
-                        if (i < U && j < W) { int p0 = b + i * (W + 1) + j, p1 = p0 + W + 1; tri.AddRange(new[] { p0, p1, p0 + 1, p0 + 1, p1, p1 + 1 }); }
+                        if (i < U && j < W) { int p0 = b + i * (W + 1) + j, p1 = p0 + W + 1; tri.AddRange(new[] { p0, p0 + 1, p1, p0 + 1, p1 + 1, p1 }); } // cara hacia afuera
                     }
             }
             var m = new Mesh(); m.SetVertices(v); m.SetNormals(n); m.SetTriangles(tri, 0); return SaveMesh(m, name);
