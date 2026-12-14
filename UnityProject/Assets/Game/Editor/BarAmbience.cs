@@ -1169,7 +1169,9 @@ namespace UncleExtraction.EditorTools
             B("Napkins", g, new Vector3(3.4f, top + 0.068f, bz), new Vector3(0.13f, 0.12f, 0.054f), napkin);
             Ashtray("Ashtray_Bar", new Vector3(3.75f, top, bz - 0.2f), 30f, true);
             // mesas (tapa a 0,82 m; la del vaso senuelo queda limpia para que el vaso se lea)
-            void Bottle(Vector3 p, Material m) { Cyl("Bottle", g, p + Vector3.up * 0.12f, 0.035f, 0.24f, m); Cyl("Bottle_Neck", g, p + Vector3.up * 0.28f, 0.013f, 0.08f, m); }
+            // sesion 25: botella de una pieza con hombro, cuello y pico (antes dos cilindros, uno sobre el otro); mismo alto (0,33 m)
+            var bottleM = Lathe("amb_bottle", new[] { new Vector2(0f, 0f), new Vector2(0.034f, 0f), new Vector2(0.034f, 0f), new Vector2(0.036f, 0.006f), new Vector2(0.036f, 0.2f), new Vector2(0.034f, 0.218f), new Vector2(0.024f, 0.245f), new Vector2(0.015f, 0.268f), new Vector2(0.013f, 0.31f), new Vector2(0.0155f, 0.314f), new Vector2(0.0155f, 0.325f), new Vector2(0.0155f, 0.325f), new Vector2(0.011f, 0.328f), new Vector2(0f, 0.328f) });
+            void Bottle(Vector3 p, Material m) => MeshObj("Bottle", g, bottleM, m, p, Quaternion.identity, Vector3.one, true);
             void Pint(Vector3 p, float fill)
             {
                 MeshObj("Pint", g, pintM, glass, p, Quaternion.identity, Vector3.one);
