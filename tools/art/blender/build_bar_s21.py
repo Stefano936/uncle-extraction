@@ -4,16 +4,18 @@
 # Todo es VISUAL: se monta en ejecucion (RouteDressing) sobre las colisiones existentes, que no cambian. Medidas y
 # posiciones de LevelSpecs.Bar (Bar_LastRound) y PhysicsLabBuilder.
 # Uso (PowerShell): & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python tools\art\blender\build_bar_s21.py
-#      [-- --preview carpeta]
+#      [-- --preview carpeta] [--only bar_counter,...]  (--only: exporta solo esas FBX; las demas quedan como estan)
 import bpy, math, os, sys, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from s21_geom import Part, write, clear, export, U
+from mathutils import Matrix, Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 OUT = os.path.join(ROOT, "UnityProject", "Assets", "Game", "Resources", "RouteS21")
 SRC = os.path.join(ROOT, "art_source", "route_s21")
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PREVIEW = ARGS[ARGS.index("--preview") + 1] if "--preview" in ARGS else None
+ONLY = ARGS[ARGS.index("--only") + 1].split(",") if "--only" in ARGS else None
 
 COLORS = {
     "RS_BarWood": (0.36, 0.2, 0.1), "RS_BarTop": (0.22, 0.11, 0.05), "RS_Brass": (0.78, 0.58, 0.26), "RS_Chrome": (0.85, 0.86, 0.88),
@@ -22,7 +24,47 @@ COLORS = {
     "RS_BottleClear": (0.75, 0.78, 0.72), "RS_BottleRed": (0.45, 0.08, 0.1), "RS_Label": (0.9, 0.85, 0.7), "RS_Carpet": (0.2, 0.07, 0.22),
     "RS_LedMagenta": (0.95, 0.3, 1.0), "RS_Speaker": (0.05, 0.05, 0.05), "RS_Grille": (0.12, 0.12, 0.13), "RS_Beer": (0.85, 0.55, 0.12),
     "RS_Foam": (0.95, 0.93, 0.85), "RS_GlassClear": (0.8, 0.9, 0.95), "RS_TableWood": (0.42, 0.25, 0.13), "RS_Paper": (0.92, 0.9, 0.85),
+    "RS_TillBody": (0.62, 0.59, 0.52), "RS_TillGlass": (0.02, 0.06, 0.05), "RS_TillDigit": (0.35, 1.0, 0.8),
 }
+
+# ================================================================== CAJA REGISTRADORA (sesion 25)
+# Antes: una caja negra con un rectangulo magenta (el mismo material que la tira de la tarima), como la pantalla de un
+# celular, y una chapa de acero del lado del cliente. Ahora es una registradora de plastico beige de las de antes: cajon
+# abajo, teclado inclinado hacia el barman (+z) y visor de cliente hacia el salon (-z), vidrio oscuro con el total en
+# digitos verdes de siete segmentos (tubo fluorescente). Misma huella que la anterior (x +-0,18, z 0,05 .. 0,35).
+SEGS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg"}
+
+
+def digits(p, text, x0, y, z, w=0.021, h=0.036, t=0.0045, pitch=0.03):
+    for i, ch in enumerate(text):
+        x = x0 + i * pitch
+        for sg in SEGS[ch]:
+            if sg in "adg":
+                c, sz = (x, y + {"a": h / 2, "g": 0, "d": -h / 2}[sg], z), (w - t, t, 0.002)
+            else:
+                sx = w / 2 if sg in "bc" else -w / 2
+                c, sz = (x + sx, y + (h / 4 if sg in "bf" else -h / 4), z), (t, h / 2 - t, 0.002)
+            p.box(c, sz, "RS_TillDigit", 0.0)
+
+
+def till(p, tx):
+    TB, K = "RS_TillBody", "RS_Black"
+    p.box((tx, 1.12, 0.2), (0.36, 0.08, 0.3), TB, 0.012)                               # cajon (y 1,08 .. 1,16)
+    p.box((tx, 1.12, 0.3505), (0.3, 0.005, 0.004), K, 0.0)                              # junta del cajon, del lado del barman
+    p.box((tx + 0.1, 1.1, 0.3505), (0.03, 0.012, 0.006), "RS_Chrome", 0.002)              # cerradura
+    p.box((tx, 1.235, 0.1), (0.3, 0.15, 0.1), TB, 0.015)                               # cuerpo del visor (z 0,05 .. 0,15)
+    p.box((tx, 1.255, 0.049), (0.24, 0.06, 0.004), "RS_TillGlass", 0.0)                 # vidrio del visor, hacia el salon
+    digits(p, "1250", tx - 0.045, 1.255, 0.0455)
+    p.box((tx + 0.075, 1.239, 0.0455), (0.005, 0.005, 0.002), "RS_TillDigit", 0.0)       # coma decimal: 12,50
+    # teclado inclinado 12 grados hacia el barman, con teclas crema y la columna de la derecha roja (total, efectivo)
+    r = Matrix.Rotation(math.radians(12), 3, "X"); c = Vector((tx, 1.19, 0.26))
+    p.box(tuple(c), (0.34, 0.05, 0.18), TB, 0.01, rot=r)
+    p.box(tuple(c + r @ Vector((0, 0.026, 0))), (0.31, 0.004, 0.15), K, 0.0, rot=r)
+    for row in range(4):
+        for col in range(5):
+            k = c + r @ Vector(((col - 2) * 0.058, 0.033, (row - 1.5) * 0.034))
+            p.box(tuple(k), (0.044, 0.012, 0.026), "RS_BottleRed" if col == 4 else "RS_Label", 0.003, rot=r)
+
 
 # ================================================================== BARRA + MUEBLE DEL FONDO (origen: centro de la barra en el piso)
 # Colision de la barra: 4,12 x 1,08 x 0,90 m (x +-2,06; z +-0,45; frente hacia -z). Baranda de anclaje: y 0,95, z -0,49, 4 m.
@@ -68,10 +110,7 @@ def counter():
             p.cyl((tx + dx, 1.31, 0.12), (tx + dx, 1.31, 0.05), 0.012, "RS_Chrome", seg=8)
             p.box((tx + dx, 1.4, 0.06), (0.03, 0.12, 0.025), "RS_Black" if dx < 0 else "RS_BottleRed", 0.008)
         p.box((tx, 1.085, 0.04), (0.22, 0.01, 0.1), "RS_Steel", 0.004)                  # rejilla de goteo
-    p.box((-1.6, 1.16, 0.2), (0.36, 0.16, 0.3), K, 0.02)                                # caja registradora
-    p.box((-1.6, 1.27, 0.28), (0.3, 0.1, 0.06), K, 0.015, rot=None)
-    p.box((-1.6, 1.27, 0.25), (0.22, 0.06, 0.01), "RS_LedMagenta", 0.0)
-    p.box((-1.6, 1.25, 0.06), (0.3, 0.02, 0.14), "RS_Steel", 0.004)
+    till(p, -1.6)                                                                      # caja registradora
     p.box((-0.15, 1.09, 0.22), (0.34, 0.02, 0.24), "RS_Black", 0.004)                   # bandeja con vasos
     for i in range(6): p.lathe((-0.27 + (i % 3) * 0.12, 1.1, 0.16 + (i // 3) * 0.12), [(0.03, 0.0), (0.036, 0.11), (0.0, 0.11)], "RS_GlassClear", seg=12)
     p.box((1.05, 1.13, -0.1), (0.1, 0.09, 0.06), "RS_Chrome", 0.006)                    # servilletero
@@ -197,7 +236,8 @@ def pint():
 clear()
 parts = {"bar_counter": counter(), "bar_stool": stool(), "bar_table": table(), "bar_stage": stage(), "bar_chair": chair(), "bar_pint": pint()}
 objs = {n: write(p, COLORS) for n, p in parts.items()}
-for n, o in objs.items(): export([o], os.path.join(OUT, n + ".fbx"))
+for n, o in objs.items():
+    if ONLY is None or n in ONLY: export([o], os.path.join(OUT, n + ".fbx"))
 os.makedirs(SRC, exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(SRC, "bar_s21.blend"))
 print("[s21] bar exportado en", OUT)

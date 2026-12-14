@@ -202,6 +202,21 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: RS_TillBody
+    second: {fileID: 2100000, guid: ec581a370f736f142b5159bc4964ade5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RS_TillDigit
+    second: {fileID: 2100000, guid: 85abf50721b7e934aa9d0c861af3a665, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RS_TillGlass
+    second: {fileID: 2100000, guid: c57d4cdad40cc0e4e9b12d6b50cd819d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: RS_Trim
     second: {fileID: 2100000, guid: b246e0b2b2bfb5047b17b19160199dd1, type: 2}
   - first:
