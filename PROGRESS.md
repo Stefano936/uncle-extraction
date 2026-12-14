@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `fa67fc3`, con las PR #63 a #108 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `07e3c74`, con las PR #63 a #109 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -23,10 +23,37 @@
   - Los brazos propios ya no reciben la luz de relleno del tío. Ahora los alumbra solo el bar y se ven más oscuros (jean azul marino, manos tostadas). Si molesta en las zonas con poca luz, probar una luz suave propia de los brazos, en su propia capa de render y a distancia fija de la cámara.
   - `-ueQuitOnEnd` cierra el juego solo después de que arrancó el autopiloto. Si `-ueAutopilotDelay` es más largo que `-ueRoundTime`, la ronda termina y el proceso queda abierto: en una captura sola, usar una espera más corta que la ronda o cortarlo con `timeout`. No se cambió porque esa misma condición evita que cierre en la sala.
   - **El tío se engancha a veces en el umbral de la puerta del bar** (visto con el autopiloto: en 2 de 26 rondas, varias veces seguidas en la misma ronda; con la regla nueva el bot lo suelta y lo toma de otro lado y la ronda se gana). Mirar si a una persona le pasa igual en la prueba con jugadores; si molesta, revisar el marco y la hoja de la puerta, no al bot.
-  - **El farol de la vereda y la mayoría de la escenografía de la calle se atraviesan.** Al probar una cápsula en la columna fallaron las dos variantes de cabeza en la abertura de `StuckRecoveryTests` (ver la sección del farol). Antes de darle colisión a la escenografía, hacer que ese armado busque la ventana de forma robusta, sin aflojar lo que la prueba exige.
+  - **El farol de la vereda y la mayoría de la escenografía de la calle se atraviesan.** Al probar una cápsula en la columna fallaron las dos variantes de cabeza en la abertura de `StuckRecoveryTests` (ver la sección del farol). Ese armado ya prueba varias distancias a la pared (PR #109); antes de darle colisión a la escenografía, correr `StuckRecoveryTests` completo.
+  - **Regenerar escenas cambia el orden de creación de los objetos,** y con él cómo se resuelven los solapes iniciales de la física. Toda PR que regenere escenas corre `StuckRecoveryTests` además del grupo de siempre.
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · tío: la camisa abre en V limpia, sin solapas sueltas en la espalda ni cuña sobre el puño · rama `claude/s25-tio-pecho`
+
+- **Defectos (en `build_uncle_s21.py`):**
+  - La camiseta crema asomaba por un rectángulo de 30 cm elegido cara por cara (|x| < 0,15, de z 0,98 a 1,38). Tenía bordes escalonados de 3 a 4 cm, la parte de arriba en serrucho y tapetas verticales que no seguían ese borde.
+  - En la espalda y los hombros había solapas cruzadas sueltas. El esqueleto del modificador Piel cerraba un lazo (cuello, trapecio, hombro, pecho) y ese modificador no admite lazos: generaba superficies que se cruzaban.
+  - El anillo del cuello de la camisa estaba abierto atrás (caras 5 a 10, +Y), aunque el comentario decía adelante.
+  - La piel del cuello era una caja |x| < 0,14 desde z 1,43, que tomaba la parte de arriba del trapecio: una franja de piel de hombro a hombro.
+- **Arreglos:**
+  - **V:** va del cuello abierto (x ±0,09 en z 1,41) hasta el primer botón (z 1,14) y sube hasta el cuello. Se corta en la malla con `bisect_plane`, así que el borde es una línea recta. Lleva dos botones debajo.
+  - **Solapas descartadas:** se probaron tiras de 3 cm a lo largo de la V. Se despegaban o se hundían en el pliegue entre pecho y panza, y en la punta asomaban dos lengüetas. El corte limpio se lee mejor.
+  - **Trapecio:** ya no se une al hombro, así que el esqueleto no cierra lazos.
+  - **Cuello de la camisa:** abierto adelante (caras 21 a 26, −Y).
+  - **Piel del cuello:** radial, por dentro del anillo del cuello, que tapa el borde.
+  - **Borde de la manga:** se corta en la malla con `bisect_plane`, perpendicular al hueso al 55 % (el centro del puño). Antes, con el corte por centro de cara, una cara de piel pasaba el borde de arriba del puño en la parte de atrás del brazo (la cuña clara que quedaba pendiente de la PR #109). Ahora la piel empieza justo en t 0,55 y el puño cubre ±0,042.
+  - **Caras ordenadas por material:** Unity ordena las submallas por la primera cara de cada material, y las escenas guardan los materiales del tío por índice. Sacar piezas cambió ese orden, y sin regenerar las escenas los brazos salían con el material de la bermuda y la V con el de la piel. Con las caras ordenadas, las submallas siguen siempre el orden de los materiales; además se regeneraron las escenas.
+- **Comprobación en Blender:** vistas de cerca del cuello con un color distinto por material (frente, espalda y costado), y el cuerpo entero desde cuatro lados. Pesos: `check_weights.py` da 4588 vértices de manos y brazos, 0 fuera del brazo y 0 sin peso.
+- **Pendiente para otra pasada:** un pliegue chico en la espalda, junto a un hombro (mucho menor que las solapas de antes).
+- **Captura:** `docs/capturas/sesion25/tio_pecho.jpg` (arriba antes, abajo después).
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| El tío de frente, de tres cuartos, de espaldas y de lejos tras la barra | `S25QR` (antes), `S25QT` (`e884715`), `S25QU` (`22f09db`) | Revisadas: V recta con dos botones, sin solapas cruzadas ni franja de piel; materiales en su lugar (`S25QS`, sin regenerar escenas, tenía los brazos amarillos); en `S25QU`, sin la cuña sobre el puño |
+| EditMode | `e884715` | PASS: 109/110, 0 fallas, 1 omitida (la de siempre) |
+| PlayMode: grupo de siempre, `SoloAttemptTests`, `RouteDressingTests` y `StuckRecoveryTests` | `e884715` (escenas regeneradas) | PASS: 225/236, 0 fallas, 11 omitidas; la prueba de la cabeza en la abertura arma en el lugar original y el bot cierra en 3,6 s y 5,1 s |
+| Autopiloto de arrastre `-ueRepeat 13` | `S25QU` (`22f09db`; `VERSION.txt` marca cambios sin commitear: eran solo `PROGRESS.md` y la captura de `docs/`) | PASS: 14/14 Success, 19,7 a 57,8 s, 0 excepciones; 10 avisos de «trabado», que el bot resuelve |
 
 ## Sesión 25 · tío: la manga y el ruedo con borde limpio · rama `claude/s25-tio-manga`
 
@@ -40,7 +67,7 @@
 - **También en esta rama:** el armado de una prueba de la camioneta que estaba rota en `main` (ver la nota bajo la tabla).
 - **Pendiente para otra pasada:**
   - Una cuña clara en el borde del puño.
-  - El borde escalonado y unas astillas rojas entre la camisa abierta y la camiseta crema, junto al cuello (mismo tipo de corte por centro de cara).
+  - El borde escalonado y unas astillas rojas entre la camisa abierta y la camiseta crema, junto al cuello (mismo tipo de corte por centro de cara). Hecho en `claude/s25-tio-pecho`.
 - **Captura:** `docs/capturas/sesion25/tio_manga.jpg`.
 
 | Verificación | Build / commit | Resultado |
