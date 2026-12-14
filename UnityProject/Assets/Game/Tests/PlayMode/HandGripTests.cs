@@ -62,6 +62,90 @@ namespace UncleExtraction.Tests
             Assert.AreEqual(id, hands.HeldSocketId(1));
         }
 
+        /// Sesion 25 (capturas en movimiento): la luz de relleno del tio iba a 1,1 m de el hacia la camara. Con el jugador cerca o
+        /// la mano estirada, caia al lado de los brazos propios, y la manga, el puño y el antebrazo salian blancos quemados.
+        /// Renderiza la vista del jugador tres veces, sin posprocesado (el resplandor del tio iluminado se derrama sobre lo que
+        /// tiene cerca y no es luz directa): con esa luz, sin ella y con los brazos de un magenta plano sin luz, que marca sus
+        /// pixeles (sacarlos no sirve: el sombreado de contacto del tio tambien cambia alrededor de la mano). En los brazos la
+        /// luz de relleno no cambia nada; en la imagen si (al tio lo sigue alumbrando).
+        [UnityTest]
+        public IEnumerator FillLight_LightsTheUncle_ButNotTheOwnArms()
+        {
+            var fill = Object.FindAnyObjectByType<CharacterFill>(); Assert.IsNotNull(fill, "el bar tiene la luz de relleno del tio");
+            var lamp = fill.GetComponent<Light>(); var cam = Camera.main;
+            var rt = new RenderTexture(640, 360, 24); var tex = new Texture2D(640, 360, TextureFormat.RGBA32, false);
+            var camData = UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam);
+            var idMat = new Material(Shader.Find("Universal Render Pipeline/Unlit")); idMat.SetColor("_BaseColor", Color.magenta);
+            bool post = camData.renderPostProcessing;
+            try
+            {
+                foreach (var id in new[] { "belt", "forearm_r", "shoulder_l" })
+                {
+                    yield return GrabWithRight(id);
+                    Assert.IsTrue(lamp.enabled && lamp.intensity > 0f && !fill.Blocked, $"{id}: la luz de relleno esta prendida (tapada={fill.Blocked})");
+                    cam.targetTexture = rt; camData.renderPostProcessing = false;
+                    Color[] on = Shot(cam, rt, tex);
+                    float keep = lamp.intensity; lamp.intensity = 0f;
+                    Color[] off = Shot(cam, rt, tex);
+                    lamp.intensity = keep;
+                    var arms = new System.Collections.Generic.List<(Renderer r, Material[] m)>();
+                    for (int h = 0; h < 2; h++)
+                        foreach (var r in hands.Rig(h).GetComponentsInChildren<Renderer>())
+                            if (r.enabled) { arms.Add((r, r.sharedMaterials)); r.sharedMaterials = Enumerable.Repeat(idMat, r.sharedMaterials.Length).ToArray(); }
+                    Color[] ids = Shot(cam, rt, tex);
+                    foreach (var (r, m) in arms) r.sharedMaterials = m;
+                    cam.targetTexture = null; camData.renderPostProcessing = post;
+                    // brazo: magenta en la toma marcada; se recorta 1 px del borde (suavizado)
+                    var raw = new bool[on.Length];
+                    for (int k = 0; k < on.Length; k++) raw[k] = ids[k].r > 0.9f && ids[k].g < 0.1f && ids[k].b > 0.9f;
+                    var arm = Erode(Erode(raw, 640, 360, 1, true), 640, 360, 1, false);
+                    double sum = 0, armSum = 0; float top = 0f; int armPx = 0; var armD = new System.Collections.Generic.List<float>();
+                    for (int k = 0; k < on.Length; k++)
+                    {
+                        float d = Lum(on[k]) - Lum(off[k]); sum += d; top = Mathf.Max(top, d);
+                        if (!arm[k]) continue;
+                        armPx++; armSum += Mathf.Abs(d); armD.Add(Mathf.Abs(d));
+                    }
+                    armD.Sort();
+                    float armMean = armPx > 0 ? (float)(armSum / armPx) : 0f, p95 = armPx > 0 ? armD[(int)(armPx * 0.95f)] : 0f;
+                    Debug.Log($"[Fill] {id}: imagen +{sum / on.Length:0.0000} de media, hasta +{top:0.00}; brazos {armPx} px, cambio medio {armMean:0.0000}, p95 {p95:0.000}");
+                    Assert.Greater(armPx, 2000, $"{id}: los brazos a la vista");
+                    Assert.LessOrEqual(armMean, 2f / 255f, $"{id}: la luz de relleno cambia los brazos en {armMean:0.000} de media (p95 {p95:0.000})");
+                    Assert.Greater(top, 0.05f, $"{id}: la luz de relleno sigue alumbrando algo (al tio)");
+                }
+            }
+            finally { cam.targetTexture = null; camData.renderPostProcessing = post; Object.Destroy(rt); Object.Destroy(tex); Object.Destroy(idMat); }
+        }
+
+        /// Pixel que sigue marcado solo si lo estan todos los de alrededor (r a cada lado, en una direccion).
+        static bool[] Erode(bool[] m, int w, int h, int r, bool horizontal)
+        {
+            var o = new bool[m.Length];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    bool all = true;
+                    for (int k = -r; k <= r && all; k++)
+                    {
+                        int xx = horizontal ? x + k : x, yy = horizontal ? y : y + k;
+                        all = xx >= 0 && xx < w && yy >= 0 && yy < h && m[yy * w + xx];
+                    }
+                    o[y * w + x] = all;
+                }
+            return o;
+        }
+
+        static Color[] Shot(Camera cam, RenderTexture rt, Texture2D tex)
+        {
+            cam.Render();
+            var was = RenderTexture.active; RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); tex.Apply();
+            RenderTexture.active = was;
+            return tex.GetPixels();
+        }
+
+        static float Lum(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+
         [UnityTest]
         public IEnumerator BeltAndHandle_CloseTheHandDifferently()
         {
