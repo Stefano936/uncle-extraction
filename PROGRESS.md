@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `6af7a6d`, con las PR #63 a #83 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `8cc4adb`, con las PR #63 a #84 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -19,8 +19,22 @@
   - `PlayerHands.GripSurface` y `VisibleSurface`: la mano visible se apoya en la superficie de los colliders o, fuera de ellos, en la de la malla.
 - **Candidatos siguientes:**
   - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus`: la espera ahora va en dos tramos y anota los tiempos; si vuelve a fallar, el mensaje dice en qué tramo.
-  - Sin defectos visibles pendientes en los recorridos de cámara y de agarres ni en la auditoría de interfaz. Lo próximo es una ronda completa de capturas en movimiento (`-ueAutopilot` con `-ueShot`) para buscar defectos que solo aparecen en juego.
+  - En las capturas en movimiento (`-ueAutopilot drag` con `-ueShot` cada medio segundo), el antebrazo de la mano que agarra sale a veces blanco quemado (255, 255, 249) al lado de dedos del mismo material (220, 201, 171). No pasa en todos los cuadros. Falta encontrar la luz o el ángulo que lo provoca.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · la línea del autopiloto ya no tapa el reloj · rama `claude/s25-autopiloto-reloj`
+
+Sobre `main` `8cc4adb` (PR #84 fusionada).
+
+- **Antes:** el panel de depuración escribía «AUTOPILOTO (modo): estado» centrado a 40 px del borde de arriba, justo encima del reloj de la ronda. En todas las capturas del autopiloto el reloj quedaba ilegible.
+- **Ahora:** la línea va arriba a la derecha, debajo de la línea de rol del panel técnico, en una zona que el HUD del juego no usa.
+- Solo afecta al panel de depuración. Quien juega no lo ve.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Compilación de Runtime y Editor | PASS |
+| Build `Builds/UncleExtraction_S25AR` (`f52b90e`), ronda del autopiloto con captura a los 4 s | PASS: el reloj «0:04» se lee y la línea del autopiloto queda a la derecha. [Antes y ahora](docs/capturas/sesion25/autopiloto_reloj.jpg) |
+| PlayMode, auditoría, bots, red y rendimiento | NOT_RUN: cambia solo la posición de una línea del panel de depuración |
 
 ## Sesión 25 · las pruebas que fuerzan el fin por tiempo esperan en dos tramos · rama `claude/s25-prueba-resultados`
 
