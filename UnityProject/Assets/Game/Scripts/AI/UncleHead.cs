@@ -167,7 +167,7 @@ namespace UncleExtraction
             var greyLightM = Tinted(hairM, Color.Lerp(style.hairGrey, Color.white, 0.12f), "Uncle_HairGreyLight", 0.18f);
             // capa de pelo que sigue el craneo: cubre la nuca y sube por detras y encima de las orejas hasta las sienes; el grosor se
             // desvanece hacia los bordes (se funde con la piel) y el borde de arriba es irregular. Mechones sueltos sobre las orejas.
-            Part("Hair_Shell", HairShell(), greyM, root);
+            Part("Hair_Shell", HairShell(), StrandMat(greyM), root);
             var hairRnd = new System.Random(7);
             for (int i = 0; i < 6; i++)
             {
@@ -339,12 +339,15 @@ namespace UncleExtraction
         /// sienes). Grosor con ruido y caida suave a cero en los bordes; borde superior irregular.
         Mesh HairShell()
         {
-            const int M = 36, N = 14; var v = new List<Vector3>(); var t = new List<int>();
+            const int M = 72, N = 14; var v = new List<Vector3>(); var t = new List<int>(); var uv = new List<Vector2>();
             for (int i = 0; i <= M; i++)
             {
                 float u = i / (float)M, az = Mathf.Lerp(-104f, 104f, u) * Mathf.Deg2Rad, side = Mathf.Abs(az) / (104f * Mathf.Deg2Rad);
                 // la franja se angosta hacia las sienes (termina en punta, no en un corte recto) y el borde de arriba ondula suave
-                float lo = Mathf.Lerp(-0.62f, 0.2f, Mathf.Pow(side, 1.3f)), hi = Mathf.Lerp(0.2f, 0.27f, side) + (0.035f * Mathf.Sin(az * 7f) + 0.03f * (Mathf.PerlinNoise(u * 6f, 3.1f) - 0.5f)) * (1f - side);
+                // sesion 25: el borde de abajo era una linea recta y desde atras la herradura parecia una venda; ahora cae en puntas
+                // irregulares sobre la nuca (mas marcadas atras, nada en las sienes)
+                float tips = (1f - side) * (0.09f * Mathf.Pow(Mathf.Abs(Mathf.Sin(az * 6.5f + 0.4f)), 0.7f) + 0.03f * Mathf.PerlinNoise(u * 11f, 7.3f));
+                float lo = Mathf.Lerp(-0.62f, 0.2f, Mathf.Pow(side, 1.3f)) - tips, hi = Mathf.Lerp(0.2f, 0.27f, side) + (0.035f * Mathf.Sin(az * 7f) + 0.03f * (Mathf.PerlinNoise(u * 6f, 3.1f) - 0.5f)) * (1f - side);
                 for (int j = 0; j <= N; j++)
                 {
                     float w = j / (float)N, y = Mathf.Lerp(lo, hi, w), ce = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y));
@@ -352,6 +355,7 @@ namespace UncleExtraction
                     float edge = Mathf.Sqrt(Mathf.Max(0f, Mathf.Sin(Mathf.PI * w))) * Mathf.Sqrt(Mathf.Max(0f, Mathf.Sin(Mathf.PI * u))); // sin(pi) < 0 por redondeo: sin Max daba NaN
                     float fluff = 0.8f + 0.3f * Mathf.PerlinNoise(u * 9f, w * 4f) + 0.06f * Mathf.Sin(u * 70f + w * 5f);
                     v.Add(SurfDir(d) + d * R * (0.012f + 0.085f * edge * fluff));
+                    uv.Add(new Vector2(u, w)); // u: de oreja a oreja por la nuca; w: de la raiz (abajo) a la punta
                 }
             }
             for (int i = 0; i < M; i++)
@@ -360,7 +364,47 @@ namespace UncleExtraction
                     int a = i * (N + 1) + j, b = a + 1, c = a + N + 1, e = c + 1;
                     t.Add(a); t.Add(b); t.Add(c); t.Add(c); t.Add(b); t.Add(e);
                 }
-            return Finish(v, t, "HairShell");
+            var mesh = Finish(v, t, "HairShell"); mesh.SetUVs(0, uv); return mesh;
+        }
+
+        /// Sesion 25: la herradura era lisa y de un gris parejo, y desde atras se leia como una venda alrededor de la cabeza.
+        /// Material propio de la capa (las patillas y los mechones siguen con el suyo) con mechones: franjas de 2 a 4 pixeles de
+        /// distinto brillo que siguen la direccion del pelo, raiz mas oscura contra la nuca y puntas que se cortan a distintas alturas.
+        static Material StrandMat(Material grey)
+        {
+            var m = new Material(grey) { name = "Uncle_GreyStrands" }; // sin el prefijo Uncle_Hair: Mat() y UncleFace buscan por prefijo
+            var tex = HairStrands();
+            if (m.HasProperty("_BaseMap")) { m.SetTexture("_BaseMap", tex); m.SetTextureScale("_BaseMap", new Vector2(5f, 1f)); }
+            m.mainTexture = tex; m.mainTextureScale = new Vector2(5f, 1f);
+            // la textura promedia ~0,87: el gris de base sube un poco para que el tono general no cambie
+            m.color = new Color(Mathf.Min(1f, grey.color.r * 1.1f), Mathf.Min(1f, grey.color.g * 1.1f), Mathf.Min(1f, grey.color.b * 1.1f), grey.color.a);
+            return m;
+        }
+        static Texture2D strands;
+        public static Texture2D HairStrands()
+        {
+            if (strands) return strands;
+            const int W = 128, H = 32;
+            var rnd = new System.Random(11);
+            var bright = new float[W]; var cut = new float[W];
+            for (int x = 0; x < W;)
+            {   // un mechon: 2 a 4 columnas con el mismo brillo y la misma altura de punta
+                int width = 2 + rnd.Next(3); float b = 0.7f + 0.34f * (float)rnd.NextDouble(), c = 0.72f + 0.28f * (float)rnd.NextDouble();
+                for (int k = 0; k < width && x < W; k++, x++) { bright[x] = b * (k == 0 ? 0.88f : 1f); cut[x] = c; } // borde del mechon apenas mas oscuro
+            }
+            var px = new Color32[W * H];
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    float w = y / (H - 1f);
+                    float root = Mathf.Lerp(0.7f, 1f, Mathf.SmoothStep(0f, 1f, w * 1.6f));                  // raiz en sombra
+                    float tip = w > cut[x] ? Mathf.Lerp(1f, 0.8f, (w - cut[x]) / Mathf.Max(0.01f, 1f - cut[x])) : 1f; // punta mas corta
+                    float g = Mathf.Clamp01(bright[x] * root * tip * (0.95f + 0.1f * Mathf.PerlinNoise(x * 0.37f, y * 0.11f)));
+                    byte b8 = (byte)Mathf.RoundToInt(g * 255f); px[y * W + x] = new Color32(b8, b8, b8, 255);
+                }
+            strands = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = "UncleHead_HairStrands", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
+            strands.wrapModeV = TextureWrapMode.Clamp; strands.SetPixels32(px); strands.Apply(true, true);
+            return strands;
         }
         static float SampleRadius(float[] r, float u) { float x = u * (r.Length - 1); int i = Mathf.Min(r.Length - 2, (int)x); return Mathf.Lerp(r[i], r[i + 1], x - i); }
 
