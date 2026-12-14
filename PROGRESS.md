@@ -15,10 +15,28 @@
   - Botones y columnas que crecen con `Ui.K`.
 - **Candidatos siguientes (vistos en las capturas de la build `UncleExtraction_S25M`):**
   - Aviso de ataque al 150 %: «[prepara una patada]» queda a ~5 px del borde inferior de la tarjeta (`GameHud`, `attackBox` y `attackSub`).
-  - Vaso: se lleva con la orientación que tenía. Caído queda a lo largo del brazo y los dedos entran por el fondo. Enderezarlo mientras se lo lleva es física del anfitrión: hace falta una prueba propia, y conviene revisar que siga funcionando el señuelo apoyado (`DecoyGlass.Resting`).
   - Antes de nombrar una build de verificación, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
   - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus` falló una vez esperando el parte (3 s); repetida, pasó. Vigilar.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · el vaso señuelo se endereza mientras se lo lleva · rama `claude/s25-vaso-derecho`
+
+Sobre `main` `d19e38d` (PR #77 fusionada).
+
+- **Antes:** el agarre es un resorte en el centro del vaso, sin par de giro, así que el vaso se llevaba con la orientación que tenía. Si se había caído, quedaba a lo largo del brazo, con la mano entrando por el fondo ([antes y ahora](docs/capturas/sesion25/vaso_derecho.jpg)).
+- **Ahora:** mientras alguien lo sostiene, un par suave lo endereza, como se lleva un vaso.
+  - Aceleración angular 60 · seno de la inclinación, con amortiguación 10; no depende de la masa ni de la forma.
+  - Solo en el anfitrión: los invitados reciben la rotación por `NetworkTransform`.
+  - Al soltarlo sigue la física normal. No cambian las fuerzas de agarre, el alcance ni las reglas del señuelo.
+  - Apoyado en la mesa, la mesa no lo deja girar; se endereza al levantarlo.
+- **Prueba nueva:** `HandGripTests.HeldGlass_StandsUpright`. Un vaso acostado, agarrado y levantado debe quedar a menos de 15° de la vertical, y llega a 0°. Sin el par se queda en 90°.
+
+| Comprobación | Resultado |
+| --- | --- |
+| PlayMode conjunto habitual, `HandGripTests` y `PhysicsLabPlayTests` (incluye `Decoy_ReleasesAnchor_DistractsAndHasCooldown`) | PASS 140/140 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Recorrido de agarres en `UncleExtraction_S25MS` (antes) y `UncleExtraction_S25VD` (ahora, commit `c1bfc05`) | 8/8 `Ok`, 0 excepciones. Revisado a ojo: el vaso se ve de pie, con la espuma arriba, y la mano lo toma por el costado |
+| Red en dos procesos y bots | NOT_RUN: el par se aplica en el anfitrión sobre un objeto que ya sincroniza su rotación, y los escenarios de red no usan el vaso |
 
 ## Sesión 25 · la mano visible se apoya en la superficie de lo que agarra · rama `claude/s25-manos-superficie`
 
