@@ -22,7 +22,7 @@ Sobre `main` `a104f3e` (PR #73 fusionada).
 | Auditoría de interfaz en (`-Lang en -Quick`, misma build) | PASS 6/6, 0 problemas |
 | EditMode, bots, red y rendimiento | NOT_RUN: el cambio es el ancho de la columna del menú y un rótulo de desarrollo |
 
-Visto de paso, pendiente: en el menú principal en 4:3 al 150 %, «SALIR» se ve resaltado igual que el botón con foco porque el cursor de la auditoría quedó encima. El estado de pasar el mouse y el de foco de teclado usan el mismo sprite. A evaluar si conviene distinguirlos.
+Visto de paso: en el menú principal en 4:3 al 150 %, «SALIR» aparece resaltado porque el cursor de la auditoría quedó encima. Mirado de cerca, no es un defecto: el foco de teclado («JUGAR SOLO») lleva el anillo ámbar grueso además del resaltado, y el paso del mouse solo el borde fino del botón.
 
 ## Sesión 25 · Opciones: la lista de teclas con un solo tamaño · rama `claude/s25-opciones-teclas`
 
