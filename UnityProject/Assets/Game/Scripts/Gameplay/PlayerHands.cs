@@ -468,6 +468,53 @@ namespace UncleExtraction
 
         static readonly Color sleeveFree = new Color(0.22f, 0.3f, 0.36f);
         static readonly Color free = new Color(0.95f, 0.8f, 0.65f), holding = new Color(0.2f, 0.85f, 0.75f), strained = new Color(1f, 0.55f, 0.1f);
+        /// Sesion 25: varios puntos de agarre estan en el centro del objeto (vaso, silla) o dentro del cuerpo del tio (cinturon,
+        /// antebrazo, tobillo), y la mano visible quedaba adentro: los dedos salian por el otro lado del vaso y la silla la tapaba
+        /// entera. Si el punto queda dentro de un collider del objeto, la mano se apoya en la superficie de ese collider del lado
+        /// del hombro (el rayo hombro → punto), corrida hacia afuera lo que mide la palma hasta los dedos. Solo los colliders que
+        /// contienen el punto: con todos los del objeto, la mano de la manija quedaba detras del canto de la puerta. Solo
+        /// presentacion: el agarre, el alcance y la fisica siguen en el punto del anfitrion.
+        Vector3 GripSurface(GrabSocket s, int hand)
+        {
+            Vector3 target = s.Position;
+            if (!cam) return target;
+            Vector3 shoulder = cam.transform.TransformPoint(new Vector3(hand == 0 ? -0.22f : 0.22f, -0.42f, -0.05f));
+            Vector3 d = target - shoulder; float dist = d.magnitude;
+            if (dist < 0.05f) return target;
+            if (gripColliders[hand].socket != s) gripColliders[hand] = (s, Containing(s));
+            var ray = new Ray(shoulder, d / dist); float near = dist;
+            foreach (var c in gripColliders[hand].cols)
+                if (c && c.enabled && !c.isTrigger && c.Raycast(ray, out var hit, dist)) near = Mathf.Min(near, hit.distance);
+            return near >= dist ? target : ray.GetPoint(Mathf.Max(0f, near - GripPalmDepth));
+        }
+        /// Del origen de la mano visible al borde de la palma donde arrancan los dedos (HandRig): la palma queda contra la superficie.
+        /// Medio espesor minimo del collider para apoyar la mano en su superficie. Mas finos (el asa del carrito, 5 cm; la hoja
+        /// de la puerta con la manija en el medio, 6 cm) la mano los rodea o toma la manija como estaba.
+        public const float GripPalmDepth = 0.04f, GripThinHalf = 0.035f;
+        readonly (GrabSocket socket, Collider[] cols)[] gripColliders = new (GrabSocket, Collider[])[2];
+        static Collider[] Containing(GrabSocket s)
+        {
+            var all = s.body ? s.body.GetComponentsInChildren<Collider>() : s.GetComponentsInParent<Collider>();
+            var inside = new List<Collider>(2); Vector3 p = s.Position;
+            foreach (var c in all)
+                if (c && c.enabled && !c.isTrigger && !(c is MeshCollider mc && !mc.convex) && HalfThickness(c) >= GripThinHalf
+                    && (c.ClosestPoint(p) - p).sqrMagnitude < 1e-6f) inside.Add(c);
+            return inside.ToArray();
+        }
+        public static float HalfThickness(Collider c)
+        {
+            Vector3 k = c.transform.lossyScale; k = new Vector3(Mathf.Abs(k.x), Mathf.Abs(k.y), Mathf.Abs(k.z));
+            switch (c)
+            {
+                case BoxCollider b: { var e = Vector3.Scale(b.size, k); return 0.5f * Mathf.Min(e.x, Mathf.Min(e.y, e.z)); }
+                case SphereCollider sp: return sp.radius * Mathf.Min(k.x, Mathf.Min(k.y, k.z));
+                case CapsuleCollider cp:
+                    float a = cp.direction == 0 ? Mathf.Min(k.y, k.z) : cp.direction == 1 ? Mathf.Min(k.x, k.z) : Mathf.Min(k.x, k.y);
+                    return cp.radius * a;
+                default: { var e = c.bounds.extents; return Mathf.Min(e.x, Mathf.Min(e.y, e.z)); }
+            }
+        }
+
         void UpdateVisuals()
         {
             SetHand(leftHandVisual, leftR, 0); SetHand(rightHandVisual, rightR, 1);
@@ -478,7 +525,7 @@ namespace UncleExtraction
             bool local = controls && controls.IsLocal;
             var s = !local || CanPresentInput ? HeldSocket(hand) : null;
             bool pending = IsGrabPending(hand);
-            Vector3 p = s ? Vector3.Lerp(HandTarget(hand), s.Position, 0.85f) : HandTarget(hand);
+            Vector3 p = s ? Vector3.Lerp(HandTarget(hand), GripSurface(s, hand), 0.85f) : HandTarget(hand);
             // sesion 14: caido o levantandose, las manos bajan abiertas (sin control); con esfuerzo, el puño que sostiene tiembla
             bool down = motor && motor.State != PlayerState.Active;
             if (down && cam) p = cam.transform.TransformPoint(new Vector3(hand == 0 ? -0.3f : 0.3f, -0.55f, 0.55f));

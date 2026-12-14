@@ -15,9 +15,36 @@
   - Botones y columnas que crecen con `Ui.K`.
 - **Candidatos siguientes (vistos en las capturas de la build `UncleExtraction_S25M`):**
   - Aviso de ataque al 150 %: «[prepara una patada]» queda a ~5 px del borde inferior de la tarjeta (`GameHud`, `attackBox` y `attackSub`).
-  - Vaso: los dedos atraviesan el vaso al agarrarlo (recorrido de agarres, `glass_cerca`).
+  - Vaso: se lleva con la orientación que tenía. Caído queda a lo largo del brazo y los dedos entran por el fondo. Enderezarlo mientras se lo lleva es física del anfitrión: hace falta una prueba propia, y conviene revisar que siga funcionando el señuelo apoyado (`DecoyGlass.Resting`).
+  - Antes de nombrar una build de verificación, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
   - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus` falló una vez esperando el parte (3 s); repetida, pasó. Vigilar.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · la mano visible se apoya en la superficie de lo que agarra · rama `claude/s25-manos-superficie`
+
+Sobre `main` `7d52ba7` (PR #76 fusionada).
+
+- **Antes:** el punto de agarre de la silla, del vaso señuelo y de los brazos y piernas del tío está dentro de su collider, y la mano visible quedaba adentro. La silla la tapaba entera, los dedos salían por el otro lado del vaso y en el antebrazo solo se veía el puño ([antes y ahora](docs/capturas/sesion25/manos_superficie.jpg)).
+- **Ahora:**
+  - Si el punto queda dentro de un collider de al menos 7 cm de espesor, la mano se apoya en la superficie de ese collider del lado del hombro: sigue el rayo hombro → punto, corrida hacia atrás lo que mide la palma hasta los dedos (4 cm).
+  - Los colliders más finos quedan como estaban, y la mano rodea el asa o toma la manija:
+    - el asa del carrito (5 cm);
+    - la hoja de la puerta (6 cm), que contiene el punto de la manija en el medio. La primera versión usaba todos los colliders del objeto y dejaba la mano de la manija detrás del canto de la puerta; las capturas lo mostraron.
+  - Es solo presentación: el agarre, el alcance y la física siguen en el punto del anfitrión.
+- **Sigue pendiente, el vaso:** el agarre es un resorte en el punto, sin par de giro, así que el vaso conserva su orientación. En el recorrido se agarra caído, a lo largo del brazo, y la mano se apoya en su fondo con los dedos adentro. Que el vaso se enderece mientras se lo lleva es un cambio de física del anfitrión y va aparte.
+- **Prueba nueva:** `HandGripTests.Grabbing_RestsTheHandOnTheSurface_NotInsideTheObject`.
+  - En la silla, el vaso y el antebrazo, la mano debe quedar afuera del collider que contiene el punto y a menos de 15 cm de su superficie. Quedó a 5, 21 y 16 mm.
+  - En la manija debe seguir en el punto.
+  - Con la colocación anterior falla: «chair: la mano visible no queda dentro de Chair_Light. Expected > 0,001, but was 0».
+
+| Comprobación | Resultado |
+| --- | --- |
+| PlayMode `MenuNavigationTests`, `UiTests`, `GameFlowTests`, `Session17PlayTests`, `RealInputTests`, `GuideLifecycleTests`, `HandGripTests` | PASS 78/78 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Recorrido de agarres (`-ueGrabTour`) en `UncleExtraction_S25E` (antes, `main` con el HUD) y `UncleExtraction_S25MS` (ahora, commit `d307793`) | 8/8 puntos `Ok` en ambas, 0 excepciones. Revisado a ojo: la mano se ve en la silla, el antebrazo y el tobillo; la manija y el asa quedan como estaban. Dos corridas de la build anterior dieron capturas idénticas, así que las diferencias son del cambio |
+| Auditoría de interfaz, bots, red y rendimiento | NOT_RUN: el cambio es la posición de la mano visible |
+
+Nota: la carpeta `Builds/UncleExtraction_S25G`, citada en la sección de gráficos de esta sesión, se sobrescribió con builds de prueba de esta rama. Sus resultados quedan como registro, pero esa build ya no es la que se midió.
 
 ## Sesión 25 · HUD: el rótulo de energía y su ayuda con un solo tamaño · rama `claude/s25-energia-hud`
 
