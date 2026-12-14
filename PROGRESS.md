@@ -2,22 +2,49 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `efe08bf`, con las PR #63 a #74 fusionadas. Cada una tiene su sección abajo, con pruebas y auditoría.
-- **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan.
-- **Método de cada arreglo de interfaz:**
-  1. Build y `ui_audit.ps1` en es_UY (15 variantes) y en (`-Quick`).
-  2. Mirar las capturas, no solo el CSV. La auditoría compara textos entre sí y no ve texto que se sale de su botón ni tamaños desparejos.
-  3. Prueba PlayMode que falle con el código anterior.
-  4. Rama, PR, una consulta de CI y fusión.
-- **Ayudantes nuevos en `Ui`:**
-  - `OneLine` y `FitOneLineSize`: una línea, achicando punto a punto sin bajar de 2/3.
-  - `SameSize`: un solo tamaño para un grupo.
-  - Botones y columnas que crecen con `Ui.K`.
-- **Candidatos siguientes (vistos en las capturas de la build `UncleExtraction_S25M`):**
-  - Aviso de ataque al 150 %: «[prepara una patada]» queda a ~5 px del borde inferior de la tarjeta (`GameHud`, `attackBox` y `attackSub`).
-  - Antes de nombrar una build de verificación, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
+- **`main`:** `99857d8`, con las PR #63 a #79 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
+- **Método de cada arreglo:**
+  1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
+  2. Build desde el commit, para que `VERSION.txt` salga limpio.
+  3. Capturas según lo que cambie:
+     - interfaz: `ui_audit.ps1` en es_UY (15 variantes) y en (`-Quick`);
+     - manos: `-ueGrabTour`;
+     - escena y personajes: `-ueCamTour`.
+  4. Mirar las capturas, no solo los resultados: la auditoría no ve texto que se sale de su botón ni tamaños desparejos.
+  5. Rama, PR, una consulta de CI y fusión.
+- **Ayudantes nuevos:**
+  - `Ui.OneLine`, `Ui.FitOneLineSize`, `Ui.SameSize`, `Ui.SetSize` y `Ui.WidthAt`;
+  - botones y columnas que crecen con `Ui.K`;
+  - `PlayerHands.GripSurface`: la mano visible se apoya en la superficie.
+- **Candidatos siguientes:**
+  - Cinturón: la mano queda dentro de la panza del tío. El punto no está dentro de un collider, sino de la malla visible, que es más ancha que los colliders.
+  - Sala al 150 %: el subtítulo del modo se parte en dos líneas.
+  - El rótulo del marcador cooperativo pisa el letrero de neón del bar (en el mundo, no en el HUD).
   - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus` falló una vez esperando el parte (3 s); repetida, pasó. Vigilar.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · el aviso de ataque con margen parejo arriba y abajo · rama `claude/s25-tarjeta-ataque`
+
+Sobre `main` `99857d8` (PR #79 fusionada).
+
+- **Antes:** en el aviso de ataque, la línea de abajo («[prepara una patada]») quedaba a 8 unidades del borde inferior y el título a 14 del superior. Con texto grande, la línea casi tocaba el borde ([antes y ahora](docs/capturas/sesion25/tarjeta_ataque.jpg)).
+- **Ahora:**
+  - Los dos márgenes son `GameHud.AttackPad` = 14.
+  - La tarjeta crece 6 unidades y sus tres franjas conservan su alto.
+  - El alto de la tarjeta se calcula en un solo lugar, `GameHud.AttackH`. Estaba repetido en la construcción y en el cálculo de dónde termina la tarjeta.
+- **Prueba nueva:** `UiTests.Hud_AttackCard_HasEvenPaddingTopAndBottom`, al 100 y al 150 %.
+  - Los márgenes de arriba y abajo deben ser iguales.
+  - Cada franja debe seguir entrando entera.
+  - Con la tarjeta anterior falla: «1: margen de arriba 14 y de abajo 8».
+
+| Comprobación | Resultado |
+| --- | --- |
+| PlayMode conjunto habitual y `AttackSignalTests` | PASS 177/177 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Auditoría de interfaz es_UY (`ui_audit.ps1 -Build UncleExtraction_S25TA`, commit `be1dbbc`) | PASS 15/15, 0 problemas. Revisado a ojo al 100 y al 150 %, en 16:9 y 4:3: la línea de abajo queda con el mismo aire que el título |
+| Auditoría de interfaz en (`-Lang en -Quick`, misma build) | PASS 6/6, 0 problemas |
+| Bots, red y rendimiento | NOT_RUN: el cambio es el alto y los márgenes de una tarjeta del HUD |
 
 ## Sesión 25 · la herradura canosa del tío tiene mechones · rama `claude/s25-pelo-tio`
 
