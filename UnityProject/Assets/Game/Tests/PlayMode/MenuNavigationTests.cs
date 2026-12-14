@@ -112,6 +112,44 @@ namespace UncleExtraction.Tests
 
         /// Sesion 25: los campos de texto (IP, puerto, codigo de sala, nombre) escribian en crema sobre la tecla clara del kit,
         /// cuya cara es del mismo crema: el texto no se veia. Cada campo de cada pagina contrasta al menos 4,5:1 con su fondo.
+        /// Sesion 25: la columna de botones de cada pagina del menu, en una linea y con un solo tamaño. Los botones median 560 fijos
+        /// en una pagina que crece con el texto: al 150 % «CREAR PARTIDA EN LA RED LOCAL» se partia en dos lineas chicas y
+        /// «CREAR SALA POR INTERNET» salia mas chico que «UNIRSE CON CÓDIGO».
+        [UnityTest]
+        public IEnumerator MenuColumns_ReadOnOneLine_AtOneSize()
+        {
+            yield return OpenMenu();
+            var menu = Object.FindAnyObjectByType<FrontendMenu>(); Assert.IsNotNull(menu);
+            var scaler = GameObject.Find("Menu").GetComponent<CanvasScaler>();
+            var mode0 = scaler.uiScaleMode; float factor0 = scaler.scaleFactor, ts0 = Ui.TextScale, gs0 = GameSettings.TextScale; string l0 = Loc.Language;
+            // medidas en unidades del lienzo: con la pantalla chica de las pruebas el redondeo en pixeles taparia diferencias
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize; scaler.scaleFactor = 1f;
+            try
+            {
+                foreach (var (lang, ts) in new[] { ("es_UY", 1f), ("en", 1f), ("es_UY", 1.5f), ("en", 1.5f) })
+                    foreach (var page in new[] { FrontendMenu.Page.Main, FrontendMenu.Page.Solo, FrontendMenu.Page.Friends, FrontendMenu.Page.Lan })
+                    {
+                        Loc.SetLanguage(lang); Ui.TextScale = ts; GameSettings.TextScale = ts;
+                        menu.Show(page); yield return null; yield return null;
+                        Canvas.ForceUpdateCanvases();
+                        var root = GameObject.Find("Page"); Assert.IsNotNull(root, $"{lang} {ts} {page}: pagina");
+                        var labels = root.GetComponentsInChildren<Button>().Where(b => b.transform.parent == root.transform)
+                            .Select(b => b.transform.Find("Text").GetComponent<Text>()).ToArray();
+                        Assert.GreaterOrEqual(labels.Length, 2, $"{lang} {ts} {page}: botones");
+                        string sizes = string.Join(", ", labels.Select(l => $"{l.text}={l.cachedTextGenerator.fontSizeUsedForBestFit}"));
+                        foreach (var l in labels) Assert.AreEqual(1, l.cachedTextGenerator.lineCount, $"{lang} {ts} {page}: «{l.text}» en una linea");
+                        int min = labels.Min(l => l.cachedTextGenerator.fontSizeUsedForBestFit), max = labels.Max(l => l.cachedTextGenerator.fontSizeUsedForBestFit);
+                        Assert.LessOrEqual(max - min, 1, $"{lang} {ts} {page}: un solo tamaño en la columna ({sizes})");
+                    }
+            }
+            finally
+            {
+                scaler.uiScaleMode = mode0; scaler.scaleFactor = factor0;
+                Ui.TextScale = ts0; GameSettings.TextScale = gs0; Loc.SetLanguage(l0);
+                menu.Show(FrontendMenu.Page.Main);
+            }
+        }
+
         /// Sesion 25: la lista de teclas de Opciones con un solo tamaño de letra, en una linea. Al 150 % el ajuste automatico
         /// achicaba solo las filas largas («Agarrar izquierda: [Clic izq.]») y la lista quedaba con varios tamaños.
         [UnityTest]

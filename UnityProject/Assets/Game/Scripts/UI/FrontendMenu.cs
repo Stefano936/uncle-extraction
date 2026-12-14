@@ -19,6 +19,9 @@ namespace UncleExtraction
         public enum Page { Main, Solo, Friends, Lan, HowTo, Options }
         /// Ancho de las tarjetas de «Como jugar»; el panel de controles va a su derecha.
         public const float CardWidth = 900f;
+        /// Ancho de la columna de botones, notas y campos. Sesion 25: crece con el texto como la pagina (K(620)); con 560 fijos,
+        /// al 150 % los rotulos largos se achicaban solos o se partian («CREAR PARTIDA EN LA RED / LOCAL»).
+        public static float ColumnWidth => Ui.K(560);
         public Page Current { get; private set; } = Page.Main;
         Canvas canvas; RectTransform pageRoot; Text status; OptionsView options;
         RectTransform errorBox; Text errorTitle, errorDetail; string shownError = ""; float shownUntil;
@@ -172,7 +175,7 @@ namespace UncleExtraction
             float y = 0;
             Button B(string key, Action a, float h = Ui.ButtonH)
             {
-                var b = Ui.Button(pageRoot, key, "", new Vector2(0, 1), new Vector2(0, y), new Vector2(560, h), a);
+                var b = Ui.Button(pageRoot, key, "", new Vector2(0, 1), new Vector2(0, y), new Vector2(ColumnWidth, h), a);
                 b.GetComponent<RectTransform>().pivot = new Vector2(0, 1);
                 if (Loc.Has(key)) b.gameObject.AddComponent<LocText>().key = key;
                 if (!first) first = b.gameObject;
@@ -224,7 +227,7 @@ namespace UncleExtraction
             Text Note(string text, float h = 70)
             {
                 h = Ui.K(h);
-                var rt = Ui.Rect("Note", pageRoot, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, y), new Vector2(560, h));
+                var rt = Ui.Rect("Note", pageRoot, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, y), new Vector2(ColumnWidth, h));
                 var t = Ui.Label(rt, "T", text, Ui.FontHud + 2, Ui.Muted, TextAnchor.UpperLeft); y -= h + 8; return t;
             }
             switch (p)
@@ -399,9 +402,9 @@ namespace UncleExtraction
 
         InputField Field(string name, string label, string value, ref float y)
         {
-            var rt = Ui.Rect(name, pageRoot, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, y), new Vector2(560, 56));
-            var lab = Ui.Label(rt, "Label", label, Ui.FontHud + 2, Ui.Muted, TextAnchor.MiddleLeft); lab.rectTransform.offsetMax = new Vector2(-330, 0);
-            var box = Ui.Rect("Box", rt, new Vector2(1, 0), new Vector2(1, 1), new Vector2(1, 0.5f), Vector2.zero, new Vector2(320, 0));
+            var rt = Ui.Rect(name, pageRoot, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, y), new Vector2(ColumnWidth, 56));
+            var lab = Ui.Label(rt, "Label", label, Ui.FontHud + 2, Ui.Muted, TextAnchor.MiddleLeft); lab.rectTransform.offsetMax = new Vector2(-Ui.K(330), 0);
+            var box = Ui.Rect("Box", rt, new Vector2(1, 0), new Vector2(1, 1), new Vector2(1, 0.5f), Vector2.zero, new Vector2(Ui.K(320), 0));
             var img = box.gameObject.AddComponent<Image>(); img.sprite = UiSkin.Load()?.keycap; img.type = Image.Type.Sliced; img.color = img.sprite ? Color.white : Ui.Panel;
             // sesion 25: la tecla clara del kit tiene la cara del mismo crema que Ui.Text: el texto escrito no se veia (1:1)
             var txt = Ui.Label(box, "Text", "", Ui.FontBody, Ui.FieldInk(img), TextAnchor.MiddleCenter); txt.supportRichText = false; txt.raycastTarget = false;
