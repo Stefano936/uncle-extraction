@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `ce262fe`, con las PR #63 a #106 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `6efe579`, con las PR #63 a #107 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -27,6 +27,19 @@
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · botellas del estante de la barra con forma · rama `claude/s25-botellas-estante`
+
+- **Perfiles:** las botellas de los tres estantes de vidrio detrás del cantinero (`build_bar_s21.py`, dentro de `bar_counter`) tenían perfiles de 6 puntos con el hombro en cono recto y 12 lados; de cerca se veían facetadas. Ahora tienen el hombro redondeado, el pico con labio y 20 lados.
+- **Etiquetas:** cada etiqueta sigue el corrimiento en profundidad de su botella. Antes quedaban todas en z 0,98 y algunas flotaban afuera del vidrio. Además quedan dentro del tramo recto del cuerpo.
+- **Captura:** `docs/capturas/sesion25/botellas_estante.jpg`.
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| Estante de frente, de cerca y de costado; la barra desde el salón | `S25QP` (antes), `S25QQ` (`31f5c95`) | Revisadas: hombros redondos, labio, etiquetas pegadas a cada botella |
+| EditMode | `31f5c95` | PASS: 109/110, 0 fallas, 1 omitida (la de siempre) |
+| PlayMode: grupo de siempre, `RouteDressingTests` y `FloorWearTests` | `31f5c95` | PASS: 207/211, 0 fallas, 4 omitidas |
+| Autopiloto de arrastre `-ueRepeat 13` | `S25QQ` | PASS: 14/14 Success, 17,7 a 92,6 s, 0 excepciones; la ronda larga es el atasco conocido junto a la puerta de entrada (ver lámparas colgantes) |
 
 ## Sesión 25 · lámparas colgantes con pantalla esmaltada · rama `claude/s25-lamparas`
 
