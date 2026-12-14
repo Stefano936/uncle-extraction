@@ -41,6 +41,7 @@ namespace UncleExtraction.EditorTools
             NightSky();
             Puddles();
             Stains(hx, backZ, front);
+            FloorWear();
             Lights(hx);
             Grade();
             Shadows(env);
@@ -180,7 +181,7 @@ namespace UncleExtraction.EditorTools
             if (!ti) { AssetDatabase.ImportAsset(p); ti = AssetImporter.GetAtPath(p) as TextureImporter; }
             if (!ti) throw new System.InvalidOperationException($"Falta {p} (tools/art/make_shell_textures_s25.py)");
             var kind = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            var wrap = file == "s25_damp" || file.StartsWith("s25_puddles") ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+            var wrap = file == "s25_damp" || file.StartsWith("s25_puddles") || file == "s25_floorwear" ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
             if (ti.textureType != kind || ti.wrapMode != wrap || ti.anisoLevel != 8 || ti.alphaIsTransparency != alpha)
             { ti.textureType = kind; ti.wrapMode = wrap; ti.anisoLevel = 8; ti.alphaIsTransparency = alpha; ti.mipmapEnabled = true; ti.SaveAndReimport(); }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(p);
@@ -702,6 +703,48 @@ namespace UncleExtraction.EditorTools
                 Vector3 c = new Vector3(x, 2.994f, z); var q = Quaternion.Euler(0f, a, 0f); Vector3 P(float i, float j) => c + q * new Vector3(i * r, 0f, j * r);
                 d.Quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), Vector3.down, new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1));
             }
+        }
+
+        // ------------------------------------------------------------------ desgaste del piso del salon (sesion 25)
+        /// El piso era parejo de punta a punta. Ahora tiene la historia del bar: el paso gastado en la entrada, en el camino de
+        /// la puerta a la barra (por donde se saca al tio) y frente a la barra; marcas de taco y de patas arrastradas bajo sillas
+        /// y banquetas; cerveza seca bajo las banquetas y las mesas, y un vaso volcado junto a la banqueta del tio. Atlas
+        /// s25_floorwear (2x2) en un solo lote: los quads van en orden (paso, marcas, manchas) y cada capa queda sobre la
+        /// anterior. Apenas sobre la baldosa (tope 0,004) y bajo el papel picado (0,012). Solo presentacion: sin colision ni sombra.
+        /// (x, z, medio ancho, medio largo, giro, tipo); el largo va en el sentido de la marcha. Todo dentro del salon (x +-9, z -2 a 10).
+        public enum Wear { Path, Scuff, Beer, Tipped }
+        public static readonly (float x, float z, float hw, float hl, float yaw, Wear kind)[] FloorWearSpots =
+        {
+            // paso: entrada, camino a la barra, frente a la barra, alrededor de tres mesas y frente a la rockola
+            (0f, -0.5f, 1.5f, 1.45f, 0f, Wear.Path), (0.9f, 2.1f, 1.1f, 2.3f, 28f, Wear.Path), (2.9f, 5.4f, 1.2f, 2.2f, 34f, Wear.Path),
+            (4.5f, 7.45f, 0.85f, 2.8f, 90f, Wear.Path), (-4.5f, 2.6f, 1.15f, 1.15f, 15f, Wear.Path), (7.6f, 4.2f, 0.95f, 1f, 0f, Wear.Path),
+            (-4.2f, 6.2f, 1f, 1.1f, 120f, Wear.Path), (-2.6f, 8.75f, 0.6f, 0.75f, 90f, Wear.Path),
+            // marcas: bajo las sillas y las banquetas de la barra, y de tacos en el camino de la puerta a la barra
+            (-3.55f, 2.6f, 0.42f, 0.42f, 20f, Wear.Scuff), (-5.45f, 2.6f, 0.42f, 0.42f, 200f, Wear.Scuff), (-5.85f, 4.4f, 0.42f, 0.42f, 75f, Wear.Scuff),
+            (-7.75f, 4.4f, 0.42f, 0.42f, 250f, Wear.Scuff), (-5.15f, 6.2f, 0.42f, 0.42f, 140f, Wear.Scuff), (6.65f, 4.2f, 0.42f, 0.42f, 300f, Wear.Scuff),
+            (8.45f, 4.2f, 0.4f, 0.4f, 0f, Wear.Scuff), (2.8f, 7.75f, 0.4f, 0.4f, 45f, Wear.Scuff), (4.5f, 7.75f, 0.4f, 0.4f, 160f, Wear.Scuff),
+            (6.3f, 7.75f, 0.4f, 0.4f, 280f, Wear.Scuff), (0.5f, 1f, 0.45f, 0.6f, 28f, Wear.Scuff), (1.7f, 3.2f, 0.45f, 0.6f, 208f, Wear.Scuff),
+            (3f, 5.5f, 0.4f, 0.55f, 34f, Wear.Scuff), (0.2f, -1.3f, 0.45f, 0.5f, 0f, Wear.Scuff),
+            // cerveza seca bajo las banquetas, las mesas, la rockola y el banco; vasos volcados junto al tio y en una mesa
+            (3.55f, 7.3f, 0.3f, 0.28f, 40f, Wear.Beer), (6.05f, 8.05f, 0.27f, 0.25f, 120f, Wear.Beer), (-4f, 3.3f, 0.38f, 0.34f, 70f, Wear.Beer),
+            (7.1f, 4.85f, 0.34f, 0.3f, 160f, Wear.Beer), (-6.3f, 5.05f, 0.32f, 0.3f, 10f, Wear.Beer), (-2.15f, 8.45f, 0.28f, 0.26f, 200f, Wear.Beer),
+            (-8.2f, 2.2f, 0.3f, 0.28f, 300f, Wear.Beer), (4.95f, 7f, 0.55f, 0.42f, 200f, Wear.Tipped), (-3.7f, 6.85f, 0.45f, 0.34f, 300f, Wear.Tipped),
+        };
+        public const float FloorWearY = 0.0065f;
+        static void FloorWear()
+        {
+            var w = On("floor_wear", () => Decal("Floor_Wear", Tex("s25_floorwear", false, true), 1f));
+            foreach (var layer in new[] { Wear.Path, Wear.Scuff, Wear.Beer, Wear.Tipped })
+                foreach (var (x, z, hw, hl, yaw, kind) in FloorWearSpots)
+                {
+                    if (kind != layer) continue;
+                    var c = new Vector3(x, FloorWearY, z); var q = Quaternion.Euler(0f, yaw, 0f);
+                    Vector3 P(float i, float j) => c + q * new Vector3(i * hw, 0f, j * hl);
+                    // celdas del atlas (v = 0 abajo de la imagen): paso arriba a la izquierda, cerveza arriba a la derecha,
+                    // marcas abajo a la izquierda, vaso volcado abajo a la derecha
+                    float u0 = kind == Wear.Beer || kind == Wear.Tipped ? 0.5f : 0f, v0 = kind == Wear.Path || kind == Wear.Beer ? 0.5f : 0f;
+                    w.Quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), Vector3.up, new Vector2(u0, v0), new Vector2(u0 + 0.5f, v0), new Vector2(u0 + 0.5f, v0 + 0.5f), new Vector2(u0, v0 + 0.5f));
+                }
         }
 
         // ------------------------------------------------------------------ charcos (sesion 25)

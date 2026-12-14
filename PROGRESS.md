@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `c2b02de`, con las PR #63 a #100 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `ee7ae17`, con las PR #63 a #101 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -27,6 +27,29 @@
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · el piso del salón tiene historia · rama `claude/s25-piso-gastado`
+
+El piso de baldosas se veía igual de pared a pared. Ahora tiene el desgaste de un bar con años:
+
+- **Paso gastado:** en la entrada, en el camino de la puerta a la barra (por donde se saca al tío), frente a la barra, alrededor de tres mesas y frente a la rockola.
+- **Marcas de taco y de patas arrastradas:** bajo las sillas y las banquetas de la barra, y en el camino de la puerta.
+- **Cerveza seca:** bajo dos banquetas, las mesas, la rockola y el banco, con el borde más oscuro y gotas alrededor. Hay dos vasos volcados, uno junto a la banqueta del tío.
+
+Detalles:
+
+- **Atlas:** `s25_floorwear` (2×2, color y alfa), generado por `tools/art/make_shell_textures_s25.py`. Va al final del script: el generador comparte la semilla, así que las otras texturas no cambian (verificado: `git status` solo mostró la nueva).
+- **Geometría:** `BarShell.FloorWear` arma un solo lote transparente (`shell_floor_wear`, una llamada de dibujo) con los lugares en `BarShell.FloorWearSpots`. Las capas van en orden: paso, marcas, manchas. Los quads están a 6,5 mm, entre el tope de la baldosa (4 mm) y el papel picado (12 mm). Sin colisión ni sombra, con el atlas en `Clamp`.
+- **Primera pasada:** casi no se veía con la luz cálida y tenue, y las marcas parecían pelos. Se oscurecieron el paso y la cerveza, y las marcas quedaron cortas y anchas.
+- **Prueba:** `FloorWearTests` exige el lote sin colisión ni sombra, transparente y sin repetir, con al menos 25 quads, todos dentro del salón y entre la baldosa y el papel picado.
+- **Captura:** `docs/capturas/sesion25/piso_gastado.jpg`.
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| Vistas del piso: centro, puerta, barra, mesas, de cerca junto al tío | `S25QA` (antes), `S25QB` (primera pasada), `S25QC` (`110ac5d`) | Revisadas: se lee el paso hacia la barra, la cerveza junto a las banquetas y la rockola, el vaso volcado a los pies del tío |
+| EditMode | `110ac5d` | PASS: 109/110, 0 fallas, 1 omitida (la de siempre) |
+| PlayMode: grupo de siempre, `RouteDressingTests`, `FloorWearTests` y `PuddleTests` | `110ac5d` | PASS: 208/212, 0 fallas, 4 omitidas; `FloorWearTests` pasa |
+| Autopiloto de arrastre `-ueRepeat 13` | `S25QC` | PASS: 14/14 Success, 17,6 a 43,7 s, 0 excepciones |
 
 ## Sesión 25 · la camioneta tiene parabrisas y sin juntas en el aire · rama `claude/s25-parabrisas`
 
