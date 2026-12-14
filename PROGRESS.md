@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `d618782`, con las PR #63 a #102 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `519b401`, con las PR #63 a #103 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -27,6 +27,32 @@
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · vajilla con forma: maní, vasos, ceniceros, botellas y servilletero · rama `claude/s25-vajilla`
+
+La vajilla de la barra y de las mesas estaba hecha con primitivas: el cuenco de maní eran dos esferas aplastadas y parecía un botón de concurso, los vasos eran tubos macizos opacos, los ceniceros discos, las botellas dos cilindros apilados y el servilletero un bloque. Ahora tienen forma:
+
+- **`BarAmbience.Lathe`:** genera mallas de revolución a partir de un perfil (radio, altura). El perfil va del eje abajo hacia afuera, sube por la pared y baja por adentro, así cada cara mira hacia donde se la ve; un punto repetido deja una arista viva, y la costura promedia las normales.
+- **Cuenco y maní:** cuenco esmaltado con pie y borde. Adentro, un montón de 70 maníes (`PeanutHeap`, elipsoides con giro y tamaño al azar, dentro de la pared interior) sobre una cama en forma de domo para que no se vea el fondo.
+- **Vasos y cerveza:** vasos cónicos con pared, fondo grueso y la cerveza adentro (malla aparte por nivel de llenado). Incluye los 4 boca abajo de la barra. `Glass_Clear`, que usan solo estos vasos, pasó a vidrio transparente que conserva el reflejo, sin sombra: la cerveza se ve a través de la pared.
+- **Ceniceros:** de chapa con labio; dos tienen un cigarrillo apoyado en el borde, con el filtro afuera.
+- **Botellas de mesa:** de una pieza con hombro, cuello y pico, del mismo alto y con el mismo nombre (`RouteDressingTests` sigue contando 5).
+- **Servilletero:** base y dos placas, con las servilletas paradas que asoman.
+- **Alcance:** mismos nombres y lugares; solo presentación, sin colisión.
+
+Problemas encontrados en el camino:
+
+- **Maníes negros** en la primera build (`S25QF`): el orden de los triángulos de los elipsoides estaba invertido, así que se veían las caras de adentro. Corregido en `0bd7803`.
+- **Fallo de la build:** «Unable to rename state file `Library/Bee/TundraBuildState.state`»: el `.state.map` viejo existía y bloqueaba el cambio de nombre, y Unity lo informó como error de scripts. Se borró ese archivo de caché y la build pasó.
+- **Carpeta sobrante:** la build fallida dejó `Assets/Resources/PerformanceTest*.json` (el paquete de pruebas de rendimiento la crea antes de la build y la borra al terminar). Al limpiarla se borró por error `Assets/Resources.meta`, que está versionado desde una sesión anterior; se restauró desde git y se rehízo la build con el árbol limpio (`S25QH`).
+- **Captura:** `docs/capturas/sesion25/vajilla.jpg`.
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| Cuenco, vasos, mesas y cenicero de cerca | `S25QE` (antes), `S25QF`, `S25QH`, `S25QI`, `S25QJ` (`86e3640`) | Revisadas: maní con color y lleno, vasos transparentes con cerveza, botellas con cuello, cigarrillo en el borde |
+| EditMode | `86e3640` | PASS: 109/110, 0 fallas, 1 omitida (la de siempre) |
+| PlayMode: grupo de siempre, `RouteDressingTests`, `BarmanTests` y `FloorWearTests` | `86e3640` | PASS: 209/213, 0 fallas, 4 omitidas |
+| Autopiloto de arrastre `-ueRepeat 13` | `S25QJ` | PASS: 14/14 Success, 19,6 a 52,4 s, 0 excepciones |
 
 ## Sesión 25 · la caja registradora tiene visor de verdad · rama `claude/s25-caja-registradora`
 
