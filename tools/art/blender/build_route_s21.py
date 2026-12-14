@@ -3,7 +3,7 @@
 # sockets, piso de carga, rampa y zona sin cambios). Las medidas salen de PhysicsLabBuilder / LevelSpecs (Bar_LastRound).
 # Coordenadas: se modela en el marco de Unity (x derecha, y arriba, z adelante) y se convierte al exportar.
 # Uso (PowerShell): & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python tools\art\blender\build_route_s21.py
-#      [-- --preview carpeta]   (con --preview guarda vistas de control en esa carpeta)
+#      [-- --preview carpeta] [--only route_van,...]   (--preview guarda vistas de control; --only exporta solo esos grupos)
 import bpy, bmesh, math, os, sys, random
 from mathutils import Vector, Matrix
 
@@ -12,6 +12,7 @@ OUT = os.path.join(ROOT, "UnityProject", "Assets", "Game", "Resources", "RouteS2
 SRC = os.path.join(ROOT, "art_source", "route_s21")
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PREVIEW = ARGS[ARGS.index("--preview") + 1] if "--preview" in ARGS else None
+ONLY = ARGS[ARGS.index("--only") + 1].split(",") if "--only" in ARGS else None
 # Conversion comprobada con los limites importados en Unity (RouteS21Setup): Unity (x, y, z) = Blender (-x, z, -y)
 
 V = lambda x, y, z: Vector((x, y, z))
@@ -223,8 +224,11 @@ def van():
         # ventanillas de la cabina y de la carga, juntas de puertas y manijas
         b.box((s * (HW + 0.008), 1.72, -13.0), (0.014, 0.6, 0.82), G, 0.01)
         b.box((s * (HW + 0.008), 1.78, -11.65), (0.014, 0.45, 1.3), G, 0.01)
-        for z in (-12.48, -13.5, -10.95, -12.35):
+        for z in (-12.48, -10.95, -12.35):
             b.box((s * (HW + 0.004), 1.35, z), (0.012, 1.7, 0.01), K, 0.0)
+        # sesion 25: la junta delantera de la puerta de la cabina subia hasta 2,2 m, pero ahi (z -13,5) el parabrisas inclinado
+        # baja el techo a ~2,0: asomaba por encima de la carroceria como una raya negra en el aire. Ahora llega a 1,9.
+        b.box((s * (HW + 0.004), 1.2, -13.5), (0.012, 1.4, 0.01), K, 0.0)
         b.box((s * (HW + 0.004), 2.08, -11.6), (0.012, 0.02, 1.4), K, 0.0)       # riel de la puerta corrediza
         for z in (-12.7, -11.1): b.box((s * (HW + 0.02), 1.15, z), (0.025, 0.035, 0.16), CH, 0.008)
         # espejos
@@ -247,9 +251,13 @@ def van():
     # frente: parabrisas, limpiaparabrisas, parrilla, paragolpes y patente
     d = Vector((0, 2.22 - 1.3, (FZ + 1.3) - (FZ + 0.62))); ln = d.length; d.normalize()
     rot = Matrix(((1, 0, 0), (0, d.y, -d.z), (0, d.z, d.y)))
-    c = Vector((0, (1.3 + 2.22) / 2, FZ + (0.62 + 1.3) / 2)) + Vector((0, d.z, -d.y)) * -0.012
+    # sesion 25: (0, d.z, -d.y) apunta hacia afuera (arriba y adelante). Con -0,012 el vidrio quedaba 1,2 cm adentro de la cabina
+    # maciza y no se veia: de frente, la camioneta no tenia parabrisas. Ahora apoya sobre la cara inclinada, y encima los
+    # limpiaparabrisas (antes tambien enterrados).
+    c0 = Vector((0, (1.3 + 2.22) / 2, FZ + (0.62 + 1.3) / 2)); nrm = Vector((0, d.z, -d.y))
+    c = c0 + nrm * 0.008
     b.box(c, (2.2, ln - 0.08, 0.02), G, 0.03, rot=rot)
-    for s in (-1, 1): b.box(c + Vector((s * 0.4, -0.38 * d.y, -0.38 * d.z)) + Vector((0, d.z, -d.y)) * -0.02, (0.55, 0.015, 0.015), K, 0.0, rot=rot)
+    for s in (-1, 1): b.box(c0 + Vector((s * 0.4, -0.38 * d.y, -0.38 * d.z)) + nrm * 0.026, (0.55, 0.015, 0.015), K, 0.0, rot=rot)
     b.box((0, 0.68, FZ - 0.01), (1.1, 0.3, 0.03), K, 0.01)
     for y in (0.6, 0.68, 0.76): b.box((0, y, FZ - 0.028), (1.04, 0.018, 0.012), CH, 0.004)
     b.box((0, 0.33, FZ - 0.04), (HW * 2 + 0.06, 0.2, 0.14), K, 0.04)
@@ -390,7 +398,8 @@ def export(objs, name):
 clear()
 groups = {"route_cart": cart(), "route_van": van(), "route_van_leaf_l": van_leaf(1), "route_van_leaf_r": van_leaf(-1),
           "route_exit_door": door(), "route_street": street()}
-for n, objs in groups.items(): export(objs, n)
+for n, objs in groups.items():
+    if ONLY is None or n in ONLY: export(objs, n)
 os.makedirs(SRC, exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(SRC, "route_s21.blend"))
 print("[route] exportado en", OUT)
