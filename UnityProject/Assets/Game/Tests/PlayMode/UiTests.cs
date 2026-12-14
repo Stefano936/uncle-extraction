@@ -271,9 +271,10 @@ namespace UncleExtraction.Tests
             finally { Ui.TextScale = ts0; GameSettings.TextScale = gs0; }
         }
 
-        /// Sesion 25: con texto grande, en la sala el subtitulo del modo se partia en dos lineas y la segunda («sacarlo.») quedaba
-        /// sobre el borde de la lista de jugadores; y la fila de cada jugador («Jugador 1 (VOS) — Anfitrión») se partia. El modo
-        /// va en una linea y el rol pasa a la linea del estado: cada jugador ocupa dos lineas, en los dos idiomas y tamaños.
+        /// Sesion 25: con texto grande, en la sala el subtitulo del modo se partia en cualquier palabra y la segunda linea
+        /// («sacarlo.») quedaba sobre el borde de la lista de jugadores; y la fila de cada jugador («Jugador 1 (VOS) — Anfitrión»)
+        /// se partia. Ni el modo ni la lista se parten por donde caiga, ninguno se achica mas del 15 % (achicarlos hasta que
+        /// entraran dejaba el texto grande casi del tamaño normal) y el modo termina antes que la lista.
         [UnityTest]
         public IEnumerator Lobby_ModeLineAndCrewRows_DoNotWrap()
         {
@@ -293,12 +294,17 @@ namespace UncleExtraction.Tests
                     scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize; scaler.scaleFactor = 1f;
                     yield return null; yield return null; Canvas.ForceUpdateCanvases();
                     var mode = root.transform.Find("Mode").GetComponent<Text>(); var members = root.transform.Find("Crew/Members").GetComponent<Text>();
-                    Assert.AreEqual(1, mode.cachedTextGenerator.lineCount, $"{lang} {ts}: «{mode.text}» en una linea");
-                    Assert.GreaterOrEqual(mode.cachedTextGenerator.fontSizeUsedForBestFit, Mathf.RoundToInt((Ui.FontHud + 2) * ts) * 2 / 3, $"{lang} {ts}: el modo no se achica de mas");
+                    int modeFull = Mathf.RoundToInt((Ui.FontHud + 2) * ts), bodyFull = Mathf.RoundToInt(Ui.FontBody * ts);
+                    Assert.AreEqual(mode.text.Split('\n').Length, mode.cachedTextGenerator.lineCount, $"{lang} {ts}: «{mode.text}» solo se corta entre variante y consigna");
+                    Assert.LessOrEqual(mode.cachedTextGenerator.lineCount, 2, $"{lang} {ts}: modo en una o dos lineas");
+                    Assert.GreaterOrEqual(mode.cachedTextGenerator.fontSizeUsedForBestFit, Mathf.CeilToInt(modeFull * LobbyView.MinShare), $"{lang} {ts}: el modo no se achica mas del 15 % ({mode.cachedTextGenerator.fontSizeUsedForBestFit} de {modeFull})");
+                    var crewRt = (RectTransform)root.transform.Find("Crew");
+                    float modeBottom = -mode.rectTransform.offsetMax.y + mode.preferredHeight, crewTop = -crewRt.anchoredPosition.y;
+                    Assert.LessOrEqual(modeBottom, crewTop - 2f, $"{lang} {ts}: el modo termina antes que la lista");
                     int players = PlayerMotor.All.Count(p => p);
                     Assert.AreEqual(2 + 2 * players, members.cachedTextGenerator.lineCount, $"{lang} {ts}: cada jugador en dos lineas (nombre; rol y estado): «{members.text}»");
-                    Assert.GreaterOrEqual(members.fontSize, Mathf.RoundToInt(Ui.FontBody * ts) * 2 / 3, $"{lang} {ts}: la lista no se achica de mas");
-                    Assert.IsTrue(ts > 1.01f || members.fontSize == Mathf.RoundToInt(Ui.FontBody * ts), $"{lang} {ts}: al 100 % la lista no se achica ({members.fontSize})");
+                    Assert.GreaterOrEqual(members.fontSize, Mathf.CeilToInt(bodyFull * LobbyView.MinShare), $"{lang} {ts}: la lista no se achica mas del 15 % ({members.fontSize} de {bodyFull})");
+                    Assert.IsTrue(ts > 1.01f || members.fontSize == bodyFull, $"{lang} {ts}: al 100 % la lista no se achica ({members.fontSize})");
                 }
             }
             finally
