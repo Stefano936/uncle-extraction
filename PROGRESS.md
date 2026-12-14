@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `99857d8`, con las PR #63 a #79 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `33334b8`, con las PR #63 a #80 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -11,7 +11,7 @@
      - interfaz: `ui_audit.ps1` en es_UY (15 variantes) y en (`-Quick`);
      - manos: `-ueGrabTour`;
      - escena y personajes: `-ueCamTour`.
-  4. Mirar las capturas, no solo los resultados: la auditoría no ve texto que se sale de su botón ni tamaños desparejos.
+  4. Mirar las capturas, no solo los resultados: la auditoría no ve texto que se sale de su botón, tamaños desparejos ni texto grande que quedó chico.
   5. Rama, PR, una consulta de CI y fusión.
 - **Ayudantes nuevos:**
   - `Ui.OneLine`, `Ui.FitOneLineSize`, `Ui.SameSize`, `Ui.SetSize` y `Ui.WidthAt`;
@@ -19,10 +19,37 @@
   - `PlayerHands.GripSurface`: la mano visible se apoya en la superficie.
 - **Candidatos siguientes:**
   - Cinturón: la mano queda dentro de la panza del tío. El punto no está dentro de un collider, sino de la malla visible, que es más ancha que los colliders.
-  - Sala al 150 %: el subtítulo del modo se parte en dos líneas.
   - El rótulo del marcador cooperativo pisa el letrero de neón del bar (en el mundo, no en el HUD).
   - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus` falló una vez esperando el parte (3 s); repetida, pasó. Vigilar.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · en la sala, el modo y las filas de jugadores no se parten con texto grande · rama `claude/s25-sala-textos`
+
+Sobre `main` `33334b8` (PR #80 fusionada).
+
+- **Antes:** con el texto al 150 %, en la sala ([antes y ahora](docs/capturas/sesion25/sala_textos.jpg)):
+  - la línea del modo («Modo: Alcohol / Fiestero · Se resiste a irse. Coordínense para sacarlo.») se partía en cualquier palabra, y la segunda línea («sacarlo.») quedaba sobre el borde de la lista de jugadores;
+  - la fila de cada jugador («Jugador 1 (VOS) — Anfitrión») se partía y dejaba «Anfitrión» suelto, con el estado en una tercera línea.
+- **Primer intento, descartado antes de la PR:** se achicaban el modo y la lista hasta que entraran. Pasaba la auditoría (15/15 y 6/6), pero en las capturas en español al 150 % quedaban casi del tamaño normal, y el texto grande dejaba de servir.
+- **Ahora:**
+  - Con texto grande el panel también se ensancha (100 unidades más al 150 %), y todo lo extra va a la lista de jugadores.
+  - Cada jugador ocupa dos líneas: el nombre y «(VOS)», y debajo el rol y el estado. La letra de la lista baja solo si una fila no entra, con el ayudante nuevo `Ui.FitLinesSize`.
+  - El modo va en una línea si entra achicándose como mucho un 15 % (`LobbyView.MinShare`). Si no, va en dos líneas con sentido, primero la variante y después la consigna, en un lugar reservado que termina antes de la lista.
+  - Al 100 % no se achica nada; solo cambia el orden de la fila, que ahora es igual en todos los tamaños.
+- **Prueba nueva:** `UiTests.Lobby_ModeLineAndCrewRows_DoNotWrap`, en es_UY y en, al 100 y al 150 %.
+  - El modo solo se corta entre variante y consigna, y termina antes de la lista.
+  - La lista tiene exactamente dos líneas por jugador.
+  - Ninguno de los dos se achica más del 15 %, y la lista no se achica al 100 %.
+  - Con la sala anterior falla: «es_UY 1,5: «Modo: …» en una linea. Expected: 1 But was: 2».
+- **Método:** la comprobación rápida de compilación (`cc.sh` de la sesión) se leía con `tail -2`, que oculta los errores de Runtime porque salen antes de las dos líneas «listo». Un nombre repetido lo frenó Unity al correr la prueba. Ahora se filtra con `grep -E "error|listo"`.
+
+| Comprobación | Resultado |
+| --- | --- |
+| PlayMode conjunto habitual | PASS 76/76 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Auditoría de interfaz es_UY (`ui_audit.ps1 -Build UncleExtraction_S25SM`, commit `445fd8a`) | PASS 15/15, 0 problemas. Revisado a ojo en la sala al 100, 125 y 150 %, en 16:9, 4:3 y 21:9 y con código de sala. El modo queda en una línea, algo más chico; la lista conserva el tamaño grande |
+| Auditoría de interfaz en (`-Lang en -Quick`, misma build) | PASS 6/6, 0 problemas |
+| Bots, red y rendimiento | NOT_RUN: el cambio es la disposición de textos de la sala |
 
 ## Sesión 25 · el aviso de ataque con margen parejo arriba y abajo · rama `claude/s25-tarjeta-ataque`
 
