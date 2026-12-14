@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `a0f1107`, con las PR #63 a #90 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `d8ccbf5`, con las PR #63 a #91 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -23,11 +23,46 @@
   - Los brazos propios ya no reciben la luz de relleno del tío. Ahora los alumbra solo el bar y se ven más oscuros (jean azul marino, manos tostadas). Si molesta en las zonas con poca luz, probar una luz suave propia de los brazos, en su propia capa de render y a distancia fija de la cámara.
   - `-ueQuitOnEnd` cierra el juego solo después de que arrancó el autopiloto. Si `-ueAutopilotDelay` es más largo que `-ueRoundTime`, la ronda termina y el proceso queda abierto: en una captura sola, usar una espera más corta que la ronda o cortarlo con `timeout`. No se cambió porque esa misma condición evita que cierre en la sala.
   - **El autopiloto de arrastre se trabó una vez frente a la camioneta** (`GuideLifecycleTests.WinningByDragging_CompletesTheGuide_WithoutRequiringTheCart`, 1 de 4 corridas de hoy; las otras 3 ganaron en 20–25 s). Dejó al tío adentro con la puerta a 14°, soltó para salir a cerrar y volvió a «agarrando al tío» sin moverse 250 s, hasta perder por reloj. Es del bot, no del juego. Para mirar: en `LabAutopilot.DragRun`, con `zone.AllPointsInside` y `NeedsPushingIn()` verdadero, `DragStep` no encuentra a qué acercarse y deja el movimiento en cero.
-- **Errores de conexión pendientes:**
-  - Desde la PR #89, unirse a una IP donde no hay partida muestra «El anfitrión salió». NGO informa `[MaxConnectionAttempts]`; corresponde un motivo propio («no se pudo conectar»), mejor decidido por si el invitado llegó a conectarse que por el texto de NGO.
-  - Si el anfitrión no puede abrir el puerto (otra partida en la misma PC), `NetSession.Begin` pasa a jugar solo sin decirlo: «No se pudo iniciar Host. Jugando solo.» solo sale en el HUD de depuración.
+- **Primer arranque de una build recién hecha que se detiene (observación, sin causa todavía):**
+  - De tres primeros arranques justo después de compilar, dos se detuvieron sin error en el registro y el tercero no.
+  - `S25CE`: el invitado dejó de escribir en el registro al cargar la escena, justo antes de la línea de inicio de ronda y de la rocola; no hizo capturas ni se desconectó en 34 s.
+  - `S25AI`: con tres procesos, el anfitrión se cortó a mitad de ronda.
+  - Repetidos enseguida, los dos casos anduvieron normalmente; el primer arranque de `S25CF` también.
+  - Hipótesis por descartar: OneDrive o el antivirus procesando la carpeta nueva (`Builds/` está dentro de OneDrive), o una espera de audio o de sombreadores en el primer uso. Para medirlo, copiar una build a una carpeta nueva fuera de OneDrive y arrancarla varias veces con capturas por tiempo.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · errores de conexión: «no se pudo conectar» y «no se pudo abrir la sala» · rama `claude/s25-error-conexion`
+
+- **Unirse por IP a una dirección donde no hay partida:**
+  - Antes quedaba «Conectando...» un minuto (los 60 intentos de UTP, uno por segundo) y después decía «El anfitrión salió», con la pista de volver a empezar otra partida.
+  - Ahora el invitado prueba 15 veces (en red local la conexión tarda milisegundos; por Relay, menos de un segundo).
+  - Como nunca llegó a entrar, vuelve al menú con «NO SE PUDO CONECTAR» y qué revisar: la IP y el puerto del anfitrión, que tenga la sala abierta y que su firewall deje pasar el juego.
+  - Por internet el mismo caso dice que la conexión tardó demasiado: no hay dirección que revisar.
+  - El rechazo del anfitrión (sala llena, otra versión, ronda empezada) llega antes de entrar y se mantiene.
+- **Abrir una sala en un puerto ocupado (otra partida abierta en la misma PC):**
+  - Antes el anfitrión pasaba a jugar solo sin decirlo. «No se pudo iniciar Host» salía solo en el HUD de depuración, y sus amigos no podían entrar sin que supiera por qué.
+  - Ahora vuelve al menú con «NO SE PUDO ABRIR LA SALA» y qué hacer: cerrar la otra partida o elegir otro puerto. Como ya hacían los fallos por internet.
+- **Código:**
+  - `NetSession.ConnectedOnce`: el anfitrión admitió al invitado en este intento.
+  - `DisconnectKey(motivo, conectado, internet)`: conserva las claves del anfitrión; sin haber entrado, `error.connect_failed` en red local y `error.timeout` por internet.
+  - `StartFailed` cubre los fallos de arranque en red local.
+  - Textos nuevos `error.connect_failed(_detail)` y `error.host_port(_detail)`.
+  - La auditoría de interfaz suma `menu_error_connect`, el error con el detalle más largo. En sus capturas, el detalle dejaba una palabra sola en una tercera línea («juego.» al 100 %, «through.» en 21:9 al 150 %); los dos textos se acortaron y entran en dos líneas.
+- **Ojo para la próxima prueba en dos PC:** el invitado ahora se rinde a los 15 s. Si en una red real la conexión tarda más (Wi-Fi saturada, firewall que pregunta), subir `NetSession.ConnectAttempts`.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `AdmissionTests` (EditMode): sin haber entrado, `error.connect_failed` en red local y `error.timeout` por internet; los rechazos del anfitrión se conservan; las claves nuevas existen | PASS 9/9 |
+| `UiTests.Joining_WhereNobodyAnswers_SaysItCouldNotConnect` (PlayMode, puerto sin nadie) | PASS: vuelve a los 15,5 s; dice «No se pudo conectar» mientras vuelve y en el menú, con el detalle |
+| `UiTests.Hosting_OnAPortInUse_SaysSoInsteadOfPlayingSolo` (otro socket ocupa el puerto) | PASS: menú con «No se pudo abrir la sala» y modo individual. Las dos declaran exactamente los errores que registran UTP y NGO en ese caso |
+| Las mismas con el comportamiento anterior | FAIL, como corresponde: «THE HOST LEFT»; no vuelve al menú; con los 60 intentos de UTP, a los 25 s sigue conectando |
+| EditMode completo / PlayMode estándar + `RelayLateResponseTests` | PASS 109/110 (1 omitido que ya se omitía) / 92/92 |
+| Build `Builds/UncleExtraction_S25CF` (`7364667`), un proceso: invitado a un puerto sin nadie; dos anfitriones en el mismo puerto (es_UY y en) | PASS: se rinde a los 16 s, «NO SE PUDO CONECTAR · Volviendo al menú...», menú con el detalle; el segundo anfitrión vuelve al menú con «NO SE PUDO ABRIR LA SALA». 0 excepciones. [Antes y ahora](docs/capturas/sesion25/error_conexion.jpg) |
+| La build de `main` (`S25BB`) con el mismo invitado | «Conectando...» hasta los 60 s; después «EL ANFITRIÓN SALIÓ» y «La partida terminó» |
+| Auditoría de interfaz: `S25CF` en es_UY; `S25CG` (`0ed7d8f`, texto en inglés acortado) en en | PASS 15/15 y 6/6, 0 problemas, con la captura nueva `menu_error_connect` |
+| `net_smoke -Build UncleExtraction_S25CG`: `coop`, `hostleave`, `hostkill`, `latejoin`, `compat`, `clientdrop`, `party3`, `party4`, `guesttoggle`, `grace`, `cycle`, `repeat` | PASS 12/12. El invitado que estaba adentro sigue viendo `error.host_left`; el rechazado, `error.already_started` |
+| LAN en dos PC e internet | NOT_RUN / BLOCKED: una sola PC; Relay sin proyecto de Unity Cloud |
 
 ## Sesión 25 · el aviso de que se desconectó un compañero se ve en el HUD · rama `claude/s25-aviso-grupo`
 
