@@ -1092,8 +1092,9 @@ namespace UncleExtraction.EditorTools
             Cyl("Ice_Bucket", g, new Vector3(6.3f, top + 0.09f, bz - 0.05f), 0.11f, 0.18f, chrome);
             Cyl("Bucket_Bottle", g, new Vector3(6.27f, top + 0.24f, bz - 0.07f), 0.028f, 0.2f, green, Quaternion.Euler(8, 0, -6));
             Cyl("Bucket_Bottle", g, new Vector3(6.34f, top + 0.24f, bz - 0.02f), 0.028f, 0.2f, brown, Quaternion.Euler(-6, 0, 8));
-            Ball("Peanut_Bowl", g, new Vector3(2.95f, top + 0.02f, bz - 0.25f), new Vector3(0.18f, 0.06f, 0.18f), Mat("Bowl", new Color(0.6f, 0.15f, 0.1f), 0.5f));
-            Ball("Peanuts", g, new Vector3(2.95f, top + 0.045f, bz - 0.25f), new Vector3(0.14f, 0.03f, 0.14f), Mat("Peanuts", new Color(0.7f, 0.5f, 0.28f), 0.2f));
+            // sesion 25: 15 cm mas hacia el cliente; la registradora nueva tiene el visor adelante y el cuenco quedaba metido en ella
+            Ball("Peanut_Bowl", g, new Vector3(2.95f, top + 0.02f, bz - 0.4f), new Vector3(0.18f, 0.06f, 0.18f), Mat("Bowl", new Color(0.6f, 0.15f, 0.1f), 0.5f));
+            Ball("Peanuts", g, new Vector3(2.95f, top + 0.045f, bz - 0.4f), new Vector3(0.14f, 0.03f, 0.14f), Mat("Peanuts", new Color(0.7f, 0.5f, 0.28f), 0.2f));
             B("Napkin_Holder", g, new Vector3(3.4f, top + 0.06f, bz), new Vector3(0.14f, 0.12f, 0.06f), chrome);
             B("Napkins", g, new Vector3(3.4f, top + 0.07f, bz), new Vector3(0.12f, 0.12f, 0.04f), Mat("Napkin", new Color(0.95f, 0.95f, 0.92f), 0.1f));
             Cyl("Ashtray_Bar", g, new Vector3(3.75f, top + 0.012f, bz - 0.2f), 0.06f, 0.025f, ash);

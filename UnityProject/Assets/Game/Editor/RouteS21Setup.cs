@@ -166,6 +166,10 @@ namespace UncleExtraction.EditorTools
             M("RS_Paper", new Color(0.9f, 0.88f, 0.84f), 0.2f, 0f);
             M("RS_Carpet", new Color(0.32f, 0.12f, 0.36f), 0.05f, 0f, fabric, null, 0.5f, 2f);
             M("RS_LedMagenta", new Color(0.6f, 0.2f, 0.65f), 0.5f, 0f, glow: new Color(0.95f, 0.3f, 1f) * 1.4f);
+            // sesion 25: caja registradora de plastico beige con visor de tubo fluorescente (vidrio oscuro verdoso, digitos verde agua)
+            M("RS_TillBody", new Color(0.6f, 0.57f, 0.5f), 0.38f, 0f);
+            M("RS_TillGlass", new Color(0.015f, 0.04f, 0.035f), 0.9f, 0f, glow: new Color(0.02f, 0.09f, 0.07f) * 0.6f);
+            M("RS_TillDigit", new Color(0.3f, 0.9f, 0.72f), 0.5f, 0f, glow: new Color(0.3f, 1f, 0.75f) * 2.2f);
             M("RS_Speaker", new Color(0.05f, 0.05f, 0.055f), 0.2f, 0f);
             M("RS_Grille", new Color(0.12f, 0.12f, 0.13f), 0.35f, 0.4f);
             M("RS_Beer", new Color(0.85f, 0.52f, 0.1f), 0.85f, 0f, glow: new Color(0.9f, 0.55f, 0.12f) * 0.35f);

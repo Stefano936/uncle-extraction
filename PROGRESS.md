@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `ee7ae17`, con las PR #63 a #101 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `d618782`, con las PR #63 a #102 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -27,6 +27,32 @@
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · la caja registradora tiene visor de verdad · rama `claude/s25-caja-registradora`
+
+La caja registradora de la barra era una caja negra con un rectángulo magenta liso: el mismo material que la tira de luz de la tarima, como la pantalla de un celular. Además tenía una chapa de acero del lado del cliente. Ahora es una registradora de plástico beige de las de antes:
+
+- **Cajón:** abajo, con junta y cerradura del lado del barman.
+- **Teclado:** inclinado 12° hacia el barman, con teclas crema y la columna roja (total, efectivo) a su derecha.
+- **Visor:** mira al salón, vidrio oscuro con «12.50» en dígitos verdes de siete segmentos, como un tubo fluorescente.
+
+Detalles:
+
+- **Modelo:** `build_bar_s21.py` (funciones `till` y `digits`). La huella es la misma de antes (x ±0,18, z 0,05 a 0,35 en el marco de la barra).
+- **`--only`:** el script acepta `--only bar_counter,...`. Se reexportaron solo `bar_counter.fbx` y `bar_s21.blend`.
+- **Materiales:** `RouteS21Setup` crea `RS_TillBody`, `RS_TillGlass` y `RS_TillDigit` y agrega sus reasignaciones a todas las FBX, como con los otros `RS_*` (de ahí los cambios en los `.fbx.meta`). También reescribió el alfa del color de emisión de las 4 botellas `RS_Bottle*` con el valor que genera (0,35 → 0,12); URP no usa ese alfa.
+- **Cuenco de maníes:** quedaba metido en el frente de la caja nueva. Se corrió 15 cm hacia el cliente (`BarAmbience`, z 8,87 → 8,72).
+- **Primera build (`S25QD`):** la coma salía después del último dígito («1250.») y la columna roja quedaba a la izquierda del barman. Corregido en `3fefd2e`.
+- **Captura:** `docs/capturas/sesion25/caja_registradora.jpg`.
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| Vistas de control de Blender | `876635a` | Cuerpo beige y «1250» legible |
+| Caja desde el cliente, de cerca, desde el barman y la barra de lejos | `S25QC` (antes), `S25QD`, `S25QE` (`3fefd2e`) | Revisadas: «12.50» legible, teclado hacia el barman, cuenco fuera de la caja |
+| `RouteS21Setup`: materiales sin asignar | `3fefd2e` | 0 en las 12 FBX |
+| EditMode | `3fefd2e` | PASS: 109/110, 0 fallas, 1 omitida (la de siempre) |
+| PlayMode: grupo de siempre, `RouteDressingTests`, `BarmanTests` y `FloorWearTests` | `3fefd2e` | PASS: 209/213, 0 fallas, 4 omitidas |
+| Autopiloto de arrastre `-ueRepeat 13` | `S25QE` | PASS: 14/14 Success, 19,5 a 60,2 s, 0 excepciones |
 
 ## Sesión 25 · el piso del salón tiene historia · rama `claude/s25-piso-gastado`
 
