@@ -387,12 +387,30 @@ namespace UncleExtraction.EditorTools
             var pole = Lit("Lamp_Pole", new Color(0.12f, 0.13f, 0.14f), 0.5f, 0.7f);
             var head = Glow("Lamp_Head", Sodium, 5f);
             var p = new Vector3(4.8f, 0f, doorZ - 6.3f);
-            V(PrimitiveType.Cylinder, "Lamp_Pole", g, p + Vector3.up * 2.2f, new Vector3(0.12f, 2.2f, 0.12f), pole);
-            B("Lamp_Arm", p + new Vector3(-0.7f, 4.35f, 0f), new Vector3(1.5f, 0.07f, 0.07f), pole, g);
-            // sesion 23: luminaria de brazo (carcasa ovalada oscura y difusor encendido abajo) en lugar del bloque brillante
-            V(PrimitiveType.Sphere, "Lamp_Housing", g, p + new Vector3(-1.35f, 4.3f, 0f), new Vector3(0.62f, 0.16f, 0.32f), pole);
-            B("Lamp_Head", p + new Vector3(-1.35f, 4.235f, 0f), new Vector3(0.42f, 0.02f, 0.2f), head, g);
-            L("Street_Light", LightType.Spot, p + new Vector3(-1.35f, 4.2f, 0f), Sodium, 13f, 12f, g, true, p + new Vector3(-2.6f, 0f, -1.5f), 105f);
+            // sesion 25: columna en dos tramos con base, tapa de registro y collarin; brazo que sube y se curva hacia la calle;
+            // luminaria con el difusor ovalado asomando bajo la carcasa (antes el difusor plano cortaba la carcasa y desde la
+            // vereda se veia una placa blanca con un hueco oscuro). La columna tiene colision: antes se la atravesaba.
+            void Seg(string n, Vector3 a, Vector3 b, float d)
+            {
+                V(PrimitiveType.Cylinder, n, g, (a + b) * 0.5f, new Vector3(d, Vector3.Distance(a, b) * 0.5f, d), pole, Quaternion.FromToRotation(Vector3.up, b - a));
+                V(PrimitiveType.Sphere, n + "_Joint", g, b, Vector3.one * d, pole);
+            }
+            B("Lamp_Footing", p + Vector3.up * 0.015f, new Vector3(0.42f, 0.03f, 0.42f), Lit("Lamp_Footing", new Color(0.42f, 0.41f, 0.39f), 0.15f), g);
+            V(PrimitiveType.Cylinder, "Lamp_Base", g, p + Vector3.up * 0.22f, new Vector3(0.2f, 0.22f, 0.2f), pole);
+            V(PrimitiveType.Sphere, "Lamp_Base_Cap", g, p + Vector3.up * 0.44f, new Vector3(0.2f, 0.07f, 0.2f), pole);
+            B("Lamp_Door", p + new Vector3(0.071f, 0.75f, 0f), new Vector3(0.012f, 0.24f, 0.075f), Lit("Lamp_Door", new Color(0.16f, 0.17f, 0.18f), 0.45f, 0.6f), g);
+            Seg("Lamp_Pole", p, p + Vector3.up * 2.6f, 0.14f);
+            V(PrimitiveType.Cylinder, "Lamp_Collar", g, p + Vector3.up * 2.6f, new Vector3(0.155f, 0.04f, 0.155f), pole);
+            Seg("Lamp_Pole_Top", p + Vector3.up * 2.6f, p + Vector3.up * 4.25f, 0.1f);
+            var arm = new System.Collections.Generic.List<Vector3>();
+            for (int i = 0; i <= 6; i++) { float a = i / 6f * Mathf.PI * 0.5f; arm.Add(p + new Vector3(-0.35f * (1f - Mathf.Cos(a)), 4.25f + 0.35f * Mathf.Sin(a), 0f)); }
+            arm.Add(p + new Vector3(-1.12f, 4.55f, 0f));
+            for (int i = 0; i < arm.Count - 1; i++) Seg("Lamp_Arm", arm[i], arm[i + 1], 0.065f);
+            V(PrimitiveType.Sphere, "Lamp_Housing", g, p + new Vector3(-1.4f, 4.52f, 0f), new Vector3(0.66f, 0.17f, 0.34f), pole);
+            V(PrimitiveType.Sphere, "Lamp_Head", g, p + new Vector3(-1.42f, 4.45f, 0f), new Vector3(0.5f, 0.04f, 0.25f), head);
+            var col = new GameObject("Lamp_Pole_Collision"); col.transform.SetParent(g, false); col.transform.position = p + Vector3.up * 2.2f;
+            var cc = col.AddComponent<CapsuleCollider>(); cc.radius = 0.1f; cc.height = 4.4f; cc.direction = 1;
+            L("Street_Light", LightType.Spot, p + new Vector3(-1.42f, 4.4f, 0f), Sodium, 13f, 12f, g, true, p + new Vector3(-2.6f, 0f, -1.5f), 105f);
             var paint = Lit("Road_Paint", new Color(0.85f, 0.72f, 0.25f), 0.3f);
             for (float x = -14f; x < 15f; x += 3f) B("Lane_Dash", new Vector3(x, 0.006f, -16.8f), new Vector3(1.6f, 0.012f, 0.14f), paint, g);
             var bin = Lit("Bin", new Color(0.12f, 0.25f, 0.16f), 0.35f, 0.4f);
