@@ -91,7 +91,13 @@ namespace UncleExtraction
 
             // sesion 25: arriba a la derecha, debajo de la linea de rol; centrada a 40 px tapaba el reloj de la ronda en todas las
             // capturas del autopiloto
-            if (autopilot && autopilot.Running && !CleanCapture) GUI.Label(new Rect(W - 530, 32, 520, 26), $"AUTOPILOTO ({autopilot.Mode}): {autopilot.Status}", mid);
+            // con el aviso al grupo en esa esquina (sesion 25), justo debajo de el
+            if (autopilot && autopilot.Running && !CleanCapture)
+            {
+                float apY = 32f; var gh = GameHud.Instance;
+                if (gh && gh.TeamNoticeText != "") { var c = new Vector3[4]; gh.TeamNoticeBox.GetWorldCorners(c); apY = Mathf.Max(apY, Screen.height - c[0].y + 6f); }
+                GUI.Label(new Rect(W - 530, apY, 520, 26), $"AUTOPILOTO ({autopilot.Mode}): {autopilot.Status}", mid);
+            }
             if (Time.unscaledTime < NetSession.StatusUntil && !kitHud) GUI.Label(new Rect(0, H * 0.72f, W, 30), NetSession.StatusMessage, mid);
             bool techLines = !kitHud || Debug.isDebugBuild || Application.isEditor || panel || DebugArg;
             if (!techLines) { if (panel) DrawPanel(W, H); return; } // prueba con personas: sin textos tecnicos sobre el juego
