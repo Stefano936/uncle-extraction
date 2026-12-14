@@ -361,7 +361,8 @@ namespace UncleExtraction.EditorTools
             // cuadros en el muro izquierdo y diana en el derecho (lejos de los recorridos; sin colision)
             var frame = Lit("Frame", new Color(0.1f, 0.06f, 0.03f), 0.5f);
             var posters = new[] { Lit("Poster_Gold", new Color(0.75f, 0.55f, 0.18f), 0.2f), Lit("Poster_Red", new Color(0.55f, 0.12f, 0.1f), 0.2f), Lit("Poster_Teal", new Color(0.12f, 0.38f, 0.36f), 0.2f) };
-            float[] pz = { 1.4f, 3.6f, 5.6f };
+            // sesion 25: el tercero en 5,4 (antes 5,6): su marco tocaba la pilastra de z = 6 y su aplique; ahora deja 20 cm, como el segundo
+            float[] pz = { 1.4f, 3.6f, 5.4f };
             for (int i = 0; i < pz.Length; i++)
             {
                 B("Frame", new Vector3(-hx + 0.03f, 1.85f, pz[i]), new Vector3(0.04f, 0.8f, 0.6f), frame, g);

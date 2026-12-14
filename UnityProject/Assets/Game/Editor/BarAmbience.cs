@@ -100,7 +100,9 @@ namespace UncleExtraction.EditorTools
         static Color Aged(Color c, float u, float v, System.Random r)
         {
             float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
-            float k = 0.78f + 0.22f * Mathf.SmoothStep(0f, 0.12f, edge);
+            // sesion 25: con Mathf.SmoothStep(0, 0.12, edge) el factor quedaba en 0,78-0,79 en todo el papel (interpola entre 0 y
+            // 0,12): oscurecia parejo y no habia borde gastado. Ss es el smoothstep de los shaders.
+            float k = 0.78f + 0.22f * Ss(0f, 0.12f, edge);
             k *= 0.9f + 0.1f * P(u * 9f + 3f, v * 9f) - 0.04f * (float)r.NextDouble();
             if (Mathf.Abs(v - 0.5f) < 0.006f) k *= 0.82f;                                        // pliegue
             var yellow = Color.Lerp(c, new Color(0.85f, 0.75f, 0.5f), 0.12f + 0.15f * P(u * 4f, v * 4f + 7f));
@@ -833,12 +835,14 @@ namespace UncleExtraction.EditorTools
             // ---- carteles con imagen sobre los cuadros lisos del muro izquierdo (mismas posiciones que BarDressing)
             var posters = new[] { PosterBeer(), PosterFootball(), PosterTango() };
             var titles = new[] { "CERVECERÍA\nDEL PUERTO", "GRAN FINAL", "TANGO\nEN VIVO" };
-            float[] pz = { 1.4f, 3.6f, 5.6f };
+            // sesion 25: mismas posiciones que BarDressing (el tercero paso de 5,6 a 5,4, lejos de la pilastra de z = 6)
+            float[] pz = { 1.4f, 3.6f, 5.4f };
             var titleM = PaintedText("Poster_Title", FontBold(), 1.1f);
             for (int i = 0; i < pz.Length; i++)
             {
                 B("Poster_Print", g, new Vector3(-hx + 0.064f, 1.85f, pz[i]), new Vector3(0.004f, 0.66f, 0.46f), Mat("Poster_" + i, Color.white, 0.15f, 0f, posters[i]), Quaternion.Euler(0f, 0f, 0f));
-                Text("Poster_Title", g, titles[i], new Vector3(-hx + 0.07f, 2.08f, pz[i]), face, new Color(0.98f, 0.92f, 0.78f), 0.0075f, titleM);
+                // sesion 25: 0,0068 (antes 0,0075): CERVECERIA y GRAN FINAL pasaban un 3 % el ancho de la lamina y montaban el marco
+                Text("Poster_Title", g, titles[i], new Vector3(-hx + 0.07f, 2.08f, pz[i]), face, new Color(0.98f, 0.92f, 0.78f), 0.0068f, titleM);
                 // luz de cuadro: un brillo calido pequeno encima
                 B("Picture_Lamp", g, new Vector3(-hx + 0.09f, 2.3f, pz[i]), new Vector3(0.1f, 0.03f, 0.22f), Mat("Brass", new Color(0.65f, 0.48f, 0.2f), 0.7f, 0.9f));
             }
