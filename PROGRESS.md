@@ -15,10 +15,37 @@
   - Botones y columnas que crecen con `Ui.K`.
 - **Candidatos siguientes (vistos en las capturas de la build `UncleExtraction_S25M`):**
   - Aviso de ataque al 150 %: «[prepara una patada]» queda a ~5 px del borde inferior de la tarjeta (`GameHud`, `attackBox` y `attackSub`).
-  - Caja de energía del HUD detallado al 150 %: «Agarrá primero» es más grande que su rótulo «ENERGÍA» y roza el borde derecho.
   - Vaso: los dedos atraviesan el vaso al agarrarlo (recorrido de agarres, `glass_cerca`).
   - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus` falló una vez esperando el parte (3 s); repetida, pasó. Vigilar.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · HUD: el rótulo de energía y su ayuda con un solo tamaño · rama `claude/s25-energia-hud`
+
+Sobre `main` `9ddbaa7` (PR #75 fusionada).
+
+- **Antes:** en la caja de energía del HUD detallado, «ENERGÍA» iba en una columna fija de unas 100 unidades y el ajuste automático lo dejaba en su mínimo. La ayuda de al lado («Agarrá primero») crecía con el texto, y al 150 % salía la mitad más grande que su rótulo ([antes y ahora](docs/capturas/sesion25/energia_hud.jpg)).
+- **Ahora:**
+  - El rótulo mide lo que ocupa y la ayuda toma el resto.
+  - Los dos comparten el tamaño más grande con el que entran el rótulo y la ayuda más larga que puede aparecer: agarrá primero, la tecla de esfuerzo, poca energía y sin energía. Así el rótulo no cambia de tamaño al agarrar o al cansarse.
+  - La caja no se ensancha: en 4:3 con texto grande chocaría con las cajas de las manos.
+  - El ajuste se recalcula si cambia el texto o la escala del lienzo, porque la letra se mide en píxeles redondeados.
+  - Al 100 % no cambia nada.
+- **`Ui`:** `SetSize` pasa a público, y `WidthAt` mide un texto cualquiera con la letra de un `Text` a un tamaño dado.
+- **Prueba nueva:** `UiTests.Hud_EnergyLabelAndHint_ShareOneSize`, en el HUD detallado, en es_UY y en, al 100 y al 150 %, en unidades del lienzo. El rótulo y la ayuda deben:
+  - ocupar una línea cada uno;
+  - compartir un tamaño;
+  - crecer con el texto, sin achicarse al 100 %;
+  - no pisarse y quedar dentro de la caja.
+
+  Con el diseño anterior falla: «es_UY 1,5: ENERGÍA=20, Agarrá primero=29: un solo tamaño».
+
+| Comprobación | Resultado |
+| --- | --- |
+| PlayMode `MenuNavigationTests`, `UiTests`, `GameFlowTests`, `Session17PlayTests`, `RealInputTests`, `GuideLifecycleTests` | PASS 74/74 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Auditoría de interfaz es_UY (`ui_audit.ps1 -Build UncleExtraction_S25E`, commit `3157bac`) | PASS 15/15, 0 problemas. Revisado a ojo: al 150 %, en 16:9 y 4:3, rótulo y ayuda del mismo tamaño; al 100 % no cambia |
+| Auditoría de interfaz en (`-Lang en -Quick`, misma build) | PASS 6/6, 0 problemas; en 21:9 al 150 %, «ENERGY» y «Grip first» del mismo tamaño |
+| EditMode, bots, red y rendimiento | NOT_RUN: el cambio es la disposición de dos textos del HUD |
 
 ## Sesión 25 · menú: la columna de botones crece con el texto · rama `claude/s25-columna-menu`
 

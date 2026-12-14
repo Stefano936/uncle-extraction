@@ -203,6 +203,45 @@ namespace UncleExtraction.Tests
             }
         }
 
+        /// Sesion 25: la caja de energia del HUD detallado. El rotulo «ENERGÍA» iba en una columna fija y el ajuste automatico lo
+        /// dejaba en su minimo mientras la ayuda («Agarrá primero») crecia: al 150 % la ayuda salia la mitad mas grande que su
+        /// rotulo. Rotulo y ayuda comparten un tamaño, entran en una linea y no se pisan, en los dos idiomas, al 100 y al 150 %.
+        [UnityTest]
+        public IEnumerator Hud_EnergyLabelAndHint_ShareOneSize()
+        {
+            float ts0 = Ui.TextScale, gs0 = GameSettings.TextScale; var profile0 = GameSettings.Hud; string l0 = Loc.Language;
+            try
+            {
+                yield return LoadGame("Bar_LastRound");
+                GameSettings.Hud = HudProfile.Detailed;
+                foreach (var (lang, ts) in new[] { ("es_UY", 1f), ("en", 1f), ("es_UY", 1.5f), ("en", 1.5f) })
+                {
+                    Loc.SetLanguage(lang); Ui.TextScale = ts; GameSettings.TextScale = ts;
+                    for (int f = 0; f < 4; f++) yield return null;
+                    // medidas en unidades del lienzo (el HUD se rehace al cambiar el tamaño de texto: el lienzo es otro)
+                    var scaler = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None).Single(c => c.name == "HUD").GetComponent<CanvasScaler>();
+                    scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize; scaler.scaleFactor = 1f;
+                    yield return null; yield return null; Canvas.ForceUpdateCanvases();
+                    var texts = Object.FindObjectsByType<Text>(FindObjectsSortMode.None);
+                    var label = texts.Single(t => t.name == "EnergyLabel"); var hint = texts.Single(t => t.name == "EffortHint");
+                    Assert.IsTrue(label.gameObject.activeInHierarchy, $"{lang} {ts}: caja de energia visible");
+                    Assert.AreEqual(Loc.T("hud.grip_first"), hint.text, $"{lang} {ts}: con las manos libres la ayuda pide agarrar");
+                    int sl = label.cachedTextGenerator.fontSizeUsedForBestFit, sh = hint.cachedTextGenerator.fontSizeUsedForBestFit;
+                    string what = $"{lang} {ts}: «{label.text}»={sl}, «{hint.text}»={sh}";
+                    Assert.AreEqual(1, label.cachedTextGenerator.lineCount, what + ": rotulo en una linea");
+                    Assert.AreEqual(1, hint.cachedTextGenerator.lineCount, what + ": ayuda en una linea");
+                    Assert.LessOrEqual(Mathf.Abs(sl - sh), 1, what + ": un solo tamaño");
+                    int full = Mathf.RoundToInt(Ui.FontHud * ts);
+                    Assert.GreaterOrEqual(Mathf.Min(sl, sh), ts > 1.01f ? full * 2 / 3 + 2 : full, what + ": crecen con el texto (al 100 % sin achicar)");
+                    Rect a = WorldRect(label.transform), b = WorldRect(hint.transform), box = WorldRect(label.transform.parent);
+                    Assert.IsFalse(a.Overlaps(b), $"{what}: el rotulo {a} pisa la ayuda {b}");
+                    Assert.LessOrEqual(Ui.WidthAt(hint, hint.text, sh), b.width, what + ": la ayuda entra en su lugar");
+                    Assert.IsTrue(box.Contains(a.min) && box.Contains(a.max) && box.Contains(b.min) && box.Contains(b.max), what + ": dentro de la caja");
+                }
+            }
+            finally { Ui.TextScale = ts0; GameSettings.TextScale = gs0; GameSettings.Hud = profile0; Loc.SetLanguage(l0); }
+        }
+
         static Rect WorldRect(Transform t) { var c = new Vector3[4]; ((RectTransform)t).GetWorldCorners(c); return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y); }
 
         /// Sesion 25: la columna derecha de la sala, con el codigo de sala a la vista (partida por internet). Antes el rotulo del
