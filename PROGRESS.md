@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `c372ec5`, con las PR #63 a #89 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `a0f1107`, con las PR #63 a #90 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -22,8 +22,40 @@
   - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus`: la espera ahora va en dos tramos y anota los tiempos; si vuelve a fallar, el mensaje dice en qué tramo.
   - Los brazos propios ya no reciben la luz de relleno del tío. Ahora los alumbra solo el bar y se ven más oscuros (jean azul marino, manos tostadas). Si molesta en las zonas con poca luz, probar una luz suave propia de los brazos, en su propia capa de render y a distancia fija de la cámara.
   - `-ueQuitOnEnd` cierra el juego solo después de que arrancó el autopiloto. Si `-ueAutopilotDelay` es más largo que `-ueRoundTime`, la ronda termina y el proceso queda abierto: en una captura sola, usar una espera más corta que la ronda o cortarlo con `timeout`. No se cambió porque esa misma condición evita que cierre en la sala.
+  - **El autopiloto de arrastre se trabó una vez frente a la camioneta** (`GuideLifecycleTests.WinningByDragging_CompletesTheGuide_WithoutRequiringTheCart`, 1 de 4 corridas de hoy; las otras 3 ganaron en 20–25 s). Dejó al tío adentro con la puerta a 14°, soltó para salir a cerrar y volvió a «agarrando al tío» sin moverse 250 s, hasta perder por reloj. Es del bot, no del juego. Para mirar: en `LabAutopilot.DragRun`, con `zone.AllPointsInside` y `NeedsPushingIn()` verdadero, `DragStep` no encuentra a qué acercarse y deja el movimiento en cero.
+- **Errores de conexión pendientes:**
+  - Desde la PR #89, unirse a una IP donde no hay partida muestra «El anfitrión salió». NGO informa `[MaxConnectionAttempts]`; corresponde un motivo propio («no se pudo conectar»), mejor decidido por si el invitado llegó a conectarse que por el texto de NGO.
+  - Si el anfitrión no puede abrir el puerto (otra partida en la misma PC), `NetSession.Begin` pasa a jugar solo sin decirlo: «No se pudo iniciar Host. Jugando solo.» solo sale en el HUD de depuración.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · el aviso de que se desconectó un compañero se ve en el HUD · rama `claude/s25-aviso-grupo`
+
+Sobre `main` `a0f1107` (PR #90 fusionada).
+
+- **Antes:** cuando se desconecta un compañero, el anfitrión avisa a todos (`RoundDirector.Notice`): «Se desconectó un jugador: sus agarres se soltaron. +45 s de reloj ya; el tío se ajusta al grupo en 10 s.», y a los 10 s «El tío ahora resiste como contra N jugador(es).».
+  - Ese aviso iba a la línea de estado de `NetSession`, que en partida solo muestra el HUD de depuración. En la build normal nadie se enteraba de que se había ido un compañero ni de los segundos que se sumaban al reloj.
+  - De 4 a 3 jugadores, o en Relajado (sin reloj), el texto decía «+0 s de reloj ya». Y «jugador(es)».
+- **Ahora:**
+  - `GameHud` toma los avisos `round.*` de la línea de estado y los muestra 8 s en una caja con el ícono de desconexión del kit, arriba a la derecha, en espejo con la caja del objetivo. A la izquierda están el objetivo y la guía de primeros pasos; al centro, el reloj y el aviso de ataque.
+  - Primero fue debajo del objetivo, donde el HUD detallado pone el aviso de ataque. La auditoría pasó, pero en su captura de 21:9 con texto al 150 % la esquina del aviso tapaba unos 25 px de la guía: la auditoría busca textos encimados, no cajas.
+  - El ancho es el de la caja del objetivo, sin llegar al reloj en pantallas angostas con texto grande; el alto sigue al texto, a la letra entera.
+  - El aviso de ataque tiene prioridad: mientras se ve, el del grupo espera y su tiempo no corre. El subtítulo, cuando sube para no tapar la cara del tío, queda debajo de los dos.
+  - La línea de depuración del autopiloto, que va en esa esquina, baja mientras se ve el aviso.
+  - Textos nuevos: `round.player_left_notime` (sin segundos de más) y `round.party_adjusted_one`; `round.party_adjusted` dice «jugadores».
+  - La auditoría de interfaz suma la captura `hud_team_notice`.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `UiTests.Hud_TeamNotice_TellsThePlayerSomeoneLeft`: los 4 textos, HUD contextual y detallado, es_UY y en, texto al 100 % y al 150 % | PASS: entero, a la letra entera, sin ocupar el lugar del objetivo, la guía ni el reloj (aunque estén ocultos) ni tocar el subtítulo; un ataque lo tapa y su tiempo no corre (siguió 8,0 s después de un ataque de 1,3 s) |
+| La misma sin tomar el aviso de la línea de estado | FAIL, como corresponde: «el aviso se ve en el HUD» |
+| `UiTests.Hud_IconsStayClearOfTheirText` | PASS con 6 cajas con ícono (la nueva incluida) |
+| EditMode completo | PASS 108/109 (1 omitido que ya se omitía) |
+| PlayMode estándar + `AttackSignalTests` | PASS 183/183 con la posición final. En una corrida anterior, 181/183: el ícono nuevo sin contar (corregido) y el autopiloto trabado en la camioneta (ver candidatos); repetida dos veces, PASS |
+| Auditoría de interfaz, build `Builds/UncleExtraction_S25AH` (`5a3c46a`) | PASS 15/15 en es_UY y 6/6 en en, 0 problemas, con la captura nueva `hud_team_notice` |
+| Build final `Builds/UncleExtraction_S25AI` (`756dea8`), tres procesos: uno sale a los 14 s de ronda | PASS: el anfitrión y el invitado que se queda ven «...+20 s de reloj ya...» y, 10 s después, «El tío ahora resiste como contra 2 jugadores.». 0 excepciones. [Antes y ahora](docs/capturas/sesion25/aviso_grupo.jpg) |
+| `net_smoke -Build UncleExtraction_S25AI`: `grace`, `graceend`, `party3`, `coop`, `clientdrop` | PASS 5/5; de 2 a 1 jugador sale `round.party_adjusted_one` |
+| Bots y rendimiento | NOT_RUN: cambia el HUD, no la física ni la red |
 
 ## Sesión 25 · el invitado que pierde al anfitrión, o al que rechaza, ve por qué mientras vuelve al menú · rama `claude/s25-invitado-sale`
 
