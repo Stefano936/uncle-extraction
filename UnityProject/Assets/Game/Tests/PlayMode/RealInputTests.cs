@@ -771,6 +771,14 @@ namespace UncleExtraction.Tests
             Assert.AreEqual(MarkKind.Uncle, kind, "apuntando al tio marca al tio");
             var label = GameObject.Find("CoopMarkers/Mark" + PlayerControls.Local.OwnerClientId + "/Text")?.GetComponent<Text>();
             Assert.IsNotNull(label); StringAssert.Contains(Loc.T("mark.uncle"), label.text);
+            // sesion 25: placa oscura detras del texto (sobre el neon ambar de la barra el texto ambar se perdia), del ancho del texto
+            yield return Frames(2);
+            var plate = label.transform.parent.Find("Plate")?.GetComponent<Image>();
+            Assert.IsNotNull(plate, "la marca lleva una placa detras del texto");
+            Assert.Less(plate.transform.GetSiblingIndex(), label.transform.GetSiblingIndex(), "la placa se dibuja detras del texto");
+            Assert.Less(Mathf.Max(plate.color.r, plate.color.g, plate.color.b), 0.15f, "placa oscura"); Assert.GreaterOrEqual(plate.color.a, 0.5f, "placa que tapa el fondo");
+            int used = label.cachedTextGenerator.fontSizeUsedForBestFit > 0 ? label.cachedTextGenerator.fontSizeUsedForBestFit : label.fontSize;
+            Assert.GreaterOrEqual(plate.rectTransform.rect.width, Ui.WidthAt(label, label.text, used), $"la placa cubre el texto «{label.text}»");
             // un segundo clic enseguida no crea otro (frecuencia limitada) y el marcador sigue siendo uno
             InputSystem.QueueStateEvent(mouse, st); yield return Frames(3); InputSystem.QueueStateEvent(mouse, new MouseState()); yield return Frames(3);
             Assert.AreEqual(1, cm.ActiveCount);
