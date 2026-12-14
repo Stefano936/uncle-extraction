@@ -17,6 +17,20 @@ namespace UncleExtraction.Tests
             Assert.AreEqual(20, PlayerMotor.Sanitize(new string('x', 40)).Length, "largo limitado");
             Assert.AreEqual("", PlayerMotor.Sanitize("   "), "vacio = nombre por defecto");
         }
+        /// Sesion 25: al cerrar el anfitrion, NGO llena el motivo con su diagnostico en ingles; el menu tiene que recibir una clave.
+        [Test] public void DisconnectReason_FromTheTransport_BecomesHostLeft()
+        {
+            const string ngo = "[Disconnect Event][Client-1][TransportClientId-4294967296][ClosedByRemote] Connection was closed by remote endpoint.";
+            Assert.AreEqual("error.host_left", NetSession.DisconnectKey(ngo));
+            Assert.AreEqual("error.host_left", NetSession.DisconnectKey(""));
+            Assert.AreEqual("error.host_left", NetSession.DisconnectKey(null));
+            Assert.AreEqual("error.host_left", NetSession.DisconnectKey("error. algo con espacios"), "solo claves, no frases");
+        }
+        [Test] public void DisconnectReason_FromTheHost_IsKept()
+        {
+            foreach (var k in new[] { "error.full", "error.version", "error.already_started" })
+                Assert.AreEqual(k, NetSession.DisconnectKey(k));
+        }
         [Test] public void Reasons_AreLocalized()
         {
             foreach (var k in new[] { "error.full", "error.version", "error.already_started", "error.host_left" })
