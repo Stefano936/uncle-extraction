@@ -481,17 +481,84 @@ namespace UncleExtraction
             Vector3 shoulder = cam.transform.TransformPoint(new Vector3(hand == 0 ? -0.22f : 0.22f, -0.42f, -0.05f));
             Vector3 d = target - shoulder; float dist = d.magnitude;
             if (dist < 0.05f) return target;
-            if (gripColliders[hand].socket != s) gripColliders[hand] = (s, Containing(s));
+            var g = grip[hand];
+            if (g.socket != s)
+            {
+                g.socket = s; g.cols = Containing(s);
+                g.skin = g.cols.Length == 0 && VisibleSurface(s, shoulder, out g.point, out g.normal);
+            }
             var ray = new Ray(shoulder, d / dist); float near = dist;
-            foreach (var c in gripColliders[hand].cols)
+            foreach (var c in g.cols)
                 if (c && c.enabled && !c.isTrigger && c.Raycast(ray, out var hit, dist)) near = Mathf.Min(near, hit.distance);
+            if (g.skin)
+            {   // el parche de superficie medido al agarrar, como plano que acompaña al punto
+                Vector3 q = s.transform.TransformPoint(g.point), n = s.transform.TransformDirection(g.normal);
+                float dn = Vector3.Dot(ray.direction, n);
+                if (dn < -0.2f) { float t = Vector3.Dot(q - shoulder, n) / dn; if (t > 0f && t < near) near = t; }
+            }
             return near >= dist ? target : ray.GetPoint(Mathf.Max(0f, near - GripPalmDepth));
         }
         /// Del origen de la mano visible al borde de la palma donde arrancan los dedos (HandRig): la palma queda contra la superficie.
         /// Medio espesor minimo del collider para apoyar la mano en su superficie. Mas finos (el asa del carrito, 5 cm; la hoja
         /// de la puerta con la manija en el medio, 6 cm) la mano los rodea o toma la manija como estaba.
         public const float GripPalmDepth = 0.04f, GripThinHalf = 0.035f;
-        readonly (GrabSocket socket, Collider[] cols)[] gripColliders = new (GrabSocket, Collider[])[2];
+        sealed class GripCache { public GrabSocket socket; public Collider[] cols; public bool skin; public Vector3 point, normal; }
+        readonly GripCache[] grip = { new GripCache(), new GripCache() };
+
+        /// Sesion 25: el cinturon no esta dentro de ningun collider (los colliders del tio son mas chicos que su malla visible) y
+        /// la mano quedaba hundida en la panza. Al agarrar, se busca una vez la primera superficie visible del dueño del punto en
+        /// el rayo hombro → punto (malla horneada si tiene piel; solo mallas legibles y cuyas cajas contienen el punto) y se guarda
+        /// el parche en el espacio del punto. Solo presentacion.
+        static bool VisibleSurface(GrabSocket s, Vector3 from, out Vector3 localPoint, out Vector3 localNormal)
+        {
+            localPoint = localNormal = default;
+            Vector3 p = s.Position, d = p - from; float dist = d.magnitude; if (dist < 0.05f) return false; d /= dist;
+            var owner = s.GetComponentInParent<NetworkObject>(); Transform root = owner ? owner.transform : s.transform.root;
+            float best = dist; Vector3 bestN = default; bool hit = false;
+            foreach (var r in root.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+                var b = r.bounds; b.Expand(0.02f); if (!b.Contains(p)) continue;
+                Mesh m; Matrix4x4 w;
+                if (r is SkinnedMeshRenderer smr)
+                {
+                    if (!smr.sharedMesh || !smr.sharedMesh.isReadable) continue;
+                    if (!baked) baked = new Mesh { name = "GripProbe" };
+                    smr.BakeMesh(baked, true); m = baked; w = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
+                }
+                else if (r is MeshRenderer && r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh && mf.sharedMesh.isReadable) { m = mf.sharedMesh; w = r.transform.localToWorldMatrix; }
+                else continue;
+                var inv = w.inverse; Vector3 o = inv.MultiplyPoint3x4(from), e = inv.MultiplyPoint3x4(p) - o;
+                m.GetVertices(probeVerts);
+                for (int sm = 0; sm < m.subMeshCount; sm++)
+                {
+                    m.GetTriangles(probeTris, sm);
+                    for (int i = 0; i + 2 < probeTris.Count; i += 3)
+                    {
+                        Vector3 a = probeVerts[probeTris[i]], b1 = probeVerts[probeTris[i + 1]], c = probeVerts[probeTris[i + 2]];
+                        if (SegmentTriangle(o, e, a, b1, c, out float u) && u * dist < best)
+                        { best = u * dist; bestN = w.MultiplyVector(Vector3.Cross(b1 - a, c - a)); hit = true; }
+                    }
+                }
+            }
+            if (!hit || bestN.sqrMagnitude < 1e-12f) return false;
+            if (Vector3.Dot(bestN, d) > 0f) bestN = -bestN; // mirando al hombro
+            localPoint = s.transform.InverseTransformPoint(from + d * best);
+            localNormal = s.transform.InverseTransformDirection(bestN.normalized);
+            return true;
+        }
+        static Mesh baked;
+        static readonly List<Vector3> probeVerts = new List<Vector3>();
+        static readonly List<int> probeTris = new List<int>();
+        /// Segmento o → o+e contra un triangulo (las dos caras); u en (0, 1) a lo largo del segmento.
+        static bool SegmentTriangle(Vector3 o, Vector3 e, Vector3 a, Vector3 b, Vector3 c, out float u)
+        {
+            u = 0f; Vector3 ab = b - a, ac = c - a, pv = Vector3.Cross(e, ac); float det = Vector3.Dot(ab, pv);
+            if (Mathf.Abs(det) < 1e-12f) return false;
+            float inv = 1f / det; Vector3 tv = o - a; float x = Vector3.Dot(tv, pv) * inv; if (x < 0f || x > 1f) return false;
+            Vector3 qv = Vector3.Cross(tv, ab); float y = Vector3.Dot(e, qv) * inv; if (y < 0f || x + y > 1f) return false;
+            u = Vector3.Dot(ac, qv) * inv; return u > 0f && u < 1f;
+        }
         static Collider[] Containing(GrabSocket s)
         {
             var all = s.body ? s.body.GetComponentsInChildren<Collider>() : s.GetComponentsInParent<Collider>();
@@ -525,6 +592,7 @@ namespace UncleExtraction
             bool local = controls && controls.IsLocal;
             var s = !local || CanPresentInput ? HeldSocket(hand) : null;
             bool pending = IsGrabPending(hand);
+            if (!s) grip[hand].socket = null; // cada agarre mide de nuevo
             Vector3 p = s ? Vector3.Lerp(HandTarget(hand), GripSurface(s, hand), 0.85f) : HandTarget(hand);
             // sesion 14: caido o levantandose, las manos bajan abiertas (sin control); con esfuerzo, el puño que sostiene tiembla
             bool down = motor && motor.State != PlayerState.Active;

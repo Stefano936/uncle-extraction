@@ -108,6 +108,31 @@ namespace UncleExtraction.Tests
             hands.DebugHoldRight = false; hands.ReleaseAll(ReleaseReason.Debug); hands.DebugHoldRight = null;
         }
 
+        /// Sesion 25: el cinturon no esta dentro de ningun collider (la malla visible del tio es mas ancha que sus colliders) y la
+        /// mano que lo agarraba quedaba hundida en la panza, tapada por la camisa. Comprobacion independiente de PlayerHands: un
+        /// collider temporal con la malla horneada en ese momento; el rayo de la mano al cinturon tiene que cruzar la superficie
+        /// (desde adentro no la cruza: las consultas no ven caras traseras) y poco despues de salir de la mano.
+        [UnityTest]
+        public IEnumerator GrabbingTheBelt_RestsTheHandOnTheShirt_NotInsideTheBelly()
+        {
+            var smr = Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None).Single(r => r.name == "Uncle_S21_Body");
+            Assert.IsTrue(smr.sharedMesh.isReadable, "la malla del tio es legible (si no, en la build no hay nada que medir)");
+            yield return GrabWithRight("belt");
+            Assert.AreEqual("belt", hands.HeldSocketId(1), "agarrado del cinturon");
+            var s = GrabSocket.ById("belt"); Vector3 hand = hands.HandVisual(1).position;
+            var mesh = new Mesh(); smr.BakeMesh(mesh, true);
+            var probe = new GameObject("BellyProbe"); probe.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
+            var mc = probe.AddComponent<MeshCollider>(); mc.sharedMesh = mesh;
+            Physics.SyncTransforms();
+            Vector3 d = s.Position - hand;
+            bool crosses = mc.Raycast(new Ray(hand, d.normalized), out var hit, d.magnitude);
+            Object.DestroyImmediate(probe); Object.DestroyImmediate(mesh);
+            Debug.Log($"[Grip] cinturon: mano a {(crosses ? hit.distance : -1f):0.000} m de la camisa, a {d.magnitude:0.000} m del punto");
+            Assert.IsTrue(crosses, $"la mano visible queda fuera de la panza (a {d.magnitude:0.000} m del punto, sin cruzar la camisa)");
+            Assert.Less(hit.distance, 0.12f, "la mano queda contra la camisa");
+            hands.DebugHoldRight = false; hands.ReleaseAll(ReleaseReason.Debug); hands.DebugHoldRight = null;
+        }
+
         /// Sesion 25: el vaso se llevaba con la orientacion que tenia. Caido, quedaba a lo largo del brazo y la mano entraba por
         /// el fondo. Agarrado de costado y levantado, se endereza en poco mas de un segundo; la mano lo toma por el costado.
         [UnityTest]
