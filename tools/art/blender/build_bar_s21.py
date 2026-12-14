@@ -88,10 +88,11 @@ def counter():
         p.box((x, 0.545, fz - 0.006), (bw - 0.14, 0.7, 0.012), T, 0.004)                # rebaje oscuro alrededor del panel
     for s in (-1, 1):                                                                 # laterales con un panel
         p.box((s * (hx + 0.012), 0.545, 0.0), (0.02, 0.64, 0.62), W, 0.02)
-    # tapa con canto redondo (sobresale 6 cm al frente)
-    p.box((0, 1.03, -0.02), (2 * hx + 0.1, 0.07, 0.98), T, 0.012)
-    p.cyl((-hx - 0.05, 1.03, fz - 0.07), (hx + 0.05, 1.03, fz - 0.07), 0.04, T, seg=16)
-    for s in (-1, 1): p.lathe((s * (hx + 0.05), 1.03, fz - 0.07), [(0, -0.04), (0.028, -0.028), (0.04, 0.0), (0.028, 0.028), (0, 0.04)], T, seg=16)
+    # tapa con canto redondo (sobresale 6 cm al frente). Sesion 25: arriba a 1,08 como el colisionador y como todo lo que va
+    # encima (canillas, rejilla, cajon de la caja, bandeja); antes terminaba a 1,065 y todo eso flotaba 1,5 cm
+    p.box((0, 1.045, -0.02), (2 * hx + 0.1, 0.07, 0.98), T, 0.012)
+    p.cyl((-hx - 0.05, 1.045, fz - 0.07), (hx + 0.05, 1.045, fz - 0.07), 0.04, T, seg=16)
+    for s in (-1, 1): p.lathe((s * (hx + 0.05), 1.045, fz - 0.07), [(0, -0.04), (0.028, -0.028), (0.04, 0.0), (0.028, 0.028), (0, 0.04)], T, seg=16)
     # baranda de anclaje (bronce) con soportes y remates; apoyapies con soportes al piso
     p.cyl((-2.0, 0.95, fz - 0.04), (2.0, 0.95, fz - 0.04), 0.03, B, seg=16)
     for x in (-2.0, 2.0): p.lathe((x, 0.95, fz - 0.04), [(0, -0.04), (0.04, 0.0), (0, 0.04)], B, seg=12)

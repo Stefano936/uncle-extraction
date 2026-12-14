@@ -670,7 +670,7 @@ namespace UncleExtraction.EditorTools
         // ------------------------------------------------------------------ canillas de cerveza sobre la barra (lado del cantinero)
         static void Taps()
         {
-            var b = new Vector3(5.05f, 1.085f, 9.08f);
+            var b = new Vector3(5.05f, BarProps.CounterTopY, 9.08f);
             Brass.Cyl(b, b + Vector3.up * 0.02f, 0.075f, 20); Brass.Cyl(b + Vector3.up * 0.02f, b + Vector3.up * 0.27f, 0.036f, 18);
             Brass.Cyl(b + new Vector3(-0.24f, 0.29f, 0f), b + new Vector3(0.24f, 0.29f, 0f), 0.04f, 18);
             foreach (float s in new[] { -1f, 1f }) Brass.Cyl(b + new Vector3(s * 0.24f, 0.29f, 0f), b + new Vector3(s * 0.262f, 0.29f, 0f), 0.047f, 18);

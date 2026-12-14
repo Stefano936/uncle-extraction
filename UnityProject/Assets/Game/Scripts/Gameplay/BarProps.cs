@@ -61,6 +61,8 @@ namespace UncleExtraction
 
         // ---------- Campana de ultima ronda (sesion 17, 4.1) ----------
         public static readonly Vector3 BellPos = new Vector3(6.2f, 1.13f, 8.62f), BarmanPos = new Vector3(4.5f, 1.55f, 9.75f);
+        /// Altura de la tapa de la barra: la del colisionador (Bar_Counter, 0,54 +- 0,54) y la del modelo desde la sesion 25.
+        public const float CounterTopY = 1.08f;
         public const float BellSeconds = 2.0f, BellCooldown = 20f, BellReleaseFactor = 0.4f; public const int BellMaxPerRound = 2;
         float bellReadyAt; int bellUses; GameObject bellDome; float bellShake;
         public bool HasBell => bellDome;
@@ -101,9 +103,38 @@ namespace UncleExtraction
         {
             bellUses = 0; bellReadyAt = 0f; bellShake = 0f;
             var brass = Mat("Bell_Brass", new Color(0.86f, 0.66f, 0.28f), 0.82f); var dark = Mat("Bell_Base", new Color(0.12f, 0.08f, 0.06f), 0.4f);
-            Prim(PrimitiveType.Cylinder, "Bell_Base", BellPos + Vector3.up * 0.012f, new Vector3(0.13f, 0.012f, 0.13f), dark, false);
-            bellDome = Prim(PrimitiveType.Sphere, "Bell_Dome", BellPos + Vector3.up * 0.055f, new Vector3(0.1f, 0.075f, 0.1f), brass, false);
-            Prim(PrimitiveType.Cylinder, "Bell_Knob", BellPos + Vector3.up * 0.1f, new Vector3(0.018f, 0.012f, 0.018f), brass, false);
+            // sesion 25: campana de mostrador con forma (antes una esfera aplastada sobre un disco): base de madera torneada,
+            // cupula de bronce con el labio abierto y el boton sobre su varilla. La cupula sigue siendo bellDome (se sacude al
+            // tocarla) y el boton va con ella. Mismo alto que antes; sin colision.
+            if (!bellBaseMesh) bellBaseMesh = LatheMesh("bell_base", new[] { new Vector2(0f, 0f), new Vector2(0.065f, 0f), new Vector2(0.065f, 0f), new Vector2(0.066f, 0.012f), new Vector2(0.06f, 0.022f), new Vector2(0.06f, 0.022f), new Vector2(0f, 0.022f) });
+            if (!bellDomeMesh) bellDomeMesh = LatheMesh("bell_dome", new[] { new Vector2(0f, 0f), new Vector2(0.05f, 0f), new Vector2(0.05f, 0f), new Vector2(0.052f, 0.004f), new Vector2(0.049f, 0.016f), new Vector2(0.043f, 0.032f), new Vector2(0.033f, 0.046f), new Vector2(0.018f, 0.055f), new Vector2(0f, 0.058f) });
+            // apoyada en la tapa (antes la base empezaba en BellPos, 5 cm en el aire); BellPos sigue siendo el punto de mira y de sonido
+            var at = new Vector3(BellPos.x, CounterTopY, BellPos.z);
+            Shaped("Bell_Base", bellBaseMesh, at, dark);
+            bellDome = Shaped("Bell_Dome", bellDomeMesh, at + Vector3.up * 0.022f, brass);
+            var rod = Prim(PrimitiveType.Cylinder, "Bell_Knob", at + Vector3.up * 0.087f, new Vector3(0.008f, 0.012f, 0.008f), brass, false);
+            var knob = Prim(PrimitiveType.Cylinder, "Bell_Knob", at + Vector3.up * 0.1f, new Vector3(0.024f, 0.004f, 0.024f), brass, false);
+            rod.transform.SetParent(bellDome.transform, true); knob.transform.SetParent(bellDome.transform, true);
+        }
+        static Mesh bellBaseMesh, bellDomeMesh; // una vez por sesion: la campana se rearma en cada ronda
+        GameObject Shaped(string n, Mesh mesh, Vector3 pos, Material m)
+        {
+            var g = new GameObject(n); g.transform.SetParent(root.transform, false); g.transform.position = pos;
+            g.AddComponent<MeshFilter>().sharedMesh = mesh; g.AddComponent<MeshRenderer>().sharedMaterial = m; return g;
+        }
+        /// Malla de revolucion: perfil (radio, altura) del eje abajo hacia afuera y arriba; un punto repetido deja arista viva.
+        static Mesh LatheMesh(string name, Vector2[] prof, int seg = 28)
+        {
+            var v = new List<Vector3>(); var tri = new List<int>(); int rows = prof.Length;
+            for (int i = 0; i <= seg; i++)
+            {
+                float a = i * Mathf.PI * 2f / seg, c = Mathf.Cos(a), sn = Mathf.Sin(a);
+                for (int j = 0; j < rows; j++) v.Add(new Vector3(prof[j].x * c, prof[j].y, prof[j].x * sn));
+                if (i < seg) for (int j = 0; j < rows - 1; j++) { int k = i * rows + j, k2 = k + rows; tri.AddRange(new[] { k, k + 1, k2, k + 1, k2 + 1, k2 }); }
+            }
+            var m = new Mesh { name = name }; m.SetVertices(v); m.SetTriangles(tri, 0); m.RecalculateNormals();
+            var nr = m.normals; for (int j = 0; j < rows; j++) { int a0 = j, b0 = seg * rows + j; nr[a0] = nr[b0] = (nr[a0] + nr[b0]).normalized; }
+            m.normals = nr; m.RecalculateBounds(); return m;
         }
 
         void IgnoreActors()

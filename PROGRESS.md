@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `00d19c0`, con las PR #63 a #104 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `3a4bc1c`, con las PR #63 a #105 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -27,6 +27,22 @@
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · timbre y balde de hielo con forma; la tapa de la barra a su altura · rama `claude/s25-balde-timbre`
+
+- **Timbre de la barra (`BarProps.BuildBell`):** era una esfera aplastada sobre un disco. Ahora tiene base de madera torneada, cúpula de bronce con el labio abierto y botón sobre su varilla. El botón va dentro de la cúpula y se sacude con ella. Las mallas se arman una vez por sesión (la campana se rearma en cada ronda) y no tienen colisión.
+- **Balde de hielo:** era un cilindro de cromo oscuro con dos tubos encima. Ahora es de acero cepillado con el borde enrollado, tiene agua del hielo derretido, 14 cubitos de vidrio y dos botellas con el perfil de la de mesa, metidas en diagonal.
+- **Tapa de la barra a 1,08 m:** el modelo (`build_bar_s21.py`) terminaba a 1,065. En cambio, su colisionador y todo lo modelado encima (canillas, rejillas de goteo, el cajón de la caja «y 1,08 .. 1,16», la bandeja de vasos y el servilletero) estaban a 1,08, así que flotaban 1,5 cm. El decorado de encima estaba a 1,085 y la base del timbre empezaba en `BellPos` (1,13), 5 cm en el aire.
+  - Ahora la tapa termina a 1,08 (`BarProps.CounterTopY`) y el decorado, las canillas del casco y el timbre se apoyan en ella.
+  - `BellPos` sigue siendo el punto de mira y de sonido. No se movió ningún colisionador.
+- **Captura:** `docs/capturas/sesion25/balde_timbre_tapa.jpg` (antes y ahora: balde y timbre, timbre al ras de la tapa, caja registradora al ras).
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| Balde, timbre y la tapa al ras (timbre, maní, vasos, caja, canillas) | `S25QL` y `S25QM` (antes), `S25QN` (`1f2a17a`) | Revisadas: todo apoyado en la tapa, sin luz por debajo |
+| EditMode | `1f2a17a` | PASS: 109/110, 0 fallas, 1 omitida (la de siempre) |
+| PlayMode: grupo de siempre, `RouteDressingTests`, `FloorWearTests` y `BarmanTests` | `1f2a17a` | PASS: 209/213, 0 fallas, 4 omitidas |
+| Autopiloto de arrastre `-ueRepeat 13` | `S25QN` | PASS: 14/14 Success, 20,9 a 84,0 s, 0 excepciones. La de 84 s es la más larga de la sesión; ningún colisionador, cuerpo ni dato de red cambió en esta rama, así que se toma como variación del recorrido |
 
 ## Sesión 25 · botellas y vasos tirados con forma; la tarima con su papel picado · rama `claude/s25-botellas-tiradas`
 
