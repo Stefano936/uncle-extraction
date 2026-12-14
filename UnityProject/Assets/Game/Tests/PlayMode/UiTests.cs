@@ -1,5 +1,8 @@
 using System.Collections;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -508,6 +511,67 @@ namespace UncleExtraction.Tests
                 Assert.AreEqual("error.already_started", menu.ErrorShown, "el menu muestra el mismo motivo");
             }
             finally { NetSession.Say("", 0f); }
+        }
+
+        static System.Collections.Generic.List<string> ActiveTexts() =>
+            Object.FindObjectsByType<Text>(FindObjectsSortMode.None).Where(x => x.isActiveAndEnabled).Select(x => x.text).ToList();
+
+        /// Sesion 25: unirse por IP a una direccion donde no hay partida dejaba «Conectando...» un minuto (los 60 intentos de
+        /// UTP) y despues decia «El anfitrion salio». Ahora a los 15 s vuelve al menu diciendo que no se pudo conectar, con lo
+        /// que hay que revisar.
+        [UnityTest]
+        public IEnumerator Joining_WhereNobodyAnswers_SaysItCouldNotConnect()
+        {
+            const ushort port = 7812; // nadie escucha: fuera del modo solo (7790-7799), de UiAudit (7807) y de Relay (7811)
+            try
+            {
+                LogAssert.Expect(LogType.Error, new Regex("^Failed to connect to server")); // UTP al agotar los intentos, y ningun otro error
+                NetSession.Mode = NetMode.Client; NetSession.Online = false; NetSession.Address = "127.0.0.1"; NetSession.Port = port;
+                SceneManager.LoadScene("Bar_LastRound");
+                float t0 = Time.realtimeSinceStartup, limit = NetSession.ConnectAttempts + 10f;
+                while (!NetSession.ReturningToMenu && Time.realtimeSinceStartup - t0 < limit) yield return null;
+                float waited = Time.realtimeSinceStartup - t0;
+                Debug.Log($"[Sin anfitrion] volviendo al menu={NetSession.ReturningToMenu} a los {waited:0.0} s");
+                Assert.IsTrue(NetSession.ReturningToMenu, $"a los {waited:0} s sigue «Conectando...»");
+                Assert.Less(waited, NetSession.ConnectAttempts + 5f, "no un minuto");
+                yield return null; yield return null;
+                var texts = ActiveTexts();
+                Assert.IsTrue(texts.Any(x => x.Contains(Loc.T("error.connect_failed")) && x.Contains(Loc.T("net.returning_menu"))), "dice que no se pudo conectar: " + string.Join(" | ", texts));
+                Assert.IsFalse(texts.Any(x => x.Contains(Loc.T("error.host_left"))), "y no que el anfitrion salio");
+                for (float w = 0; w < 4f && Object.FindAnyObjectByType<FrontendMenu>() == null; w += Time.unscaledDeltaTime) yield return null;
+                var menu = Object.FindAnyObjectByType<FrontendMenu>(); Assert.IsNotNull(menu);
+                yield return null; yield return null;
+                Assert.AreEqual("error.connect_failed", menu.ErrorShown, "el menu muestra el mismo motivo");
+                CollectionAssert.Contains(ActiveTexts(), Loc.T("error.connect_failed_detail"), "con lo que hay que revisar");
+            }
+            finally { NetSession.Say("", 0f); NetSession.Mode = NetMode.Solo; }
+        }
+
+        /// Sesion 25: si el puerto ya estaba en uso (otra partida abierta en la misma PC), el anfitrion pasaba a jugar solo sin
+        /// decirlo y sus amigos no podian entrar. Ahora vuelve al menu con el motivo.
+        [UnityTest]
+        public IEnumerator Hosting_OnAPortInUse_SaysSoInsteadOfPlayingSolo()
+        {
+            const ushort port = 7813;
+            var other = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { ExclusiveAddressUse = true };
+            try
+            {
+                other.Bind(new IPEndPoint(IPAddress.Loopback, port)); // la otra partida
+                // los errores que registran UTP y NGO en este caso, y ninguno mas
+                LogAssert.Expect(LogType.Error, new Regex("^Failed to bind UDP socket because the address is already in use"));
+                LogAssert.Expect(LogType.Error, new Regex("^Server failed to bind"));
+                LogAssert.Expect(LogType.Error, new Regex("Host is shutting down due to network transport start failure"));
+                NetSession.Mode = NetMode.Host; NetSession.Online = false; NetSession.ListenAddress = "127.0.0.1"; NetSession.Port = port;
+                SceneManager.LoadScene("Bar_LastRound");
+                FrontendMenu menu = null;
+                for (float w = 0; w < 8f && (menu == null || menu.ErrorShown == ""); w += Time.unscaledDeltaTime)
+                { menu = Object.FindAnyObjectByType<FrontendMenu>(); yield return null; }
+                Assert.IsNotNull(menu, "vuelve al menu en lugar de jugar solo");
+                Assert.AreEqual("error.host_port", menu.ErrorShown);
+                CollectionAssert.Contains(ActiveTexts(), Loc.T("error.host_port_detail"), "con lo que puede hacer");
+                Assert.AreEqual(NetMode.Solo, NetSession.Mode);
+            }
+            finally { other.Close(); NetSession.Say("", 0f); NetSession.Mode = NetMode.Solo; }
         }
 
         /// Sesion 25: con texto grande, en la sala el subtitulo del modo se partia en cualquier palabra y la segunda linea

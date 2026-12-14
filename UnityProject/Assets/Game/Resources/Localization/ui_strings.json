@@ -1119,6 +1119,42 @@
       "max_lines": 3
     },
     {
+      "key": "error.connect_failed",
+      "en": "COULDN'T CONNECT",
+      "es_UY": "NO SE PUDO CONECTAR",
+      "scope": "connection",
+      "max_width_reference_px": 810,
+      "font_reference_px": 29,
+      "max_lines": 3
+    },
+    {
+      "key": "error.connect_failed_detail",
+      "en": "Nobody answered at that address. Check the host's IP and port, that their room is open and that their firewall lets the game through.",
+      "es_UY": "Nadie respondió en esa dirección. Revisá la IP y el puerto del anfitrión, que tenga la sala abierta y que su firewall deje pasar el juego.",
+      "scope": "connection",
+      "max_width_reference_px": 810,
+      "font_reference_px": 29,
+      "max_lines": 3
+    },
+    {
+      "key": "error.host_port",
+      "en": "COULDN'T OPEN THE ROOM",
+      "es_UY": "NO SE PUDO ABRIR LA SALA",
+      "scope": "connection",
+      "max_width_reference_px": 810,
+      "font_reference_px": 29,
+      "max_lines": 3
+    },
+    {
+      "key": "error.host_port_detail",
+      "en": "That port is already in use, maybe by another match open on this PC. Close it or choose another port.",
+      "es_UY": "Ese puerto ya está en uso, quizá por otra partida abierta en esta PC. Cerrala o elegí otro puerto.",
+      "scope": "connection",
+      "max_width_reference_px": 810,
+      "font_reference_px": 29,
+      "max_lines": 3
+    },
+    {
       "key": "error.invalid",
       "en": "That invite code is not valid.",
       "es_UY": "Ese código de sala no es válido.",

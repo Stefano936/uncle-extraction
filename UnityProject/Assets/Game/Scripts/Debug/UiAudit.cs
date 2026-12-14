@@ -59,6 +59,8 @@ namespace UncleExtraction
                 menu.Show(FrontendMenu.Page.Friends); yield return Frames(2);
                 NetSession.Say("error.host_left", 30f); yield return Frames(4);
                 yield return Check("menu_error");
+                NetSession.Say("error.connect_failed", 30f); yield return Frames(4); // el detalle mas largo de los errores
+                yield return Check("menu_error_connect");
                 NetSession.StatusUntil = 0f; menu.Show(FrontendMenu.Page.Main); yield return Frames(2);
             }
             // sala: anfitrion solo en loopback (puerto aparte para no chocar con otras pruebas)
