@@ -1123,7 +1123,12 @@ namespace UncleExtraction.EditorTools
         static void CounterClutter()
         {
             var g = Group("Clutter");
-            var glass = Mat("Glass_Clear", new Color(0.7f, 0.82f, 0.85f), 0.95f, 0.1f);
+            // sesion 25: vidrio transparente que conserva el reflejo (antes opaco: los vasos parecian de plastico); se ve la
+            // cerveza a traves de la pared. Solo lo usan los vasos de esta seccion.
+            var glass = Mat("Glass_Clear", new Color(0.7f, 0.82f, 0.85f, 0.3f), 0.95f, 0.1f);
+            glass.SetFloat("_Surface", 1f); glass.SetFloat("_Blend", 0f); glass.SetFloat("_BlendModePreserveSpecular", 1f); glass.SetFloat("_ZWrite", 0f);
+            glass.SetOverrideTag("RenderType", "Transparent"); glass.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); glass.renderQueue = (int)RenderQueue.Transparent;
+            MaterialHygiene.Validate(glass);
             var beer = Glow("Beer", new Color(0.95f, 0.6f, 0.12f), 0.25f);
             var brown = Mat("Bottle_Brown", new Color(0.32f, 0.15f, 0.04f), 0.85f);
             var green = Mat("Bottle_Green", new Color(0.1f, 0.3f, 0.12f), 0.85f);
@@ -1145,7 +1150,7 @@ namespace UncleExtraction.EditorTools
                 Cyl("Cigarette", g, p + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0.022f, 0.02f, 0f), 0.0042f, 0.034f, butt, q);
                 Cyl("Cigarette_Filter", g, p + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0.05f, 0.023f, 0f), 0.0044f, 0.018f, filter, q);
             }
-            for (int i = 0; i < 4; i++) MeshObj("Glass_Upside", g, pintM, glass, new Vector3(5.75f + i * 0.13f, top + 0.152f, bz), Quaternion.Euler(180f, 0f, 0f), Vector3.one, true);
+            for (int i = 0; i < 4; i++) MeshObj("Glass_Upside", g, pintM, glass, new Vector3(5.75f + i * 0.13f, top + 0.152f, bz), Quaternion.Euler(180f, 0f, 0f), Vector3.one);
             Cyl("Ice_Bucket", g, new Vector3(6.3f, top + 0.09f, bz - 0.05f), 0.11f, 0.18f, chrome);
             Cyl("Bucket_Bottle", g, new Vector3(6.27f, top + 0.24f, bz - 0.07f), 0.028f, 0.2f, green, Quaternion.Euler(8, 0, -6));
             Cyl("Bucket_Bottle", g, new Vector3(6.34f, top + 0.24f, bz - 0.02f), 0.028f, 0.2f, brown, Quaternion.Euler(-6, 0, 8));
@@ -1153,7 +1158,10 @@ namespace UncleExtraction.EditorTools
             var bowlM = Lathe("amb_peanut_bowl", new[] { new Vector2(0f, 0f), new Vector2(0.04f, 0f), new Vector2(0.04f, 0f), new Vector2(0.042f, 0.008f), new Vector2(0.06f, 0.02f), new Vector2(0.078f, 0.038f), new Vector2(0.086f, 0.05f), new Vector2(0.084f, 0.054f), new Vector2(0.079f, 0.05f), new Vector2(0.07f, 0.036f), new Vector2(0.05f, 0.018f), new Vector2(0.03f, 0.012f), new Vector2(0f, 0.011f) });
             var bowlAt = new Vector3(2.95f, top, bz - 0.4f);
             MeshObj("Peanut_Bowl", g, bowlM, Mat("Bowl", new Color(0.6f, 0.15f, 0.1f), 0.72f), bowlAt, Quaternion.identity, Vector3.one, true);
-            MeshObj("Peanuts", g, PeanutHeap("amb_peanuts", 70, 17), Mat("Peanuts", new Color(0.72f, 0.52f, 0.3f), 0.25f), bowlAt, Quaternion.identity, Vector3.one);
+            var nuts = Mat("Peanuts", new Color(0.72f, 0.52f, 0.3f), 0.25f);
+            MeshObj("Peanuts", g, PeanutHeap("amb_peanuts", 70, 17), nuts, bowlAt, Quaternion.identity, Vector3.one);
+            // cama de mani bajo el monton (si no, entre los granos se veia el fondo del cuenco): domo dentro de la pared interior
+            MeshObj("Peanuts", g, Lathe("amb_peanut_bed", new[] { new Vector2(0.054f, 0.032f), new Vector2(0.035f, 0.038f), new Vector2(0.015f, 0.041f), new Vector2(0f, 0.042f) }), nuts, bowlAt, Quaternion.identity, Vector3.one);
             // servilletero de chapa: base, dos placas y las servilletas paradas que asoman arriba y por los costados
             var napkin = Mat("Napkin", new Color(0.95f, 0.95f, 0.92f), 0.1f);
             B("Napkin_Holder", g, new Vector3(3.4f, top + 0.004f, bz), new Vector3(0.15f, 0.008f, 0.07f), chrome);
@@ -1164,7 +1172,7 @@ namespace UncleExtraction.EditorTools
             void Bottle(Vector3 p, Material m) { Cyl("Bottle", g, p + Vector3.up * 0.12f, 0.035f, 0.24f, m); Cyl("Bottle_Neck", g, p + Vector3.up * 0.28f, 0.013f, 0.08f, m); }
             void Pint(Vector3 p, float fill)
             {
-                MeshObj("Pint", g, pintM, glass, p, Quaternion.identity, Vector3.one, true);
+                MeshObj("Pint", g, pintM, glass, p, Quaternion.identity, Vector3.one);
                 if (fill > 0f) MeshObj("Pint_Beer", g, BeerIn($"amb_pint_beer_{Mathf.RoundToInt(fill * 100f)}", 0.013f + 0.13f * fill), beer, p, Quaternion.identity, Vector3.one);
             }
             float tt = 0.825f;
