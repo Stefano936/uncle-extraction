@@ -89,7 +89,9 @@ namespace UncleExtraction
             string timer = round ? (round.TimeLimit > 0 ? $"{Mathf.Max(0, round.TimeLimit - round.Elapsed):0}s" : "sin limite") : "";
             if (!kitHud) GUI.Label(new Rect(W / 2 - 150, 8, 300, 26), $"{(LevelLayout.Current ? LevelLayout.Current.displayName : "")}  {timer}", mid);
 
-            if (autopilot && autopilot.Running && !CleanCapture) GUI.Label(new Rect(0, 40, W, 26), $"AUTOPILOTO ({autopilot.Mode}): {autopilot.Status}", mid);
+            // sesion 25: arriba a la derecha, debajo de la linea de rol; centrada a 40 px tapaba el reloj de la ronda en todas las
+            // capturas del autopiloto
+            if (autopilot && autopilot.Running && !CleanCapture) GUI.Label(new Rect(W - 530, 32, 520, 26), $"AUTOPILOTO ({autopilot.Mode}): {autopilot.Status}", mid);
             if (Time.unscaledTime < NetSession.StatusUntil && !kitHud) GUI.Label(new Rect(0, H * 0.72f, W, 30), NetSession.StatusMessage, mid);
             bool techLines = !kitHud || Debug.isDebugBuild || Application.isEditor || panel || DebugArg;
             if (!techLines) { if (panel) DrawPanel(W, H); return; } // prueba con personas: sin textos tecnicos sobre el juego
