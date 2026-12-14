@@ -135,7 +135,7 @@ namespace UncleExtraction
             Current = k; shadowOnly = local; Visible = !local;
             root = Node("CrewAvatar", parent);
             var skin = Plain(k.skin, 0.32f, "Crew_Skin"); var blush = Plain(Color.Lerp(k.skin, new Color(0.88f, 0.34f, 0.28f), 0.42f), 0.38f, "Crew_Nose");
-            var hairM = Plain(k.hairC, 0.28f, "Crew_Hair"); var top = Cloth(k.top); var under = Cloth(k.under); var pants = Cloth(k.pants, 0.1f);
+            var hairM = Plain(k.hairC, k.hair == Hair.Slick ? 0.62f : 0.28f, "Crew_Hair"); var top = Cloth(k.top); var under = Cloth(k.under); var pants = Cloth(k.pants, 0.1f);
             var accent = Cloth(k.accent, 0.15f); var shoe = Plain(k.shoes, 0.3f, "Crew_Shoe"); var sole = Plain(new Color(0.88f, 0.85f, 0.78f), 0.25f, "Crew_Sole");
             var dark = Plain(new Color(0.045f, 0.04f, 0.045f), 0.55f, "Crew_Dark"); var white = Plain(new Color(0.95f, 0.93f, 0.88f), 0.75f, "Crew_Eye"); var brass = Plain(new Color(0.72f, 0.56f, 0.28f), 0.6f, "Crew_Button");
             float w = k.width;
@@ -276,7 +276,9 @@ namespace UncleExtraction
                     Part("Beanie_Fold", ToonMesh.Loft("Beanie_Fold", new[] { V(0.042f, 0.158f, 0.165f, -0.004f), V(0.05f, 0.172f, 0.179f, -0.004f), V(0.09f, 0.172f, 0.179f, -0.006f), V(0.098f, 0.158f, 0.165f, -0.006f) }, 28, 3), accent, head, rot: Quaternion.Euler(-9f, 0f, 0f), major: true);
                     break;
                 case Hair.Slick:
-                    HairCap(hairM, 0.009f, -0.40f, 0.30f, 0.05f); // peinado para atras, a la gomina
+                    // peinado para atras, a la gomina. Sesion 25: la linea del pelo subio (0,30 -> 0,48: antes tapaba las cejas y parecia
+                    // un casco) y la raya al costado se marca mas; el material brilla (ver hairM)
+                    HairCap(hairM, 0.009f, -0.40f, 0.48f, 0.1f);
                     break;
                 case Hair.Curls:
                     HairCap(hairM, 0.016f, -0.45f, 0.52f, 0.1f);
@@ -316,28 +318,38 @@ namespace UncleExtraction
         /// Parpado: medio casco que cubre la mitad de arriba del ojo; gira en x para cerrar.
         static Mesh Lid(float r) => ToonMesh.Ellipsoid("Lid", Vector3.one * r, 18, 14, d => d.y < 0f ? 0.88f : 1f);
 
-        static Mesh Shell(string n, List<Vector3> v, int cols, int rows)
+        /// wrap: la malla da la vuelta entera (columna 0 = columna cols); se promedian las normales de la costura.
+        static Mesh Shell(string n, List<Vector3> v, int cols, int rows, bool wrap = false)
         {
             var t = new List<int>(); var uv = new List<Vector2>();
             for (int j = 0; j <= rows; j++) for (int i = 0; i <= cols; i++) uv.Add(new Vector2(i / (float)cols * 4f, j / (float)rows));
             for (int j = 0; j < rows; j++) for (int i = 0; i < cols; i++) { int a = j * (cols + 1) + i, b = a + cols + 1; t.Add(a); t.Add(a + 1); t.Add(b); t.Add(a + 1); t.Add(b + 1); t.Add(b); }
-            var m = new Mesh { name = n }; m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds(); return m;
+            var m = new Mesh { name = n }; m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateBounds();
+            if (wrap)
+            {   // sesion 25: sin esto quedaba una raya de luz en la costura (en el pelo, justo en el medio de la frente)
+                var nr = m.normals;
+                for (int j = 0; j <= rows; j++) { int a = j * (cols + 1), b = a + cols; nr[a] = nr[b] = (nr[a] + nr[b]).normalized; }
+                m.normals = nr;
+            }
+            return m;
         }
 
         /// Casquete de pelo pegado al craneo. 'low' altura en la nuca, 'front' altura de la linea del pelo en la frente.
         void HairCap(Material m, float thick, float low, float front, float part)
         {
-            const int A = 40, B = 12; var v = new List<Vector3>();
+            // sesion 25: 96 x 16 (antes 40 x 12) y el borde apoyado 1,2 mm sobre la piel (antes 4 mm adentro). El borde era el corte
+            // del casquete con el craneo facetado y salia dentado sobre la frente.
+            const int A = 96, B = 16; var v = new List<Vector3>();
             for (int j = 0; j <= B; j++)
                 for (int i = 0; i <= A; i++)
                 {
                     float q = 2f * Mathf.PI * i / A, f = Mathf.Cos(q); // 1 = frente, -1 = nuca
                     float line = f > 0.2f ? Mathf.Lerp(0.02f, front + part * Mathf.Sin(q) * 0.6f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.2f, 0.75f, f))) : Mathf.Lerp(low, 0.02f, Mathf.InverseLerp(-0.6f, 0.2f, f));
                     float y = Mathf.Lerp(line, 1f, j / (float)B), c = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y)); var d = new Vector3(Mathf.Sin(q) * c, y, Mathf.Cos(q) * c);
-                    float edge = Mathf.Clamp01(j / 2f), strand = 0.0016f * Mathf.Sin(q * 22f + y * 7f);
-                    v.Add(OnSkull(d.x, d.y, d.z) + d * (Mathf.Lerp(-0.004f, thick, Mathf.Sqrt(edge)) + strand * edge));
+                    float edge = Mathf.Clamp01(j / 3f), strand = 0.0016f * Mathf.Sin(q * 22f + y * 7f);
+                    v.Add(OnSkull(d.x, d.y, d.z) + d * (Mathf.Lerp(0.0012f, thick, Mathf.Sqrt(edge)) + strand * edge));
                 }
-            Part("Hair", Shell("HairCap", v, A, B), m, head, major: true);
+            Part("Hair", Shell("HairCap", v, A, B, wrap: true), m, head, major: true);
         }
 
         /// Barba cerrada: capa sobre la mandibula de patilla a patilla, mas gruesa en el menton.
