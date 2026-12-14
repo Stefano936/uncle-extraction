@@ -242,6 +242,35 @@ namespace UncleExtraction.Tests
             finally { Ui.TextScale = ts0; GameSettings.TextScale = gs0; GameSettings.Hud = profile0; Loc.SetLanguage(l0); }
         }
 
+        /// Sesion 25: en el aviso de ataque la linea de abajo («[prepara una patada]») quedaba a 8 unidades del borde inferior y
+        /// el titulo a 14 del superior; con texto grande la linea casi tocaba el borde. Margen parejo arriba y abajo, y cada franja
+        /// sigue entrando entera (con recorte vertical, una linea que no entra desaparece).
+        [UnityTest]
+        public IEnumerator Hud_AttackCard_HasEvenPaddingTopAndBottom()
+        {
+            float ts0 = Ui.TextScale, gs0 = GameSettings.TextScale;
+            try
+            {
+                yield return LoadGame("Bar_LastRound");
+                foreach (var ts in new[] { 1f, 1.5f })
+                {
+                    Ui.TextScale = ts; GameSettings.TextScale = ts;
+                    for (int f = 0; f < 4; f++) yield return null;
+                    var box = Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                        .Single(r => r.name == "Attack" && r.Find("Subtitle"));
+                    var title = box.Find("Title").GetComponent<Text>(); var sub = box.Find("Subtitle").GetComponent<Text>(); var hint = box.Find("Hint").GetComponent<Text>();
+                    float top = -title.rectTransform.offsetMax.y, bottom = sub.rectTransform.offsetMin.y;
+                    Assert.AreEqual(top, bottom, 0.5f, $"{ts}: margen de arriba {top} y de abajo {bottom}");
+                    foreach (var t in new[] { title, hint, sub })
+                    {
+                        sub.text = hint.text = title.text = "Ág [prepara una patada]";
+                        Assert.GreaterOrEqual(t.rectTransform.rect.height, t.fontSize * 1.1f, $"{ts}: «{t.name}» entra entera en su franja ({t.rectTransform.rect.height} para letra {t.fontSize})");
+                    }
+                }
+            }
+            finally { Ui.TextScale = ts0; GameSettings.TextScale = gs0; }
+        }
+
         static Rect WorldRect(Transform t) { var c = new Vector3[4]; ((RectTransform)t).GetWorldCorners(c); return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y); }
 
         /// Sesion 25: la columna derecha de la sala, con el codigo de sala a la vista (partida por internet). Antes el rotulo del

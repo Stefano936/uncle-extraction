@@ -94,11 +94,11 @@ namespace UncleExtraction
             objective = Ui.Label(ob, "Title", "", Ui.FontSection, Ui.Text, TextAnchor.UpperLeft, true); HalfRow(objective, 0f, 1f, 20f, 16f, 10f, Ui.K(44));
             objectiveDetail = Ui.Label(ob, "Detail", "", Ui.FontHud, Ui.Muted, TextAnchor.LowerLeft); Inset(objectiveDetail, 20, 0, 16, 12);
             // aviso de ataque (arriba, debajo del reloj): prioridad sobre ayuda contextual
-            attackBox = Ui.PanelBox("Attack", root, new Vector2(0.5f, 1f), new Vector2(0, -Mathf.Max(150f, Ui.Margin * 0.5f + Ui.K(96) + 14f)), new Vector2(760, 24 + Ui.K(44) + Ui.K(34) + Ui.K(28)), true);
+            attackBox = Ui.PanelBox("Attack", root, new Vector2(0.5f, 1f), new Vector2(0, -Mathf.Max(150f, Ui.Margin * 0.5f + Ui.K(96) + 14f)), new Vector2(760, AttackH), true);
             attackIcon = Ui.Icon(attackBox, "Icon", "warning", new Vector2(0, 0.5f), new Vector2(60, 0), 72, Ui.Danger);
-            attackTitle = Ui.Label(attackBox, "Title", "", Ui.FontSection + 4, Ui.Text, TextAnchor.UpperLeft, true); Inset(attackTitle, 120, 14, 20, 0);
-            attackHint = Ui.Label(attackBox, "Hint", "", Ui.FontHud + 2, Ui.Text, TextAnchor.MiddleLeft); Inset(attackHint, 120, 14 + Ui.K(44), 20, 0); attackHint.rectTransform.offsetMin = new Vector2(120, 10 + Ui.K(28));
-            attackSub = Ui.Label(attackBox, "Subtitle", "", Ui.FontHud, Ui.Muted, TextAnchor.LowerLeft); Inset(attackSub, 120, 0, 20, 8); attackSub.rectTransform.offsetMax = new Vector2(-20, -(14 + Ui.K(44) + Ui.K(34)));
+            attackTitle = Ui.Label(attackBox, "Title", "", Ui.FontSection + 4, Ui.Text, TextAnchor.UpperLeft, true); Inset(attackTitle, 120, AttackPad, 20, 0);
+            attackHint = Ui.Label(attackBox, "Hint", "", Ui.FontHud + 2, Ui.Text, TextAnchor.MiddleLeft); Inset(attackHint, 120, 14 + Ui.K(44), 20, 0); attackHint.rectTransform.offsetMin = new Vector2(120, 16 + Ui.K(28));
+            attackSub = Ui.Label(attackBox, "Subtitle", "", Ui.FontHud, Ui.Muted, TextAnchor.LowerLeft); Inset(attackSub, 120, 0, 20, AttackPad); attackSub.rectTransform.offsetMax = new Vector2(-20, -(14 + Ui.K(44) + Ui.K(34)));
             // interaccion (abajo al centro, encima de la energia)
             promptBox = Ui.PanelBox("Prompt", root, new Vector2(0.5f, 0f), new Vector2(0, 300 + Ui.K(50) - 50), new Vector2(820, Ui.K(80)));
             promptPanel = promptBox.GetComponent<Image>();
@@ -401,6 +401,10 @@ namespace UncleExtraction
             promptBar.transform.parent.gameObject.SetActive(progress > 0.01f);
         }
 
+        /// Sesion 25: margen parejo arriba y abajo del aviso de ataque. La linea de abajo («[prepara una patada]») quedaba a 8
+        /// unidades del borde y el titulo a 14; con texto grande casi tocaba el borde. Las tres franjas conservan su alto.
+        public const float AttackPad = 14f;
+        static float AttackH => 2f * AttackPad + 2f + Ui.K(44) + Ui.K(34) + Ui.K(28);
         static float AttackTop(bool contextual) => contextual ? Ui.Margin * 0.5f + 64f + 12f : Mathf.Max(150f, Ui.Margin * 0.5f + Ui.K(96) + 14f);
 
         /// El subtitulo no tapa la cara del tio (sesion 14): en su lugar bajo quedaba sobre la barbilla con el tio de cerca.
@@ -423,7 +427,7 @@ namespace UncleExtraction
                 }
             }
             SubtitleHigh = Time.time < subHighUntil;
-            float bannerBottom = AttackTop(contextual) + 24 + Ui.K(44) + Ui.K(34) + Ui.K(28);
+            float bannerBottom = AttackTop(contextual) + AttackH;
             float y = SubtitleHigh ? root.rect.height - bannerBottom - 16f - h : low;
             subBox.anchoredPosition = new Vector2(0f, y);
             if (contextual && (fallBox.gameObject.activeSelf && Overlap(fallBox, subBox)
