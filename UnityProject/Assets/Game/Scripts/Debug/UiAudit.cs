@@ -84,7 +84,25 @@ namespace UncleExtraction
             yield return Check("hud_textsize_live"); Ui.TextScale = ts0; GameSettings.TextScale = ts0; yield return Frames(4);
             if (fs) fs.HideForTool();
             // aviso de ataque (preparacion de la patada): titulo, consejo y subtitulo no se pisan
-            if (NpcBrain.Instance) { NpcBrain.Instance.ForceAttack(AttackId.Kick); yield return Seconds(0.25f); yield return Check("hud_attack"); yield return Seconds(2.5f); }
+            // Sesion 25: el aviso sale solo a quien el ataque puede alcanzar. El jugador se acerca a 2,8 m, dentro del margen del
+            // aviso pero fuera del alcance de la patada (1,77 m), para que el golpe no lo tire antes de las capturas siguientes.
+            if (NpcBrain.Instance && me)
+            {
+                var pm = me.GetComponent<PlayerMotor>(); var ub = NpcBrain.Instance.GetComponent<NpcBody>();
+                if (pm && ub && ub.Body)
+                {
+                    Vector3 from = pm.transform.position - ub.Body.position; from.y = 0f;
+                    Vector3 at = ub.Body.position + (from.sqrMagnitude > 0.01f ? from.normalized : ub.Forward) * 2.8f; at.y = pm.transform.position.y;
+                    pm.Body.position = pm.transform.position = at;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        Vector3 to = ub.ChestPosition - pm.EyePosition;
+                        pm.SetYawPitch(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, -Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg);
+                        yield return new WaitForFixedUpdate();
+                    }
+                }
+                NpcBrain.Instance.ForceAttack(AttackId.Kick); yield return Seconds(0.25f); yield return Check("hud_attack"); yield return Seconds(2.5f);
+            }
             // La captura de marcadores ya se hizo. Dejar que caduquen antes de acercar la camara para el A/B.
             while (cm && cm.ActiveCount > 0) yield return null;
             if (NpcBrain.Instance && me)

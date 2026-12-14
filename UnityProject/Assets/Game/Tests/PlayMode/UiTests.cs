@@ -316,6 +316,62 @@ namespace UncleExtraction.Tests
             finally { Ui.TextScale = ts0; GameSettings.TextScale = gs0; Loc.SetLanguage(l0); GameSettings.Hud = hud0; }
         }
 
+        /// Sesion 25 (capturas en cooperativo): el aviso de ataque salia para todos, tambien para quien estaba lejos y no lo
+        /// agarraba; en el HUD contextual le escondia la reticula, el objetivo y la ayuda de interaccion. Ahora avisa a quien el
+        /// ataque puede alcanzar: lejos no; a 2,8 m (fuera del golpe, dentro del margen) si, y queda fijado aunque se aleje
+        /// en plena preparacion. La sacudida, a quien lo agarra o esta por agarrarlo: lejos no; a 0,9 m si.
+        [UnityTest]
+        public IEnumerator Hud_AttackWarning_OnlyForPlayersItCanReach()
+        {
+            yield return LoadGame("Bar_LastRound");
+            var hud = Object.FindAnyObjectByType<GameHud>(); var npc = Object.FindAnyObjectByType<NpcBrain>();
+            var body = npc.GetComponent<NpcBody>(); var player = PlayerControls.Local.GetComponent<PlayerMotor>();
+            Assert.IsNotNull(hud); npc.brainEnabled = false;
+            Vector3 dir = player.transform.position - body.Body.position; dir.y = 0f;
+            Debug.Log($"[Aviso] jugador a {dir.magnitude:0.00} m del tio al empezar");
+            dir = dir.sqrMagnitude > 0.01f ? dir.normalized : body.Forward;
+            IEnumerator Place(float d)
+            {
+                Vector3 at = body.Body.position + dir * d; at.y = player.transform.position.y;
+                player.Body.position = player.transform.position = at; player.Body.linearVelocity = Vector3.zero;
+                yield return new WaitForFixedUpdate(); yield return null;
+            }
+            IEnumerator Idle()
+            {
+                for (float t = 0; t < 6f && (npc.State == NpcState.Windup || npc.State == NpcState.Attack); t += Time.deltaTime) yield return null;
+                Assert.IsFalse(npc.State == NpcState.Windup || npc.State == NpcState.Attack, "el ataque anterior termino");
+                yield return null;
+            }
+            float Dist() { Vector3 v = player.transform.position - body.Body.position; v.y = 0f; return v.magnitude; }
+
+            // lejos: nada en el HUD, y la reticula y las ayudas siguen
+            yield return Place(4.5f);
+            Assert.IsTrue(npc.ForceAttack(AttackId.Kick)); yield return null; yield return null;
+            Debug.Log($"[Aviso] patada a {Dist():0.00} m: «{hud.AttackText}», atencion {hud.AttentionRequired}");
+            Assert.AreEqual("", hud.AttackText, $"a {Dist():0.00} m la patada no lo alcanza: no hay aviso");
+            Assert.IsFalse(hud.AttentionRequired, "lejos no se esconden la reticula ni las ayudas");
+            yield return Idle();
+
+            // cerca del alcance: aviso, y queda fijado aunque se aleje en plena preparacion
+            yield return Place(2.8f);
+            Assert.IsTrue(npc.ForceAttack(AttackId.Kick)); yield return null; yield return null;
+            Debug.Log($"[Aviso] patada a {Dist():0.00} m: «{hud.AttackText}»");
+            Assert.AreEqual(Loc.T("hud.kick"), hud.AttackText, $"a {Dist():0.00} m puede meterse en la patada: hay aviso");
+            Assert.IsTrue(hud.AttentionRequired);
+            yield return Place(6f);
+            Assert.AreEqual(Loc.T("hud.kick"), hud.AttackText, "el aviso no parpadea si se aleja durante la preparacion");
+            yield return Idle();
+
+            // sacudida: lejos no; a 0,9 m, sin agarrarlo todavia, si (puede agarrarlo en plena preparacion)
+            yield return Place(4.5f);
+            Assert.IsTrue(npc.ForceAttack(AttackId.Shake)); yield return null; yield return null;
+            Assert.AreEqual("", hud.AttackText, $"a {Dist():0.00} m, sin agarrarlo, la sacudida no lo alcanza");
+            yield return Idle();
+            yield return Place(0.9f);
+            Assert.IsTrue(npc.ForceAttack(AttackId.Shake)); yield return null; yield return null;
+            Assert.AreEqual(Loc.T("hud.shake"), hud.AttackText, $"a {Dist():0.00} m esta por agarrarlo: la sacudida avisa");
+        }
+
         /// Sesion 25: con texto grande, en la sala el subtitulo del modo se partia en cualquier palabra y la segunda linea
         /// («sacarlo.») quedaba sobre el borde de la lista de jugadores; y la fila de cada jugador («Jugador 1 (VOS) — Anfitrión»)
         /// se partia. Ni el modo ni la lista se parten por donde caiga, ninguno se achica mas del 15 % (achicarlos hasta que

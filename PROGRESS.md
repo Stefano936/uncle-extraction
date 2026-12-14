@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `31d2f63`, con las PR #63 a #86 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `7bddd3b`, con las PR #63 a #87 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -23,6 +23,34 @@
   - Los brazos propios ya no reciben la luz de relleno del tío. Ahora los alumbra solo el bar y se ven más oscuros (jean azul marino, manos tostadas). Si molesta en las zonas con poca luz, probar una luz suave propia de los brazos, en su propia capa de render y a distancia fija de la cámara.
   - `-ueQuitOnEnd` cierra el juego solo después de que arrancó el autopiloto. Si `-ueAutopilotDelay` es más largo que `-ueRoundTime`, la ronda termina y el proceso queda abierto: en una captura sola, usar una espera más corta que la ronda o cortarlo con `timeout`. No se cambió porque esa misma condición evita que cierre en la sala.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · el aviso de ataque sale solo a quien el ataque puede alcanzar · rama `claude/s25-aviso-quien`
+
+Sobre `main` `7bddd3b` (PR #87 fusionada).
+
+- **Visto en:** las mismas capturas cooperativas. El cliente estaba quieto, lejos del anfitrión que llevaba al tío, y le apareció «VA A SACUDIRSE · Hacete a un lado o soltalo».
+- **Antes:** el aviso de ataque salía para todos los jugadores, estuvieran donde estuvieran. En el HUD contextual, además, mientras dura la preparación se esconden la retícula, el objetivo y la ayuda de interacción. Al que abría la camioneta o buscaba el vaso señuelo le pasaba en cada ataque dirigido a otro.
+- **Ahora** (`GameHud.AttackReaches`), el aviso sale a quien:
+  - agarra al tío;
+  - en un golpe, está a menos del alcance del golpe más el radio de la cápsula (0,32 m) y un margen de 2 m, medio segundo caminando. Se mide en el piso desde la pelvis, como el impacto. Queda en 3,52 m para el manotazo, 3,67 m para el empujón y 3,77 m para la patada;
+  - en la sacudida y en el forcejeo en el carrito, está a menos de 3,77 m, como en la patada. La sacudida solo golpea a quien lo agarra, pero quien está cerca puede agarrarlo en plena preparación.
+- La decisión se toma una vez por preparación, así que el aviso no parpadea si alguien entra o sale del radio.
+- En individual no cambia nada: el tío solo prepara un golpe con el jugador cerca o agarrándolo.
+- Para comparar: `-ueOldAttackWarning` vuelve a avisar a todos.
+- **Herramientas:**
+  - La auditoría de interfaz pone al jugador a 2,8 m antes de forzar la patada que captura: dentro del margen y fuera del golpe (1,77 m), para que no lo tire antes de las capturas siguientes. Antes la forzaba desde el punto de aparición, a 5,5 m.
+  - `-ueForceAttack` avisa en el HUD solo si el jugador está cerca: sumar `-ueFaceUncle`.
+- **Descartado en el camino:** la primera versión avisaba la sacudida solo a quien lo agarraba. `AttackSignalTests.Attack_WindupAndStrike_AreReadable(Shake)` falló: espera el aviso con el jugador a 1,1 m sin agarrarlo. La prueba tenía razón, porque ese jugador está por agarrarlo. Se cambió la regla, no la prueba.
+
+| Comprobación | Resultado |
+| --- | --- |
+| `UiTests.Hud_AttackWarning_OnlyForPlayersItCanReach` | PASS: patada a 4,5 m sin aviso y con la retícula; a 2,8 m con aviso, que sigue si se aleja a 6 m; sacudida a 4,5 m sin aviso, a 0,9 m con aviso |
+| La misma con `-ueOldAttackWarning` | FAIL, como corresponde: a 4,5 m sale «KICK INCOMING» y se esconde la retícula |
+| PlayMode: estándar y `AttackSignalTests` | PASS 180/180 |
+| Build `Builds/UncleExtraction_S25AQ` (`6f60095`) contra `S25LD`, patada forzada con el jugador en su punto de aparición (a 5,7 m) | PASS: antes «VA A PATEAR» y sin objetivo; ahora sin aviso y con el objetivo. La patada no alcanza en ninguna de las dos. [Antes y ahora](docs/capturas/sesion25/aviso_ataque_alcance.jpg) |
+| Auditoría de interfaz con `S25AQ`: es_UY (15 variantes) y en (`-Quick`, 6) | PASS 21/21. En la captura del aviso, el tío queda de frente, a 2,8 m |
+| Dos procesos en localhost con `S25AQ` (anfitrión con autopiloto, cliente quieto) | PASS: éxito en 25,7 s, 0 excepciones. Tres sacudidas. En el cuadro de los 8 s el cliente ve el aviso; en el de los 6 s, el anfitrión y el tío le pasaban al lado. Los cuadros no se pueden atar a una preparación, así que la evidencia es la prueba |
+| Bots, red y rendimiento | NOT_RUN: cambia solo qué muestra el HUD de cada jugador, con datos que ya se replicaban |
 
 ## Sesión 25 · el detalle del objetivo en dos líneas ya no se monta sobre el título · rama `claude/s25-objetivo-dos-lineas`
 
