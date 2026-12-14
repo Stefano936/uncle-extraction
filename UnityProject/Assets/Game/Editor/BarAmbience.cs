@@ -100,7 +100,9 @@ namespace UncleExtraction.EditorTools
         static Color Aged(Color c, float u, float v, System.Random r)
         {
             float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
-            float k = 0.78f + 0.22f * Mathf.SmoothStep(0f, 0.12f, edge);
+            // sesion 25: con Mathf.SmoothStep(0, 0.12, edge) el factor quedaba en 0,78-0,79 en todo el papel (interpola entre 0 y
+            // 0,12): oscurecia parejo y no habia borde gastado. Ss es el smoothstep de los shaders.
+            float k = 0.78f + 0.22f * Ss(0f, 0.12f, edge);
             k *= 0.9f + 0.1f * P(u * 9f + 3f, v * 9f) - 0.04f * (float)r.NextDouble();
             if (Mathf.Abs(v - 0.5f) < 0.006f) k *= 0.82f;                                        // pliegue
             var yellow = Color.Lerp(c, new Color(0.85f, 0.75f, 0.5f), 0.12f + 0.15f * P(u * 4f, v * 4f + 7f));
