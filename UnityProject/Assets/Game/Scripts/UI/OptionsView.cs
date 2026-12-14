@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -52,6 +53,7 @@ namespace UncleExtraction
             Choice(Root, "settings.grab_mode", new Vector2(620, y - 50 - g), new[] { "settings.grab_hold", "settings.grab_toggle" }, () => draft.grabToggle ? 1 : 0, i => draft.grabToggle = i == 1);
             float ry = y - 110 - g;
             foreach (var id in InputBindings.RemappableIds) { Rebind(Root, id, new Vector2(620, ry)); ry -= 46; }
+            refresh.Add(FitBindings); // despues de los textos de cada fila (la lista se recorre en orden)
             var reset = Ui.Button(Root, "ResetControls", "", new Vector2(0f, 1f), new Vector2(620 + 250, ry - 10), new Vector2(500, 56), () => { InputBindings.ResetAll(); Refresh(); }); // borrador: se guarda con Aplicar
             reset.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 1f);
             refresh.Add(() => reset.GetComponentInChildren<Text>().text = Loc.T("settings.reset_controls"));
@@ -136,11 +138,23 @@ namespace UncleExtraction
             refresh.Add(() => { lab.text = Loc.T("settings.name"); if (!f.isFocused) f.SetTextWithoutNotify(draft.name); });
         }
 
+        // sesion 25: la lista de teclas con un solo tamaño. Cada fila ponia fontSize = FontHud + 1, que el ajuste automatico
+        // ignoraba (usa el maximo del boton: 27, o 40 al 150 %), y al 150 % se achicaban solo las largas («Agarrar izquierda:
+        // [Clic izq.]»). Ahora todas usan el tamaño de la mas larga que entra, desde el del boton: con 21 la lista quedaba chica
+        // al lado de la columna izquierda (revisado en las capturas de la auditoria).
+        readonly List<Text> bindTexts = new List<Text>(); string bindFitFor;
+        void FitBindings()
+        {
+            string all = string.Join("|", bindTexts.Select(t => t ? t.text : ""));
+            if (all == bindFitFor) return;
+            bindFitFor = all; Ui.SameSize(bindTexts, Mathf.RoundToInt(Ui.K(Ui.FontButton)));
+        }
+
         void Rebind(Transform p, string id, Vector2 pos)
         {
             var b = Ui.Button(p, "Bind_" + id, "", new Vector2(0, 1), pos, new Vector2(500, 42), null);
             b.GetComponent<RectTransform>().pivot = new Vector2(0, 1);
-            var t = b.GetComponentInChildren<Text>(); t.fontSize = Ui.FontHud + 1;
+            var t = b.GetComponentInChildren<Text>(); bindTexts.Add(t);
             b.onClick.AddListener(() =>
             {
                 listening?.Dispose();
