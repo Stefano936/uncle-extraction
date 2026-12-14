@@ -49,7 +49,7 @@ Sobre `main` `7bddd3b` (PR #87 fusionada).
 | PlayMode: estándar y `AttackSignalTests` | PASS 180/180 |
 | Build `Builds/UncleExtraction_S25AQ` (`6f60095`) contra `S25LD`, patada forzada con el jugador en su punto de aparición (a 5,7 m) | PASS: antes «VA A PATEAR» y sin objetivo; ahora sin aviso y con el objetivo. La patada no alcanza en ninguna de las dos. [Antes y ahora](docs/capturas/sesion25/aviso_ataque_alcance.jpg) |
 | Auditoría de interfaz con `S25AQ`: es_UY (15 variantes) y en (`-Quick`, 6) | PASS 21/21. En la captura del aviso, el tío queda de frente, a 2,8 m |
-| Dos procesos en localhost con `S25AQ` (anfitrión con autopiloto, cliente quieto) | PASS: éxito en 25,7 s, 0 excepciones. Tres sacudidas. El cliente ve el aviso de la que empezó con el anfitrión y el tío pasándole al lado; no se puede atar cada cuadro a una preparación, así que la prueba es la evidencia |
+| Dos procesos en localhost con `S25AQ` (anfitrión con autopiloto, cliente quieto) | PASS: éxito en 25,7 s, 0 excepciones. Tres sacudidas. En el cuadro de los 8 s el cliente ve el aviso; en el de los 6 s, el anfitrión y el tío le pasaban al lado. Los cuadros no se pueden atar a una preparación, así que la evidencia es la prueba |
 | Bots, red y rendimiento | NOT_RUN: cambia solo qué muestra el HUD de cada jugador, con datos que ya se replicaban |
 
 ## Sesión 25 · el detalle del objetivo en dos líneas ya no se monta sobre el título · rama `claude/s25-objetivo-dos-lineas`
