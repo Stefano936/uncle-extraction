@@ -274,11 +274,8 @@ namespace UncleExtraction.Tests
             for (float t = 0; t < 5f && PlayerControls.Local == null; t += Time.unscaledDeltaTime) yield return null;
             Assert.IsNotNull(PlayerControls.Local);
             var round = Object.FindAnyObjectByType<RoundDirector>();
-            typeof(RoundDirector).GetField("elapsed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-                .SetValue(round, round.TimeLimit - 0.2f);
             var flow = Object.FindAnyObjectByType<GameFlowUI>();
-            for (float t = 0; t < 3f && !flow.ResultsVisible; t += Time.unscaledDeltaTime) yield return null;
-            Assert.IsTrue(flow.ResultsVisible);
+            yield return TimeOutAndWaitForResults(round, flow);
             EventSystem.current.SetSelectedGameObject(GameObject.Find("Snapshot"));
             foreach (var dismiss in new[] { GamepadButton.East, GamepadButton.South })
             {
@@ -292,6 +289,22 @@ namespace UncleExtraction.Tests
             NetSession.LeaveToMenu();
             for (float t = 0; t < 5f && SceneManager.GetActiveScene().name != "Frontend"; t += Time.unscaledDeltaTime) yield return null;
             Assert.AreEqual("Frontend", SceneManager.GetActiveScene().name);
+        }
+
+        /// Sesion 25: adelanta el reloj de la ronda y espera el parte en dos tramos, cada uno con su margen: que la ronda termine
+        /// por tiempo y despues que aparezca el parte (0,4 s reales mas tarde). Con un solo tramo de 3 s, los cuadros lentos
+        /// despues de cargar la escena se comian el margen: una vez se agoto con el TIMEOUT ya registrado y el parte por salir.
+        static IEnumerator TimeOutAndWaitForResults(RoundDirector round, GameFlowUI flow)
+        {
+            typeof(RoundDirector).GetField("elapsed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(round, round.TimeLimit - 0.2f);
+            float t0 = Time.realtimeSinceStartup;
+            for (float t = 0; t < 5f && round.State == RoundState.Running; t += Time.unscaledDeltaTime) yield return null;
+            Assert.AreEqual(RoundState.Timeout, round.State, "la ronda termina por tiempo");
+            float t1 = Time.realtimeSinceStartup;
+            for (float t = 0; t < 3f && !flow.ResultsVisible; t += Time.unscaledDeltaTime) yield return null;
+            Debug.Log($"[Test] fin por tiempo a {t1 - t0:0.00} s; parte {Time.realtimeSinceStartup - t1:0.00} s despues");
+            Assert.IsTrue(flow.ResultsVisible, "el parte aparece despues del fin por tiempo");
         }
 
         static Rect ScreenRect(Transform t)
@@ -316,11 +329,8 @@ namespace UncleExtraction.Tests
                 for (float t = 0; t < 5f && PlayerControls.Local == null; t += Time.unscaledDeltaTime) yield return null;
                 Assert.IsNotNull(PlayerControls.Local);
                 var round = Object.FindAnyObjectByType<RoundDirector>();
-                typeof(RoundDirector).GetField("elapsed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-                    .SetValue(round, round.TimeLimit - 0.2f);
                 var flow = Object.FindAnyObjectByType<GameFlowUI>();
-                for (float t = 0; t < 3f && !flow.ResultsVisible; t += Time.unscaledDeltaTime) yield return null;
-                Assert.IsTrue(flow.ResultsVisible);
+                yield return TimeOutAndWaitForResults(round, flow);
                 yield return null; yield return null; Canvas.ForceUpdateCanvases();
 
                 var panel = GameObject.Find("Results"); Assert.IsNotNull(panel, "panel del parte");
