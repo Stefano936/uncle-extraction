@@ -128,4 +128,52 @@ for k in range(4):
 atlas = np.block([[cells[0], cells[1]], [cells[2], cells[3]]])
 save("s25_puddles.png", np.dstack([np.ones(atlas.shape + (3,)), atlas]))
 save("s25_puddles_spec.png", np.concatenate([np.concatenate(specs[:2], 1), np.concatenate(specs[2:], 1)], 0))
+# ---------- desgaste del piso del salon (atlas 2x2, color y alfa): la baldosa sigue viendose debajo, mas sucia.
+#   0: paso gastado (mugre gris parda con vetas en el sentido de la marcha, que es v);
+#   1: cerveza seca (mancha ambar con el borde mas oscuro, como se seca, y gotas alrededor);
+#   2: marcas de taco y de patas arrastradas (trazos negros cortos y algo curvos);
+#   3: vaso volcado (mancha alargada con lengua y salpicaduras).
+# Va al final: el generador comparte la semilla y asi las texturas de arriba no cambian.
+margin = step(0.485, 0.43, np.maximum(abs(x - 0.5), abs(y - 0.5)))
+streak = np.asarray(Image.fromarray((noise(24, 3) * 255).astype(np.uint8)).resize((N, N // 10)).resize((N, N))) / 255.0
+d = np.sqrt(((x - 0.5) / 0.43) ** 2 + ((y - 0.5) / 0.46) ** 2) + 0.45 * (noise(3, 4) - 0.5)
+a = step(1.0, 0.25, d) * (0.42 + 0.5 * noise(6, 4)) * (0.45 + 0.9 * streak)
+wear = np.dstack([mix(np.full((N, N, 3), [0.12, 0.1, 0.08]), [0.07, 0.065, 0.06], noise(10, 3)), np.clip(a * 0.5, 0, 0.42) * margin])
+
+
+def spill(cx, cy, sx, sy, tongue, drops, col):
+    u = (x - cx) + 0.16 * (noise(3, 3) - 0.5)
+    v = (y - cy) + 0.16 * (noise(3, 3) - 0.5)
+    v = v - tongue * np.clip(-u, 0, None) ** 2 * 3.0 if tongue else v
+    d = np.sqrt((u / sx) ** 2 + (v / sy) ** 2) + 0.5 * (noise(4, 4) - 0.5) + 0.14 * (noise(14, 2) - 0.5)
+    inside = step(1.0, 0.93, d)
+    # el borde se seca mas oscuro, pero no parejo (no es un contorno dibujado), y queda una marea mas adentro
+    rim = np.exp(-((d - 0.96) / 0.035) ** 2) * (0.35 + 0.65 * noise(10, 2)) + np.exp(-((d - 0.72) / 0.03) ** 2) * 0.25 * noise(8, 2)
+    dots = np.zeros((N, N))
+    for _ in range(drops):
+        ang, rad = rng.random() * 6.283, 1.08 + rng.random() * 0.6
+        px, py = cx + np.cos(ang) * sx * rad, cy + np.sin(ang) * sy * rad
+        r0 = 0.006 + rng.random() * 0.016
+        dd = np.sqrt((x - px) ** 2 + (y - py) ** 2)
+        dots = np.maximum(dots, step(r0, r0 * 0.6, dd) * (0.6 + 0.4 * rng.random()))
+    a = inside * 0.22 * (0.55 + 0.9 * noise(16, 2)) + rim * 0.34 + dots * 0.36
+    return np.dstack([np.full((N, N, 3), col), np.clip(a, 0, 0.62) * margin])
+
+
+beer = spill(0.5, 0.5, 0.25, 0.21, 0, 9, [0.29, 0.17, 0.06])
+
+a = np.zeros((N, N))
+for _ in range(22):
+    cx, cy = 0.2 + rng.random() * 0.6, 0.2 + rng.random() * 0.6
+    th, ln, w, bend = rng.random() * 3.1416, 0.05 + rng.random() * 0.16, 0.003 + rng.random() * 0.008, (rng.random() - 0.5) * 6
+    c, s_ = np.cos(th), np.sin(th)
+    along, across = (x - cx) * c + (y - cy) * s_, -(x - cx) * s_ + (y - cy) * c
+    across = across - bend * along ** 2
+    taper = step(ln * 0.5, ln * 0.5 - 0.03, abs(along)) * (0.55 + 0.45 * step(-ln * 0.5, ln * 0.3, along))
+    a = np.maximum(a, np.exp(-(across / w) ** 2) * taper * (0.5 + 0.5 * rng.random()))
+scuff = np.dstack([np.full((N, N, 3), [0.035, 0.032, 0.03]), np.clip(a * (0.55 + 0.45 * noise(20, 2)) * 0.8, 0, 0.8) * margin])
+
+tipped = spill(0.56, 0.5, 0.17, 0.12, 1.2, 16, [0.27, 0.16, 0.06])
+atlas = np.concatenate([np.concatenate([wear, beer], 1), np.concatenate([scuff, tipped], 1)], 0)
+save("s25_floorwear.png", atlas)
 print("listo", os.listdir(OUT))
