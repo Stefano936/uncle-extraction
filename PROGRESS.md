@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `8a285f2`, con las PR #63 a #98 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `a161ac7`, con las PR #63 a #99 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -27,6 +27,23 @@
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · pelo de la tripulación y del barman · rama `claude/s25-pelo`
+
+De cerca, el barman parecía llevar un casco: el pelo engominado (`Hair.Slick`) bajaba hasta las cejas, era mate y tenía el borde dentado sobre la frente, con una raya de luz por el medio. Los cuatro aspectos de la tripulación comparten el mismo casquete (`CrewAvatar.HairCap`), debajo de la gorra, el gorro, el rodete y los rulos.
+
+- **Borde dentado:** el casquete era de 40×12 y su primer anillo quedaba 4 mm adentro del cráneo. El borde visible era el corte contra el cráneo facetado (32×24). Ahora es de 96×16 y el borde se apoya 1,2 mm sobre la piel; el grosor sube en tres filas.
+- **Raya de luz en la frente:** `Shell` cierra la vuelta con columnas duplicadas en q = 0, justo en el medio de la frente, y `RecalculateNormals` no las une. Con `wrap: true` se promedian las normales de la costura. La barba no da la vuelta y no cambia.
+- **Peinado del barman:** la línea del pelo subió de 0,30 a 0,48 y deja ver las cejas. La raya al costado se marca más (0,05 → 0,1) y el material brilla (suavidad 0,62; la tripulación sigue en 0,28). Cada avatar crea sus propios materiales, así que no se mezclan.
+- Todo es de tiempo de ejecución (`Scripts/Gameplay/CrewAvatar.cs`): no hubo que regenerar escenas.
+- **Captura:** `docs/capturas/sesion25/pelo_barman.jpg`.
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| Barman de frente y de costado; caras de gorra y rulos con `-ueCrewShow` | `S25PY` (`f47b212`) contra `S25PX` | Revisadas; borde limpio, sin raya en la frente, cejas a la vista |
+| EditMode | `f47b212` | PASS: 109/110, 0 fallas, 1 omitida (la de siempre) |
+| PlayMode: grupo de siempre, `RouteDressingTests`, `BarmanTests` y `CrewAvatarTests` | `f47b212` | PASS: 212/216, 0 fallas, 4 omitidas |
+| Autopiloto de arrastre `-ueRepeat 13` | `S25PY` | PASS: 14/14 Success, 15,3 a 40,7 s, 0 excepciones |
 
 ## Sesión 25 · afiches y papeles viejos: borde gastado, el de tango lejos de la pilastra, títulos dentro de la lámina · rama `claude/s25-papeles-viejos`
 
