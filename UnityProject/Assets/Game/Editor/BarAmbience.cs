@@ -841,7 +841,8 @@ namespace UncleExtraction.EditorTools
             for (int i = 0; i < pz.Length; i++)
             {
                 B("Poster_Print", g, new Vector3(-hx + 0.064f, 1.85f, pz[i]), new Vector3(0.004f, 0.66f, 0.46f), Mat("Poster_" + i, Color.white, 0.15f, 0f, posters[i]), Quaternion.Euler(0f, 0f, 0f));
-                Text("Poster_Title", g, titles[i], new Vector3(-hx + 0.07f, 2.08f, pz[i]), face, new Color(0.98f, 0.92f, 0.78f), 0.0075f, titleM);
+                // sesion 25: 0,0068 (antes 0,0075): CERVECERIA y GRAN FINAL pasaban un 3 % el ancho de la lamina y montaban el marco
+                Text("Poster_Title", g, titles[i], new Vector3(-hx + 0.07f, 2.08f, pz[i]), face, new Color(0.98f, 0.92f, 0.78f), 0.0068f, titleM);
                 // luz de cuadro: un brillo calido pequeno encima
                 B("Picture_Lamp", g, new Vector3(-hx + 0.09f, 2.3f, pz[i]), new Vector3(0.1f, 0.03f, 0.22f), Mat("Brass", new Color(0.65f, 0.48f, 0.2f), 0.7f, 0.9f));
             }
