@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `adc73e7`, con las PR #63 a #81 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `bb68d5c`, con las PR #63 a #82 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -18,9 +18,30 @@
   - botones y columnas que crecen con `Ui.K`;
   - `PlayerHands.GripSurface` y `VisibleSurface`: la mano visible se apoya en la superficie de los colliders o, fuera de ellos, en la de la malla.
 - **Candidatos siguientes:**
-  - El rótulo del marcador cooperativo pisa el letrero de neón del bar (en el mundo, no en el HUD).
   - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus` falló una vez esperando el parte (3 s); repetida, pasó. Vigilar.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · placa oscura detrás de la marca cooperativa y de los nombres · rama `claude/s25-placa-marca`
+
+Sobre `main` `bb68d5c` (PR #82 fusionada).
+
+- **Antes:** la marca cooperativa («Jugador 1: TÍO 6 m») y los nombres de los compañeros eran texto de color con un contorno fino, sin fondo. Sobre el neón ámbar de la barra («CERVEZA HELADA») y los estantes iluminados, el texto ámbar de la marca se perdía ([antes y ahora](docs/capturas/sesion25/placa_marca.jpg)).
+- **Ahora:**
+  - Cada rótulo lleva detrás una placa oscura translúcida (`CoopMarkers.PlateColor`, alfa 0,68) con el sprite redondeado del riel.
+  - La placa toma el ancho del texto cada vez que el texto cambia; la distancia lo cambia a cada metro.
+- **Prueba:** `RealInputTests.Mark_MiddleClickOnUncle_ShowsOneMarkerThatExpires` ahora también exige que la placa exista, se dibuje detrás del texto, sea oscura y cubra el ancho del texto.
+  - Con los marcadores anteriores falla: «la marca lleva una placa detras del texto. Expected: not null».
+  - Los nombres de los compañeros llevan la misma placa, pero no tienen prueba: aparecen solo con un segundo jugador.
+- **Rama:** se abrió como `claude/s25-vidrio-camioneta`, para revisar las ventanas de la camioneta. Ese candidato se descartó antes de cambiar nada: ya hay sondas de reflexión en la calle, y un vidrio oscuro de noche no es un defecto. La rama se renombró antes de la PR.
+
+| Comprobación | Resultado |
+| --- | --- |
+| PlayMode conjunto habitual | PASS 76/76 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Auditoría de interfaz es_UY (`ui_audit.ps1 -Build UncleExtraction_S25PM`, commit `af9f565`) | PASS 15/15, 0 problemas. Revisado a ojo en la marca al 100 y al 150 %: el rótulo se lee sobre el neón y los estantes |
+| Auditoría de interfaz en (`-Lang en -Quick`, misma build) | PASS 6/6, 0 problemas |
+| Nombres de compañeros con placa en una partida de dos | NOT_RUN: necesita dos procesos; el código es el mismo que el de la marca |
+| Bots, red y rendimiento | NOT_RUN: el cambio es un fondo de los rótulos en pantalla |
 
 ## Sesión 25 · la mano que agarra el cinturón se apoya en la camisa · rama `claude/s25-mano-cinturon`
 
