@@ -112,6 +112,44 @@ namespace UncleExtraction.Tests
 
         /// Sesion 25: los campos de texto (IP, puerto, codigo de sala, nombre) escribian en crema sobre la tecla clara del kit,
         /// cuya cara es del mismo crema: el texto no se veia. Cada campo de cada pagina contrasta al menos 4,5:1 con su fondo.
+        /// Sesion 25: la lista de teclas de Opciones con un solo tamaño de letra, en una linea. Antes cada fila tomaba el maximo
+        /// del boton (40 al 150 %) y el ajuste automatico achicaba solo las largas («Agarrar izquierda: [Clic izq.]»).
+        [UnityTest]
+        public IEnumerator Options_KeyList_SharesOneTextSize()
+        {
+            yield return OpenMenu();
+            var menu = Object.FindAnyObjectByType<FrontendMenu>(); Assert.IsNotNull(menu);
+            var scaler = GameObject.Find("Menu").GetComponent<CanvasScaler>();
+            var mode0 = scaler.uiScaleMode; float factor0 = scaler.scaleFactor, ts0 = Ui.TextScale, gs0 = GameSettings.TextScale; string l0 = Loc.Language;
+            // medidas en unidades del lienzo: con la pantalla chica de las pruebas el redondeo en pixeles taparia diferencias
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize; scaler.scaleFactor = 1f;
+            try
+            {
+                foreach (var (lang, ts) in new[] { ("es_UY", 1f), ("en", 1f), ("es_UY", 1.5f), ("en", 1.5f) })
+                {
+                    Loc.SetLanguage(lang); Ui.TextScale = ts; GameSettings.TextScale = ts;
+                    menu.Show(FrontendMenu.Page.Main); yield return null;
+                    menu.Show(FrontendMenu.Page.Options); yield return null; yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    var rows = Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Where(b => b.name.StartsWith("Bind_") && b.gameObject.activeInHierarchy)
+                        .Select(b => b.transform.Find("Text").GetComponent<Text>()).ToArray();
+                    Assert.AreEqual(InputBindings.RemappableIds.Count(), rows.Length, $"{lang} {ts}: una fila por accion");
+                    string sizes = string.Join(", ", rows.Select(r => $"{r.text}={r.cachedTextGenerator.fontSizeUsedForBestFit}"));
+                    foreach (var r in rows) Assert.AreEqual(1, r.cachedTextGenerator.lineCount, $"{lang} {ts}: «{r.text}» en una linea");
+                    int min = rows.Min(r => r.cachedTextGenerator.fontSizeUsedForBestFit), max = rows.Max(r => r.cachedTextGenerator.fontSizeUsedForBestFit);
+                    Assert.LessOrEqual(max - min, 1, $"{lang} {ts}: un solo tamaño en la lista ({sizes})");
+                    Assert.GreaterOrEqual(min, Mathf.RoundToInt((Ui.FontHud + 1) * ts) * 2 / 3, $"{lang} {ts}: no baja de 2/3 ({sizes})");
+                    Assert.LessOrEqual(max, Mathf.RoundToInt((Ui.FontHud + 1) * ts), $"{lang} {ts}: tamaño de lista, no de boton grande ({sizes})");
+                }
+            }
+            finally
+            {
+                scaler.uiScaleMode = mode0; scaler.scaleFactor = factor0;
+                Ui.TextScale = ts0; GameSettings.TextScale = gs0; Loc.SetLanguage(l0);
+                menu.Show(FrontendMenu.Page.Main);
+            }
+        }
+
         [UnityTest]
         public IEnumerator TextFields_AreReadableOnTheirBackground()
         {
