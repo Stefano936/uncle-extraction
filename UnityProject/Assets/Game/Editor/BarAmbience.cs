@@ -177,6 +177,22 @@ namespace UncleExtraction.EditorTools
             float n = P(u * 12f, v * 12f) * 0.7f + 0.3f * (float)r.NextDouble();
             return Color.Lerp(new Color(0.06f, 0.16f, 0.06f), new Color(0.2f, 0.36f, 0.12f), n);
         }, 108, true);
+        /// Sesion 25: espiga de tweed (diagonales que cambian de sentido en cada franja) con motas de lana; se tine con el color.
+        static Texture2D Tweed() => Gen("amb_tweed", 64, 64, (u, v, r) =>
+        {
+            float band = Mathf.Floor(u * 8f), dir = band % 2f == 0f ? 1f : -1f;
+            float t = Mathf.Repeat(v * 16f + dir * Mathf.Repeat(u * 8f, 1f) * 2f, 1f);
+            float g = (t < 0.5f ? 0.9f : 0.74f) + ((float)r.NextDouble() - 0.5f) * 0.16f + (P(u * 9f, v * 9f) - 0.5f) * 0.12f;
+            return new Color(g, g * 0.98f, g * 0.95f);
+        }, 131, true);
+        /// Bufanda tejida: franjas bordo, crema y mostaza a lo largo, con el punto del tejido marcado.
+        static Texture2D ScarfStripes() => Gen("amb_scarf", 32, 64, (u, v, r) =>
+        {
+            Color c = v < 0.42f ? new Color(0.55f, 0.08f, 0.09f) : v < 0.5f ? new Color(0.9f, 0.84f, 0.7f)
+                : v < 0.62f ? new Color(0.85f, 0.6f, 0.15f) : v < 0.7f ? new Color(0.9f, 0.84f, 0.7f) : new Color(0.55f, 0.08f, 0.09f);
+            float knit = 0.88f + 0.12f * Mathf.Abs(Mathf.Sin(u * Mathf.PI * 8f + Mathf.Floor(v * 32f) * 1.3f)) + ((float)r.NextDouble() - 0.5f) * 0.06f;
+            return c * knit;
+        }, 132, true);
         static Texture2D Bark() => Gen("amb_bark", 32, 64, (u, v, r) =>
         {   // platano de vereda: corteza moteada clara y oscura
             float n = P(u * 6f, v * 3f); float g = n > 0.55f ? 0.55f : 0.34f;
@@ -234,8 +250,9 @@ namespace UncleExtraction.EditorTools
             var m = new Mesh(); m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetTriangles(tri, 0); return SaveMesh(m, "party_hat");
         }
         /// Tubo a lo largo de una polilinea (serpentinas, hilos, cables). Radio constante.
-        static Mesh Tube(string name, IList<Vector3> pts, float radius, int sides = 6)
+        static Mesh Tube(string name, IList<Vector3> pts, float radius, int sides = 6, float radiusEnd = -1f)
         {
+            if (radiusEnd < 0f) radiusEnd = radius;
             var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
             Vector3 prevSide = Vector3.right;
             for (int i = 0; i < pts.Count; i++)
@@ -247,7 +264,7 @@ namespace UncleExtraction.EditorTools
                 for (int s = 0; s <= sides; s++)
                 {
                     float a = s * Mathf.PI * 2f / sides; var d = side * Mathf.Cos(a) + up * Mathf.Sin(a);
-                    v.Add(pts[i] + d * radius); n.Add(d); uv.Add(new Vector2(s / (float)sides, i / (float)(pts.Count - 1)));
+                    v.Add(pts[i] + d * Mathf.Lerp(radius, radiusEnd, i / (float)(pts.Count - 1))); n.Add(d); uv.Add(new Vector2(s / (float)sides, i / (float)(pts.Count - 1)));
                 }
                 if (i < pts.Count - 1)
                     for (int s = 0; s < sides; s++)
@@ -257,6 +274,45 @@ namespace UncleExtraction.EditorTools
                     }
             }
             var m = new Mesh(); m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetTriangles(tri, 0); return SaveMesh(m, name);
+        }
+        /// Sesion 25: prenda colgada de un gancho (sobretodo, piloto, bufanda). Secciones de superelipse que bajan desde el
+        /// cuello: origen en el gancho, cuelga hacia -y, ancho en x, espesor en z (+z es el frente). rings: (y, medio ancho,
+        /// medio espesor, corrimiento en z; el cuello va hacia atras, contra el gancho). crease hunde la abertura del frente.
+        /// caps cierra el ruedo y el cuello.
+        static Mesh Garment(string name, IList<(float y, float hw, float hd, float zc)> rings, float crease = 0f, bool caps = true, int seg = 24)
+        {
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
+            float len = 0f;
+            for (int i = 0; i < rings.Count; i++)
+            {
+                var (y, hw, hd, zc) = rings[i]; if (i > 0) len += Mathf.Abs(y - rings[i - 1].y);
+                for (int k = 0; k <= seg; k++)
+                {
+                    float a = k * Mathf.PI * 2f / seg, c = Mathf.Cos(a), sn = Mathf.Sin(a);
+                    float px = Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), 2f / 2.6f), pz = Mathf.Sign(sn) * Mathf.Pow(Mathf.Abs(sn), 2f / 2.6f);
+                    float dip = i > 1 ? crease * Mathf.Exp(-px * px * 60f) * Mathf.Max(0f, pz) : 0f;
+                    v.Add(new Vector3(px * hw, y, zc + pz * hd - dip)); uv.Add(new Vector2(k / (float)seg * 2f, len * 2f));
+                }
+            }
+            for (int i = 0; i < rings.Count - 1; i++)
+                for (int k = 0; k < seg; k++) { int a0 = i * (seg + 1) + k, b0 = a0 + seg + 1; tri.AddRange(new[] { a0, a0 + 1, b0, a0 + 1, b0 + 1, b0 }); }
+            // orientacion: la primera cara del costado (+x) debe mirar hacia afuera
+            var f = Vector3.Cross(v[1] - v[0], v[seg + 1] - v[0]);
+            bool flip = f.x < 0f;
+            if (caps)
+                foreach (int ring in new[] { 0, rings.Count - 1 })
+                {
+                    int b = v.Count; var (y, _, _, zc) = rings[ring]; v.Add(new Vector3(0f, y, zc)); uv.Add(new Vector2(0.5f, 0.5f));
+                    for (int k = 0; k <= seg; k++) { v.Add(v[ring * (seg + 1) + k]); uv.Add(uv[ring * (seg + 1) + k]); }
+                    bool up = ring == 0;
+                    for (int k = 0; k < seg; k++) tri.AddRange(up ? new[] { b, b + 1 + k + 1, b + 1 + k } : new[] { b, b + 1 + k, b + 1 + k + 1 });
+                }
+            if (flip) for (int i = 0; i < tri.Count; i += 3) (tri[i + 1], tri[i + 2]) = (tri[i + 2], tri[i + 1]);
+            var m = new Mesh(); m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(tri, 0); m.RecalculateNormals();
+            // costura: los dos vertices repetidos de cada anillo comparten normal (sin raya de luz en el costado)
+            var n = new List<Vector3>(); m.GetNormals(n);
+            for (int i = 0; i < rings.Count; i++) { int a0 = i * (seg + 1), a1 = a0 + seg; var avg = (n[a0] + n[a1]).normalized; n[a0] = avg; n[a1] = avg; }
+            m.SetNormals(n); m.RecalculateTangents(); return SaveMesh(m, name);
         }
         /// Muchos cuadraditos planos (papel picado): una malla por color para no multiplicar los dibujos.
         static Mesh Flakes(string name, IList<(Vector3 p, float yaw, float size)> flakes)
@@ -476,18 +532,68 @@ namespace UncleExtraction.EditorTools
             }
 
             // ---- perchero con sacos (esquina del frente izquierda) y planta (esquina del frente derecha)
-            {
+            {   // sesion 25: perchero torneado con patas y ganchos curvos, un sobretodo de tweed, un piloto, una bufanda a rayas,
+                // sombrero con cinta y un paraguas cerrado (antes: dos ovalos y cilindros sueltos)
                 var c = Group("Coat_Rack", g); var p = new Vector3(-hx + 0.45f, 0f, doorZ + 0.5f);
-                Cyl("Pole", c, p + Vector3.up * 0.92f, 0.025f, 1.84f, darkWood);
-                foreach (var a in new[] { 0f, 120f, 240f }) B("Foot", c, p + Quaternion.Euler(0, a, 0) * new Vector3(0.18f, 0.03f, 0f), new Vector3(0.38f, 0.04f, 0.05f), darkWood, Quaternion.Euler(0, a, 0));
-                var coatA = Mat("Coat_Brown", new Color(0.3f, 0.2f, 0.12f), 0.15f); var coatB = Mat("Coat_Green", new Color(0.12f, 0.18f, 0.14f), 0.15f);
-                var cA = Ball("Coat", c, p + new Vector3(0.12f, 1.38f, 0.05f), new Vector3(0.38f, 0.75f, 0.2f), coatA, Quaternion.Euler(0, 20, -6)); cA.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.On;
-                Ball("Coat", c, p + new Vector3(-0.08f, 1.42f, 0.1f), new Vector3(0.34f, 0.62f, 0.2f), coatB, Quaternion.Euler(0, -40, 5));
-                Cyl("Hat_Brim", c, p + new Vector3(0f, 1.86f, 0f), 0.17f, 0.015f, Mat("Felt_Grey", new Color(0.2f, 0.2f, 0.21f), 0.1f));
-                Cyl("Hat_Crown", c, p + new Vector3(0f, 1.92f, 0f), 0.1f, 0.1f, Mat("Felt_Grey", new Color(0.2f, 0.2f, 0.21f), 0.1f));
-                // un paraguero con un paraguas
-                Cyl("Umbrella_Stand", c, p + new Vector3(0.35f, 0.25f, 0.2f), 0.11f, 0.5f, Mat("Brass", new Color(0.65f, 0.48f, 0.2f), 0.7f, 0.9f));
-                Cyl("Umbrella", c, p + new Vector3(0.36f, 0.55f, 0.2f), 0.035f, 0.8f, Mat("Umbrella_Black", new Color(0.03f, 0.03f, 0.04f), 0.4f), Quaternion.Euler(0, 0, 8));
+                var brass = Mat("Brass", new Color(0.65f, 0.48f, 0.2f), 0.7f, 0.9f);
+                Cyl("Pole", c, p + Vector3.up * 0.95f, 0.022f, 1.78f, darkWood);
+                Cyl("Pole_Base_Turn", c, p + Vector3.up * 0.17f, 0.036f, 0.14f, darkWood);
+                Ball("Pole_Base_Bead", c, p + Vector3.up * 0.26f, new Vector3(0.06f, 0.04f, 0.06f), darkWood);
+                Cyl("Pole_Collar", c, p + Vector3.up * 1.62f, 0.032f, 0.05f, darkWood);
+                Ball("Pole_Knob", c, p + Vector3.up * 1.87f, new Vector3(0.065f, 0.075f, 0.065f), darkWood);
+                // tres patas curvas que bajan del pie torneado al piso
+                var foot = Tube("coat_rack_foot", new[] { new Vector3(0f, 0.2f, 0.02f), new Vector3(0f, 0.13f, 0.12f), new Vector3(0f, 0.06f, 0.22f), new Vector3(0f, 0.025f, 0.3f), new Vector3(0f, 0.02f, 0.33f) }, 0.02f, 8, 0.014f);
+                foreach (var a in new[] { 15f, 135f, 255f }) MeshObj("Foot", c, foot, darkWood, p, Quaternion.Euler(0f, a, 0f), Vector3.one, true);
+                // seis ganchos de bronce en J; tres llevan ropa: el sobretodo (30), el piloto (150) y la bufanda (270)
+                var hook = Tube("coat_rack_hook", new[] { new Vector3(0f, -0.03f, 0.02f), new Vector3(0f, -0.02f, 0.08f), new Vector3(0f, 0.0f, 0.12f), new Vector3(0f, 0.035f, 0.135f), new Vector3(0f, 0.06f, 0.13f) }, 0.007f, 6);
+                for (int i = 0; i < 6; i++) MeshObj("Hook", c, hook, brass, p + Vector3.up * 1.68f, Quaternion.Euler(0f, 30f + i * 60f, 0f), Vector3.one);
+                Transform Hang(string n, Mesh mesh, Material m, float yaw, float y, float outward)
+                {
+                    var q = Quaternion.Euler(0f, yaw, 0f);
+                    return MeshObj(n, c, mesh, m, p + Vector3.up * y + q * Vector3.forward * outward, q, Vector3.one, true).transform;
+                }
+                // sobretodo largo de tweed: cuello hacia atras contra el gancho, mangas caidas al costado, botones y bolsillos
+                var coatA = Mat("Coat_Brown", new Color(0.42f, 0.29f, 0.18f), 0.12f, 0f, Tweed(), new Vector2(3f, 3f));
+                var lining = Mat("Coat_Collar", new Color(0.16f, 0.1f, 0.07f), 0.25f);
+                var overcoat = Hang("Coat", Garment("coat_overcoat", new[] { (0f, 0.055f, 0.035f, -0.06f), (-0.04f, 0.1f, 0.06f, -0.045f), (-0.09f, 0.19f, 0.085f, -0.02f),
+                    (-0.15f, 0.215f, 0.095f, 0f), (-0.35f, 0.205f, 0.1f, 0.005f), (-0.6f, 0.195f, 0.095f, 0f), (-0.85f, 0.212f, 0.085f, -0.005f), (-1f, 0.222f, 0.075f, -0.01f) }, 0.014f), coatA, 30f, 1.72f, 0.21f);
+                MeshObj("Coat_Collar", overcoat, Garment("coat_overcoat_collar", new[] { (0.012f, 0.066f, 0.045f, -0.06f), (-0.04f, 0.115f, 0.072f, -0.045f), (-0.085f, 0.19f, 0.094f, -0.02f) }, 0f, false), lining, overcoat.position, overcoat.rotation, Vector3.one, true);
+                var sleeveA = Tube("coat_overcoat_sleeve", new[] { new Vector3(0f, -0.13f, 0f), new Vector3(0f, -0.3f, 0.02f), new Vector3(0f, -0.48f, 0.035f), new Vector3(0f, -0.64f, 0.045f) }, 0.055f, 10, 0.045f);
+                foreach (var sx in new[] { -1f, 1f })
+                {
+                    MeshObj("Coat_Sleeve", overcoat, sleeveA, coatA, overcoat.TransformPoint(new Vector3(sx * 0.17f, 0f, 0.02f)), overcoat.rotation * Quaternion.Euler(0f, 0f, sx * 3f), Vector3.one, true);
+                    B("Coat_Pocket_Flap", overcoat, overcoat.TransformPoint(new Vector3(sx * 0.11f, -0.58f, 0.1f)), new Vector3(0.12f, 0.035f, 0.012f), coatA, overcoat.rotation);
+                }
+                var button = Mat("Coat_Button", new Color(0.12f, 0.07f, 0.04f), 0.6f);
+                for (int i = 0; i < 4; i++) Ball("Coat_Button", overcoat, overcoat.TransformPoint(new Vector3(0.035f, -0.28f - i * 0.15f, 0.1f)), new Vector3(0.022f, 0.022f, 0.01f), button, overcoat.rotation);
+                // piloto verde encerado, mas corto, con cinturon
+                var coatB = Mat("Coat_Green", new Color(0.2f, 0.27f, 0.2f), 0.42f);
+                var raincoat = Hang("Coat", Garment("coat_raincoat", new[] { (0f, 0.05f, 0.03f, -0.055f), (-0.04f, 0.095f, 0.055f, -0.04f), (-0.09f, 0.18f, 0.08f, -0.018f),
+                    (-0.14f, 0.2f, 0.09f, 0f), (-0.4f, 0.19f, 0.09f, 0.005f), (-0.62f, 0.185f, 0.085f, 0f), (-0.74f, 0.192f, 0.08f, -0.005f) }, 0.01f), coatB, 150f, 1.7f, 0.2f);
+                var sleeveB = Tube("coat_raincoat_sleeve", new[] { new Vector3(0f, -0.12f, 0f), new Vector3(0f, -0.3f, 0.02f), new Vector3(0f, -0.56f, 0.04f) }, 0.052f, 10, 0.044f);
+                foreach (var sx in new[] { -1f, 1f }) MeshObj("Coat_Sleeve", raincoat, sleeveB, coatB, raincoat.TransformPoint(new Vector3(sx * 0.16f, 0f, 0.02f)), raincoat.rotation * Quaternion.Euler(0f, 0f, sx * 3f), Vector3.one, true);
+                MeshObj("Coat_Belt", raincoat, Garment("coat_raincoat_belt", new[] { (-0.42f, 0.196f, 0.096f, 0.005f), (-0.47f, 0.195f, 0.095f, 0.004f) }, 0f, false), Mat("Coat_Belt", new Color(0.13f, 0.17f, 0.12f), 0.35f), raincoat.position, raincoat.rotation, Vector3.one);
+                B("Coat_Buckle", raincoat, raincoat.TransformPoint(new Vector3(0f, -0.445f, 0.097f)), new Vector3(0.05f, 0.045f, 0.008f), brass, raincoat.rotation);
+                // bufanda tejida a rayas, doblada sobre el gancho de la pared: dos puntas de largo distinto
+                var scarfM = Mat("Scarf", Color.white, 0.08f, 0f, ScarfStripes(), new Vector2(1f, 1.6f));
+                var scarf = Hang("Scarf", Garment("scarf_long", new[] { (0f, 0.07f, 0.014f, 0f), (-0.25f, 0.075f, 0.013f, 0.004f), (-0.52f, 0.074f, 0.012f, 0.008f) }), scarfM, 270f, 1.7f, 0.13f);
+                MeshObj("Scarf", scarf, Garment("scarf_short", new[] { (0f, 0.07f, 0.014f, 0f), (-0.2f, 0.075f, 0.013f, 0.003f), (-0.4f, 0.073f, 0.012f, 0.006f) }), scarfM, scarf.TransformPoint(new Vector3(0.02f, 0.005f, -0.03f)), scarf.rotation * Quaternion.Euler(0f, 12f, 0f), Vector3.one, true);
+                Ball("Scarf_Fold", scarf, scarf.TransformPoint(new Vector3(0f, 0.01f, -0.015f)), new Vector3(0.15f, 0.05f, 0.06f), scarfM, scarf.rotation);
+                // sombrero sobre el pomo, apenas ladeado, con cinta
+                var felt = Mat("Felt_Grey", new Color(0.2f, 0.2f, 0.21f), 0.1f); var hq = Quaternion.Euler(7f, 20f, -4f); var hc = p + Vector3.up * 1.905f;
+                Cyl("Hat_Brim", c, hc, 0.165f, 0.012f, felt, hq);
+                Cyl("Hat_Crown", c, hc + hq * new Vector3(0f, 0.055f, 0f), 0.095f, 0.1f, felt, hq);
+                Cyl("Hat_Band", c, hc + hq * new Vector3(0f, 0.022f, 0f), 0.097f, 0.024f, Mat("Hat_Band", new Color(0.3f, 0.07f, 0.06f), 0.3f), hq);
+                Ball("Hat_Top", c, hc + hq * new Vector3(0f, 0.104f, 0f), new Vector3(0.18f, 0.025f, 0.19f), felt, hq);
+                // paraguero de loza con un paraguas cerrado, apenas inclinado
+                var u0 = p + new Vector3(0.35f, 0f, 0.2f);
+                Cyl("Umbrella_Stand", c, u0 + Vector3.up * 0.24f, 0.11f, 0.48f, Mat("Umbrella_Stand_Glaze", new Color(0.1f, 0.2f, 0.17f), 0.75f));
+                Cyl("Umbrella_Stand_Rim", c, u0 + Vector3.up * 0.48f, 0.116f, 0.03f, brass);
+                var uq = Quaternion.Euler(0f, 0f, 8f); var black = Mat("Umbrella_Black", new Color(0.03f, 0.03f, 0.04f), 0.4f);
+                MeshObj("Umbrella", c, Hat(), black, u0 + uq * new Vector3(0f, 0.86f, 0f), uq * Quaternion.Euler(180f, 0f, 0f), new Vector3(0.1f, 0.5f, 0.1f), true);
+                Cyl("Umbrella_Top", c, u0 + uq * new Vector3(0f, 0.86f, 0f), 0.05f, 0.012f, black, uq);
+                Cyl("Umbrella_Strap", c, u0 + uq * new Vector3(0f, 0.7f, 0f), 0.037f, 0.025f, black, uq);
+                MeshObj("Umbrella_Handle", c, Tube("umbrella_handle", new[] { new Vector3(0f, 0.86f, 0f), new Vector3(0f, 0.97f, 0f), new Vector3(0.015f, 1.02f, 0f), new Vector3(0.045f, 1.03f, 0f), new Vector3(0.065f, 1.0f, 0f), new Vector3(0.065f, 0.97f, 0f) }, 0.011f, 8), darkWood, u0, uq, Vector3.one);
                 Solid(c, p + new Vector3(0.1f, 0.9f, 0.05f), new Vector3(0.6f, 1.8f, 0.6f));
 
                 var pl = Group("Plant", g); var q = new Vector3(hx - 0.45f, 0f, doorZ + 0.5f);

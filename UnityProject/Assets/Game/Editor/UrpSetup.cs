@@ -62,9 +62,10 @@ namespace UncleExtraction.EditorTools
                 asset = UniversalRenderPipelineAsset.Create(rendererData);
                 AssetDatabase.CreateAsset(asset, AssetPath);
             }
-            // Calidad pensada para PC con la escala del juego: sombras a 40 m (bar + vereda + camioneta), MSAA 2x.
+            // Calidad pensada para PC con la escala del juego: sombras a 40 m (bar + vereda + camioneta), MSAA 4x (sesion 25:
+            // costo ~0 en el banco; antes el asset decia 4 pero regenerar la escena lo devolvia a 2). Calidad Baja lo apaga.
             asset.shadowDistance = 40f;
-            asset.msaaSampleCount = 2;
+            asset.msaaSampleCount = 4;
             asset.supportsHDR = true;
             // Forward+: el bar usa ~15 luces calidas; sin limite de luces por objeto (con Forward el piso mostraba saltos)
             if (rendererData.renderingMode != RenderingMode.ForwardPlus) { rendererData.renderingMode = RenderingMode.ForwardPlus; EditorUtility.SetDirty(rendererData); }
