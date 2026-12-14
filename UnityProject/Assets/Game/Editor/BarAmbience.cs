@@ -201,7 +201,8 @@ namespace UncleExtraction.EditorTools
             if (Ell(u, v, 0.5f, 0.35f, 0.07f, 0.07f)) c = Skin * 0.9f;                                                 // cuello
             if (Ell(u, v, 0.3f, 0.56f, 0.035f, 0.06f) || Ell(u, v, 0.7f, 0.56f, 0.035f, 0.06f)) c = Skin * 0.88f;       // orejas
             if (Ell(u, v, 0.5f, 0.56f, 0.2f, 0.23f)) c = Skin;                                                         // cara
-            if (Ell(u, v, 0.5f, 0.71f, 0.215f, 0.13f) && v > 0.69f) c = HairDark;                                      // pelo
+            if ((Ell(u, v, 0.5f, 0.7f, 0.215f, 0.12f) && v > 0.66f) || In(u, v, 0.3f, 0.52f, 0.335f, 0.68f) || In(u, v, 0.665f, 0.52f, 0.7f, 0.68f))
+                c = Ell(u, v, 0.5f, 0.7f, 0.215f, 0.12f) && Mathf.Abs(u - 0.41f) < 0.008f && v > 0.72f ? Skin * 0.7f : HairDark; // pelo con raya y patillas
             if (In(u, v, 0.38f, 0.635f, 0.47f, 0.65f) || In(u, v, 0.53f, 0.635f, 0.62f, 0.65f)) c = HairDark;           // cejas
             if (Ell(u, v, 0.43f, 0.6f, 0.022f, 0.015f) || Ell(u, v, 0.57f, 0.6f, 0.022f, 0.015f)) c = HairDark;         // ojos
             if (Ell(u, v, 0.5f, 0.53f, 0.045f, 0.042f)) c = new Color(0.86f, 0.42f, 0.38f);                             // nariz
@@ -853,11 +854,14 @@ namespace UncleExtraction.EditorTools
                 Photo("Karaoke", new Vector2(0.32f, 1.42f), 0.24f, 0.32f, PhotoKaraoke(), lacquer, 0.025f, 0f, 3f);
                 Photo("Clipping", new Vector2(0.95f, 1.68f), 0.26f, 0.34f, PhotoClipping(), black, 0.018f, 0.03f, -2f);
                 // chapa de bronce bajo el equipo y luz de cuadro encima
-                var brassP = Mat("Brass", new Color(0.65f, 0.48f, 0.2f), 0.7f, 0.9f);
-                B("Photo_Plaque", team, new Vector3(-0.55f, 1.33f, backZ - 0.006f), new Vector3(0.26f, 0.05f, 0.008f), brassP);
+                // chapa pintada color bronce (la de metal pulido reflejaba el salon oscuro y se veia gris)
+                B("Photo_Plaque", team, new Vector3(-0.55f, 1.33f, backZ - 0.006f), new Vector3(0.26f, 0.05f, 0.008f), Mat("Plaque_Brass", new Color(0.72f, 0.55f, 0.26f), 0.45f, 0.3f));
                 Text("Photo_Plaque_Text", team, "CAMPEONES 1984", new Vector3(-0.55f, 1.33f, backZ - 0.0115f), Quaternion.identity, new Color(0.12f, 0.08f, 0.04f), 0.0032f, PaintedText("Plaque_Ink", FontBold(), 0.35f));
-                B("Picture_Lamp", f, new Vector3(-0.55f, 2.08f, backZ - 0.06f), new Vector3(0.34f, 0.035f, 0.06f), brassP);
-                B("Picture_Lamp_Arm", f, new Vector3(-0.55f, 2.1f, backZ - 0.03f), new Vector3(0.03f, 0.03f, 0.06f), brassP);
+                // lampara de cuadro: cuerpo de bronce oscuro (el pulido se quemaba bajo el foco) y la boca encendida hacia abajo
+                var bronze = Mat("Bronze_Dark", new Color(0.24f, 0.17f, 0.08f), 0.45f, 0.7f);
+                B("Picture_Lamp", f, new Vector3(-0.55f, 2.08f, backZ - 0.06f), new Vector3(0.34f, 0.035f, 0.06f), bronze);
+                B("Picture_Lamp_Glow", f, new Vector3(-0.55f, 2.061f, backZ - 0.06f), new Vector3(0.3f, 0.004f, 0.03f), Glow("Picture_Lamp_Glow", Tungsten, 2f));
+                B("Picture_Lamp_Arm", f, new Vector3(-0.55f, 2.1f, backZ - 0.03f), new Vector3(0.03f, 0.03f, 0.06f), bronze);
                 L("Photo_Wash", f, LightType.Spot, new Vector3(-0.45f, 2.25f, backZ - 1.1f), Tungsten, 1.1f, 3.5f, new Vector3(-0.45f, 1.62f, backZ), 75f);
             }
 
