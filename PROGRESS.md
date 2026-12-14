@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `e2a8b56`, con las PR #63 a #97 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `8a285f2`, con las PR #63 a #98 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -24,10 +24,23 @@
   - `-ueQuitOnEnd` cierra el juego solo después de que arrancó el autopiloto. Si `-ueAutopilotDelay` es más largo que `-ueRoundTime`, la ronda termina y el proceso queda abierto: en una captura sola, usar una espera más corta que la ronda o cortarlo con `timeout`. No se cambió porque esa misma condición evita que cierre en la sala.
   - **El tío se engancha a veces en el umbral de la puerta del bar** (visto con el autopiloto: en 2 de 26 rondas, varias veces seguidas en la misma ronda; con la regla nueva el bot lo suelta y lo toma de otro lado y la ronda se gana). Mirar si a una persona le pasa igual en la prueba con jugadores; si molesta, revisar el marco y la hoja de la puerta, no al bot.
   - **El farol de la vereda y la mayoría de la escenografía de la calle se atraviesan.** Al probar una cápsula en la columna fallaron las dos variantes de cabeza en la abertura de `StuckRecoveryTests` (ver la sección del farol). Antes de darle colisión a la escenografía, hacer que ese armado busque la ventana de forma robusta, sin aflojar lo que la prueba exige.
-  - **`BarAmbience.Aged` no oscurece los bordes.** Usa `Mathf.SmoothStep(0f, 0.12f, edge)`, que interpola entre 0 y 0,12 y no es el `smoothstep` de los shaders. Por eso los afiches, el recorte y los papeles viejos salen oscurecidos parejo (×0,78–0,79) y sin viñeta. Para arreglarlo, usar `Ss` (está en el mismo archivo) y volver a mirar esos papeles: el centro va a quedar más claro.
 - **Primer arranque: más de 20 s sin ventana (causa medida; arreglo BLOCKED, ver la sección del primer arranque abajo).** Compilar con IL2CPP lo resuelve, pero necesita las herramientas de C++ de Visual Studio (licencia de Microsoft): es decisión de Stefano.
 - **`net_smoke.ps1 -Build <carpeta>`** prueba una build de verificación (`UncleExtraction_S25*`) sin tocar la de referencia. El chequeo previo revisa esa build, y la de desarrollo solo si algún escenario la usa.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · afiches y papeles viejos: borde gastado, el de tango lejos de la pilastra, títulos dentro de la lámina · rama `claude/s25-papeles-viejos`
+
+- **Borde gastado de `Aged`:** usaba `Mathf.SmoothStep(0f, 0.12f, edge)`, que interpola entre 0 y 0,12 y no es el `smoothstep` de los shaders. Los papeles salían oscurecidos parejo (×0,78–0,79), sin borde gastado. Con `Ss` el centro conserva el color y el último 12 % se oscurece. Se ve en los afiches de adentro, los cuatro pegados afuera y el recorte de diario.
+- **Afiche de tango:** su marco (z 5,6; 60 cm de ancho) terminaba justo contra la pilastra de z = 6 y su aplique. Pasó a z 5,4, en `BarDressing` (marco) y `BarAmbience` (lámina, título y luz de cuadro). Ahora deja 20 cm, igual que el de la final contra la pilastra de z = 3.
+- **Títulos de los afiches:** «CERVECERÍA» y «GRAN FINAL» pasaban un 3 % el ancho de la lámina y montaban el marco. Bajaron de 0,0075 a 0,0068.
+- **Captura:** `docs/capturas/sesion25/afiches.jpg`.
+
+| Verificación | Build / commit | Resultado |
+| --- | --- | --- |
+| Afiches de frente, muro izquierdo, afiches de la calle y recorte | `S25AG` (`06a8e2a`), `S25PW` (`410d5ea`), `S25PX` (`2aa313a`); antes con `S25VA` | Revisados; títulos dentro de la lámina y afiche separado de la pilastra |
+| EditMode | `2aa313a` | PASS: 109/110, 0 fallas, 1 omitida (la de siempre) |
+| PlayMode: menú, interfaz, flujo, sesión 17, entrada real, guía, avisos, autopiloto en solitario y `RouteDressingTests` | `2aa313a` | PASS: 206/210, 0 fallas, 4 omitidas |
+| Autopiloto de arrastre `-ueRepeat 13` | `S25PX` | PASS: 14/14 Success, 18,8 a 49,0 s, 0 excepciones |
 
 ## Sesión 25 · las ventanas del frente muestran la calle · rama `claude/s25-ventanas`
 
