@@ -29,11 +29,23 @@ namespace UncleExtraction.Tests
         [Test] public void DisconnectReason_FromTheHost_IsKept()
         {
             foreach (var k in new[] { "error.full", "error.version", "error.already_started" })
+            {
                 Assert.AreEqual(k, NetSession.DisconnectKey(k));
+                Assert.AreEqual(k, NetSession.DisconnectKey(k, false), "el rechazo llega antes de entrar: se mantiene");
+            }
+        }
+        /// Sesion 25: unirse a una IP donde no hay partida terminaba en «El anfitrion salio». Si nunca entro, no se pudo conectar.
+        [Test] public void DisconnectReason_BeforeEverConnecting_IsCouldNotConnect()
+        {
+            const string ngo = "[Disconnect Event][Client-0][TransportClientId-0][MaxConnectionAttempts] Connection closed due to maximum connection attempts reached.";
+            Assert.AreEqual("error.connect_failed", NetSession.DisconnectKey(ngo, false), "red local");
+            Assert.AreEqual("error.timeout", NetSession.DisconnectKey(ngo, false, true), "por internet: no hay direccion que revisar");
+            Assert.AreEqual("error.host_left", NetSession.DisconnectKey(ngo, true), "ya estaba adentro: el anfitrion salio");
         }
         [Test] public void Reasons_AreLocalized()
         {
-            foreach (var k in new[] { "error.full", "error.version", "error.already_started", "error.host_left" })
+            foreach (var k in new[] { "error.full", "error.version", "error.already_started", "error.host_left", "error.timeout",
+                                      "error.connect_failed", "error.connect_failed_detail", "error.host_port", "error.host_port_detail" })
                 Assert.IsTrue(Loc.Has(k), $"falta la clave {k} en el catalogo");
         }
     }

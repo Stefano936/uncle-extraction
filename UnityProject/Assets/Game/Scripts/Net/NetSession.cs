@@ -41,6 +41,9 @@ namespace UncleExtraction
         public static int SimDelayMs, SimJitterMs, SimLossPct;
         const ushort SoloPortBase = 7790;
         public const int DisconnectTimeoutMs = 10000;
+        /// Sesion 25: intentos de conexion del invitado, uno por segundo. Con el valor de UTP (60) unirse a una IP donde no hay
+        /// partida dejaba «Conectando...» un minuto. En red local la conexion tarda milisegundos y por Relay menos de un segundo.
+        public const int ConnectAttempts = 15;
 
         void Awake() { Instance = this; ParseArgsOnce(); }
 
@@ -50,7 +53,7 @@ namespace UncleExtraction
         static void ResetSessionStatics()
         {
             Mode = NetMode.Solo; Address = "127.0.0.1"; ListenAddress = "0.0.0.0"; Online = false; JoinCode = ""; RelayRegion = "";
-            StatusMessage = ""; StatusUntil = 0f; argsParsed = false; NetAuth.Frozen = false; ReturningToMenu = false;
+            StatusMessage = ""; StatusUntil = 0f; argsParsed = false; NetAuth.Frozen = false; ReturningToMenu = false; ConnectedOnce = false;
         }
         void OnDestroy() { if (Instance == this) Instance = null; }
 
@@ -114,6 +117,7 @@ namespace UncleExtraction
                 // Caida brusca del anfitrion: con el valor por defecto (30 s) el invitado quedaba congelado 30 s antes de ver
                 // el motivo (medido: 30,1 s). 10 s sigue tolerando cortes breves con Relay o Wi-Fi.
                 utp.DisconnectTimeoutMS = DisconnectTimeoutMs;
+                utp.MaxConnectAttempts = ConnectAttempts;
                 nm = go.AddComponent<NetworkManager>();
                 nm.NetworkConfig = new NetworkConfig
                 {
@@ -128,7 +132,11 @@ namespace UncleExtraction
                 nm.ConnectionApprovalCallback = Approve;
                 nm.OnClientDisconnectCallback += OnClientDisconnect;
                 nm.OnClientStopped += OnClientStopped;
-                nm.OnClientConnectedCallback += id => { if (nm.IsServer && id != NetworkManager.ServerClientId) Say($"Se unio el jugador {id + 1}"); };
+                nm.OnClientConnectedCallback += id =>
+                {
+                    if (nm.IsServer) { if (id != NetworkManager.ServerClientId) Say($"Se unio el jugador {id + 1}"); }
+                    else if (id == nm.LocalClientId) ConnectedOnce = true;
+                };
             }
             return nm;
         }
@@ -169,17 +177,24 @@ namespace UncleExtraction
                 NetAuth.Frozen = true;
                 string raw = nm.DisconnectReason;
                 if (!string.IsNullOrEmpty(raw)) Debug.Log("[Net] motivo del transporte: " + raw);
-                Say(DisconnectKey(raw), 10f); // clave localizada: el menu la traduce
+                Say(DisconnectKey(raw, ConnectedOnce, Online), 10f); // clave localizada: el menu la traduce
             }
         }
+
+        /// El invitado llego a entrar a la partida de este intento (el anfitrion lo admitio). Si se corta antes, no «salio el
+        /// anfitrion»: no se pudo conectar.
+        public static bool ConnectedOnce { get; private set; }
 
         /// Clave del motivo para el menu (sesion 25): la que mando el anfitrion al rechazar («error.full», «error.version»...)
         /// o, si no hay ninguna, «error.host_left». Cuando el anfitrion cierra, NGO llena DisconnectReason con su propio
         /// diagnostico en ingles («[Disconnect Event][Client-1][TransportClientId-...][ClosedByRemote] Connection was closed by
         /// remote endpoint.»). Como no es una clave, iba tal cual a la linea de estado del menu, en rojo y sin traducir, en
         /// lugar del dialogo «El anfitrion salio». El diagnostico queda en el registro.
-        public static string DisconnectKey(string reason) =>
-            !string.IsNullOrEmpty(reason) && reason.StartsWith("error.") && reason.IndexOf(' ') < 0 ? reason : "error.host_left";
+        /// Si el invitado nunca llego a entrar (nadie respondio en esa direccion, o Relay no completo la conexion), decia igual
+        /// «El anfitrion salio» despues de un minuto: ahora «error.connect_failed» en red local y «error.timeout» por internet.
+        public static string DisconnectKey(string reason, bool connected = true, bool online = false) =>
+            !string.IsNullOrEmpty(reason) && reason.StartsWith("error.") && reason.IndexOf(' ') < 0 ? reason
+            : connected ? "error.host_left" : online ? "error.timeout" : "error.connect_failed";
 
         static void OnClientStopped(bool wasHost)
         {
@@ -202,13 +217,14 @@ namespace UncleExtraction
         /// texto. GameFlowUI muestra mientras tanto «El anfitrion salio · Volviendo al menu...» con un boton para no esperar.
         public static bool ReturningToMenu { get; private set; }
         /// Motivo de la vuelta, con la misma clave que despues muestra el menu: el que dio el anfitrion al rechazarlo
-        /// (OnClientDisconnect lo deja en la linea de estado antes de que NGO cierre el cliente) o «error.host_left».
+        /// (OnClientDisconnect lo deja en la linea de estado antes de que NGO cierre el cliente), «error.host_left» o, si nunca
+        /// llego a entrar, que no se pudo conectar.
         public static string ReturnReason
         {
             get
             {
                 string m = Time.unscaledTime < StatusUntil ? StatusMessage ?? "" : "";
-                return m.Split('|')[0].StartsWith("error.") ? m : "error.host_left";
+                return m.Split('|')[0].StartsWith("error.") ? m : DisconnectKey("", ConnectedOnce, Online);
             }
         }
 
@@ -255,9 +271,14 @@ namespace UncleExtraction
         }
 
         /// Fallo de internet: no se cae a jugar solo en silencio; vuelve al menu con el motivo (UI_SPEC: error.*).
-        static void OnlineFailed(string reason)
+        static void OnlineFailed(string reason) => StartFailed(reason, "internet no disponible");
+
+        /// Sesion 25: tampoco en red local. Si el puerto ya estaba en uso (otra partida abierta en la misma PC), el anfitrion
+        /// pasaba a jugar solo sin decirlo: el aviso «No se pudo iniciar Host» salia solo en el HUD de depuracion, y sus amigos
+        /// no podian entrar sin que supiera por que.
+        static void StartFailed(string reason, string what)
         {
-            Debug.Log($"[Net] internet no disponible: {reason}");
+            Debug.Log($"[Net] {what}: {reason}");
             NetAuth.Frozen = true;
             LeaveToMenu();
             Say(reason, 10f);
@@ -292,7 +313,7 @@ namespace UncleExtraction
                 yield return null;
             }
             var utp = nm.GetComponent<UnityTransport>();
-            Mode = mode; NetAuth.Frozen = false;
+            Mode = mode; NetAuth.Frozen = false; ConnectedOnce = false;
             int attempt = ++Attempt;
             bool ok = false;
             switch (mode)
@@ -344,11 +365,9 @@ namespace UncleExtraction
             Debug.Log($"[Net] begin {mode} ok={ok} protocol={ProtocolVersion} transporte={(Online ? "relay codigo=" + HideCode(JoinCode, JoinCode) + " region=" + RelayRegion : "directo")}");
             if (ok && (SimDelayMs > 0 || SimLossPct > 0) && mode != NetMode.Solo) ApplyNetSim(nm);
             if (!ok && Online) { OnlineFailed("error.service"); yield break; }
-            if (!ok)
-            {
-                Say($"No se pudo iniciar {mode}. Jugando solo.");
-                if (mode != NetMode.Solo) yield return Begin(NetMode.Solo);
-            }
+            if (!ok && mode == NetMode.Host) { StartFailed("error.host_port", $"no se pudo abrir el puerto {Port}"); yield break; }
+            if (!ok && mode == NetMode.Client) { StartFailed("error.connect_failed", $"no se pudo iniciar la conexion a {Address}:{Port}"); yield break; }
+            if (!ok) Say("No se pudo iniciar la partida local."); // los diez puertos del modo solo ocupados
         }
     }
 }
