@@ -2,7 +2,7 @@
 
 ## Punto de continuación · sesión 25 (noche del 2026-12-13)
 
-- **`main`:** `33334b8`, con las PR #63 a #80 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
+- **`main`:** `adc73e7`, con las PR #63 a #81 fusionadas; la PR de esta rama es la siguiente. Cada una tiene su sección abajo, con pruebas y capturas.
 - **Build de referencia:** sigue siendo `Builds/UncleExtraction` (0.17.0, `66b7e1c`). Las builds `Builds/UncleExtraction_S25*` son de verificación de cada rama y no la reemplazan. Antes de nombrar una, mirar `Builds/`: `S25E` y `S25G` se reusaron por error.
 - **Método de cada arreglo:**
   1. Prueba PlayMode que falle con el código anterior (se comprueba volviendo a poner el archivo de `main`).
@@ -16,12 +16,35 @@
 - **Ayudantes nuevos:**
   - `Ui.OneLine`, `Ui.FitOneLineSize`, `Ui.SameSize`, `Ui.SetSize` y `Ui.WidthAt`;
   - botones y columnas que crecen con `Ui.K`;
-  - `PlayerHands.GripSurface`: la mano visible se apoya en la superficie.
+  - `PlayerHands.GripSurface` y `VisibleSurface`: la mano visible se apoya en la superficie de los colliders o, fuera de ellos, en la de la malla.
 - **Candidatos siguientes:**
-  - Cinturón: la mano queda dentro de la panza del tío. El punto no está dentro de un collider, sino de la malla visible, que es más ancha que los colliders.
   - El rótulo del marcador cooperativo pisa el letrero de neón del bar (en el mundo, no en el HUD).
   - `MenuNavigationTests.Gamepad_TogglesCaptureView_AndRestoresResultsFocus` falló una vez esperando el parte (3 s); repetida, pasó. Vigilar.
 - **Sigue BLOCKED:** Relay e internet (sin proyecto de Unity Cloud), Steam, prueba en otra PC y grupos.
+
+## Sesión 25 · la mano que agarra el cinturón se apoya en la camisa · rama `claude/s25-mano-cinturon`
+
+Sobre `main` `adc73e7` (PR #81 fusionada).
+
+- **Antes:** el punto del cinturón no queda dentro de ningún collider del tío, porque su malla visible es más ancha que los colliders. `GripSurface` (PR #77) solo saca la mano de los colliders, así que la mano que agarraba el cinturón quedaba hundida en la panza, tapada por la camisa ([antes y ahora](docs/capturas/sesion25/mano_cinturon.jpg)). El cinturón es el agarre principal del tío y esto se ve todo el tiempo.
+- **Ahora:**
+  - Si el punto agarrado no está dentro de ningún collider, la mano busca una sola vez por agarre la primera superficie visible del dueño del punto en la línea hombro → punto (`PlayerHands.VisibleSurface`).
+    - Solo mide renderers cuya caja contiene el punto.
+    - En un cuerpo con piel, mide la malla horneada en ese momento.
+  - Ese parche se guarda como plano en el espacio del punto, para que acompañe al tío. En cada cuadro la mano se apoya en él, a una palma de distancia, igual que con los colliders.
+  - La malla del tío S21 se importa legible (`Kit3DImporter` y el `.meta`); sin eso, en la build no hay vértices que medir. Son 14 248 vértices y se miden una vez por agarre, no por cuadro.
+  - Es solo presentación: el agarre, el alcance y la física siguen en el punto del anfitrión.
+- **Prueba nueva:** `HandGripTests.GrabbingTheBelt_RestsTheHandOnTheShirt_NotInsideTheBelly`.
+  - Es una comprobación independiente: un collider temporal con la misma malla horneada. El rayo de la mano al cinturón tiene que cruzar la camisa a menos de 12 cm.
+  - Ahora la cruza a 0,032 m.
+  - Con las manos anteriores falla: el rayo no la cruza, porque la mano estaba adentro, a 0,013 m del punto.
+
+| Comprobación | Resultado |
+| --- | --- |
+| PlayMode conjunto habitual, `HandGripTests` y `PhysicsLabPlayTests` | PASS 143/143 |
+| Materiales y escena tras PlayMode | 0 reescritos |
+| Recorrido de agarres (`-ueGrabTour`) en `UncleExtraction_S25MC` (commit `dc3ae81`) contra el de la PR #78 | 8/8 Ok, 0 excepciones, 0 avisos de malla no legible. Por imagen: cinturón 18,8 % de píxeles cambiados, hombro 12,8 %, antebrazo y tobillo cerca de 4 % (el vaivén del tío entre corridas, misma pose a ojo); carrito, manija, silla y vaso 0 %. A ojo: la mano del cinturón se ve delante de la panza, con los dedos enganchados hacia abajo; la del hombro, entera sobre la camisa |
+| Auditoría de interfaz, bots, red y rendimiento | NOT_RUN: el cambio es la posición de la mano visible y una medición por agarre. Rendimiento sin medir aparte; la medición recorre los triángulos de la malla una vez por agarre |
 
 ## Sesión 25 · en la sala, el modo y las filas de jugadores no se parten con texto grande · rama `claude/s25-sala-textos`
 
