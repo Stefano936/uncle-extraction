@@ -167,10 +167,19 @@ namespace UncleExtraction
             if (id == nm.LocalClientId)
             {
                 NetAuth.Frozen = true;
-                string reason = string.IsNullOrEmpty(nm.DisconnectReason) ? "error.host_left" : nm.DisconnectReason;
-                Say(reason, 10f); // clave localizada: el menu la traduce
+                string raw = nm.DisconnectReason;
+                if (!string.IsNullOrEmpty(raw)) Debug.Log("[Net] motivo del transporte: " + raw);
+                Say(DisconnectKey(raw), 10f); // clave localizada: el menu la traduce
             }
         }
+
+        /// Clave del motivo para el menu (sesion 25): la que mando el anfitrion al rechazar («error.full», «error.version»...)
+        /// o, si no hay ninguna, «error.host_left». Cuando el anfitrion cierra, NGO llena DisconnectReason con su propio
+        /// diagnostico en ingles («[Disconnect Event][Client-1][TransportClientId-...][ClosedByRemote] Connection was closed by
+        /// remote endpoint.»). Como no es una clave, iba tal cual a la linea de estado del menu, en rojo y sin traducir, en
+        /// lugar del dialogo «El anfitrion salio». El diagnostico queda en el registro.
+        public static string DisconnectKey(string reason) =>
+            !string.IsNullOrEmpty(reason) && reason.StartsWith("error.") && reason.IndexOf(' ') < 0 ? reason : "error.host_left";
 
         static void OnClientStopped(bool wasHost)
         {
