@@ -562,10 +562,15 @@ namespace UncleExtraction.EditorTools
                 var overcoat = Hang("Coat", Garment("coat_overcoat", new[] { (0f, 0.045f, 0.03f, -0.065f), (-0.05f, 0.11f, 0.06f, -0.05f), (-0.12f, 0.175f, 0.08f, -0.025f), (-0.2f, 0.2f, 0.092f, -0.005f),
                     (-0.4f, 0.2f, 0.1f, 0.005f), (-0.62f, 0.195f, 0.096f, 0f), (-0.85f, 0.21f, 0.088f, -0.005f), (-1f, 0.222f, 0.078f, -0.01f) }, 0.014f, true, 40, 7, 0.07f), coatA, 30f, 1.72f, 0.21f);
                 MeshObj("Coat_Collar", overcoat, Garment("coat_overcoat_collar", new[] { (0.005f, 0.058f, 0.042f, -0.065f), (-0.05f, 0.125f, 0.074f, -0.05f), (-0.1f, 0.17f, 0.09f, -0.03f) }, 0f, false), lining, overcoat.position, overcoat.rotation, Vector3.one, true);
-                var sleeveA = Tube("coat_overcoat_sleeve", new[] { new Vector3(0f, -0.12f, 0f), new Vector3(0f, -0.3f, 0.025f), new Vector3(0f, -0.48f, 0.04f), new Vector3(0f, -0.64f, 0.05f) }, 0.06f, 12, 0.05f);
+                void Sleeve(Transform coat, string mesh, Material m, float sx, float w, float bottom)
+                {   // nace dentro del cuerpo, bajo el hombro, y cae por el costado apenas adelante; el puno va cerrado
+                    var pts = new[] { new Vector3(sx * (w - 0.09f), -0.1f, -0.01f), new Vector3(sx * (w - 0.015f), -0.21f, 0.01f), new Vector3(sx * w, -0.42f, 0.035f), new Vector3(sx * (w + 0.008f), bottom, 0.05f) };
+                    MeshObj("Coat_Sleeve", coat, Tube(mesh, pts, 0.056f, 12, 0.048f), m, coat.position, coat.rotation, Vector3.one, true);
+                    Ball("Coat_Cuff", coat, coat.TransformPoint(pts[3]), new Vector3(0.094f, 0.016f, 0.094f), lining, coat.rotation);
+                }
                 foreach (var sx in new[] { -1f, 1f })
                 {
-                    MeshObj("Coat_Sleeve", overcoat, sleeveA, coatA, overcoat.TransformPoint(new Vector3(sx * 0.18f, 0f, 0.02f)), overcoat.rotation * Quaternion.Euler(0f, 0f, sx * 3f), Vector3.one, true);
+                    Sleeve(overcoat, sx < 0f ? "coat_overcoat_sleeve_l" : "coat_overcoat_sleeve_r", coatA, sx, 0.195f, -0.64f);
                     B("Coat_Pocket_Flap", overcoat, overcoat.TransformPoint(new Vector3(sx * 0.1f, -0.6f, 0.097f)), new Vector3(0.1f, 0.028f, 0.006f), lining, overcoat.rotation * Quaternion.Euler(0f, 0f, sx * -4f));
                 }
                 var button = Mat("Coat_Button", new Color(0.12f, 0.07f, 0.04f), 0.6f);
@@ -574,8 +579,7 @@ namespace UncleExtraction.EditorTools
                 var coatB = Mat("Coat_Green", new Color(0.2f, 0.27f, 0.2f), 0.42f);
                 var raincoat = Hang("Coat", Garment("coat_raincoat", new[] { (0f, 0.045f, 0.03f, -0.06f), (-0.05f, 0.105f, 0.055f, -0.045f), (-0.11f, 0.165f, 0.075f, -0.02f),
                     (-0.18f, 0.19f, 0.088f, 0f), (-0.4f, 0.19f, 0.09f, 0.005f), (-0.62f, 0.185f, 0.085f, 0f), (-0.74f, 0.195f, 0.08f, -0.005f) }, 0.01f, true, 40, 6, 0.06f), coatB, 150f, 1.7f, 0.2f);
-                var sleeveB = Tube("coat_raincoat_sleeve", new[] { new Vector3(0f, -0.12f, 0f), new Vector3(0f, -0.3f, 0.02f), new Vector3(0f, -0.56f, 0.04f) }, 0.052f, 10, 0.044f);
-                foreach (var sx in new[] { -1f, 1f }) MeshObj("Coat_Sleeve", raincoat, sleeveB, coatB, raincoat.TransformPoint(new Vector3(sx * 0.17f, 0f, 0.02f)), raincoat.rotation * Quaternion.Euler(0f, 0f, sx * 3f), Vector3.one, true);
+                foreach (var sx in new[] { -1f, 1f }) Sleeve(raincoat, sx < 0f ? "coat_raincoat_sleeve_l" : "coat_raincoat_sleeve_r", coatB, sx, 0.185f, -0.6f);
                 MeshObj("Coat_Belt", raincoat, Garment("coat_raincoat_belt", new[] { (-0.42f, 0.196f, 0.096f, 0.005f), (-0.47f, 0.195f, 0.095f, 0.004f) }, 0f, false), Mat("Coat_Belt", new Color(0.13f, 0.17f, 0.12f), 0.35f), raincoat.position, raincoat.rotation, Vector3.one);
                 B("Coat_Buckle", raincoat, raincoat.TransformPoint(new Vector3(0f, -0.445f, 0.097f)), new Vector3(0.05f, 0.045f, 0.008f), brass, raincoat.rotation);
                 // bufanda tejida a rayas, doblada sobre el gancho de la pared: dos puntas de largo distinto
