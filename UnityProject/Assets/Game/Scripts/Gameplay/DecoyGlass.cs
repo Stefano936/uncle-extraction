@@ -30,7 +30,19 @@ namespace UncleExtraction
         {
             bool held = socket != null && GrabRegistry.OccupancyOf(socket) > 0;
             if (held) Placed = true;
+            if (held && NetAuth.IsServer && !rb.isKinematic) KeepUpright();
             if (held || rb.linearVelocity.sqrMagnitude > 0.04f) stillSince = Time.time;
+        }
+
+        /// Sesion 25: el agarre es un resorte en el punto (el centro del vaso), sin par de giro, asi que el vaso se llevaba con la
+        /// orientacion que tenia: si se habia caido, a lo largo del brazo, con la mano entrando por el fondo. Mientras alguien lo
+        /// sostiene, un par suave lo endereza, como se lleva un vaso (aceleracion angular: no depende de la masa ni de la forma).
+        /// Solo en el anfitrion; al soltarlo sigue la fisica normal. No cambia fuerzas de agarre ni el alcance.
+        public const float UprightK = 60f, UprightC = 10f;
+        void KeepUpright()
+        {
+            Vector3 axis = Vector3.Cross(transform.up, Vector3.up); // largo = seno del angulo con la vertical
+            rb.AddTorque(axis * UprightK - rb.angularVelocity * UprightC, ForceMode.Acceleration);
         }
 
         static readonly RaycastHit[] hits = new RaycastHit[12];

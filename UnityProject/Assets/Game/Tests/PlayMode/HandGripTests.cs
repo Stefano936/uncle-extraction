@@ -108,6 +108,28 @@ namespace UncleExtraction.Tests
             hands.DebugHoldRight = false; hands.ReleaseAll(ReleaseReason.Debug); hands.DebugHoldRight = null;
         }
 
+        /// Sesion 25: el vaso se llevaba con la orientacion que tenia. Caido, quedaba a lo largo del brazo y la mano entraba por
+        /// el fondo. Agarrado de costado y levantado, se endereza en poco mas de un segundo; la mano lo toma por el costado.
+        [UnityTest]
+        public IEnumerator HeldGlass_StandsUpright()
+        {
+            var glass = Object.FindAnyObjectByType<DecoyGlass>(); Assert.IsNotNull(glass);
+            var rb = glass.GetComponent<Rigidbody>();
+            rb.rotation = Quaternion.Euler(0f, 0f, 90f) * rb.rotation; glass.transform.rotation = rb.rotation; rb.angularVelocity = Vector3.zero;
+            yield return new WaitForFixedUpdate();
+            float tilt0 = Vector3.Angle(glass.transform.up, Vector3.up);
+            Assert.Greater(tilt0, 60f, "arranca de costado");
+            yield return GrabWithRight("glass"); // espera 0,8 s agarrado
+            // levantarlo de la mesa, como al llevarlo: apoyado, la mesa no lo deja girar
+            float yaw = player.transform.eulerAngles.y;
+            for (float t = 0f; t < 1.2f; t += Time.deltaTime) { player.SetYawPitch(yaw, 5f); yield return null; }
+            float tilt = Vector3.Angle(glass.transform.up, Vector3.up);
+            Debug.Log($"[Grip] vaso: de {tilt0:0} a {tilt:0} grados con la vertical, agarrado");
+            Assert.AreEqual("glass", hands.HeldSocketId(1), "sigue agarrado");
+            Assert.Less(tilt, 15f, "agarrado, el vaso se endereza");
+            hands.DebugHoldRight = false; hands.ReleaseAll(ReleaseReason.Debug); hands.DebugHoldRight = null;
+        }
+
         /// Desde los ojos del propio jugador el puño de la manga tapaba la mano al agarrar: agarrando, la mano apunta desde el
         /// hombro y la manga se corre hacia atras (la muñeca queda a la vista); al soltar vuelve a la pose de reposo.
         [UnityTest]
