@@ -67,6 +67,27 @@ def till(p, tx):
             p.box(tuple(k), (0.044, 0.012, 0.026), "RS_BottleRed" if col == 0 else "RS_Label", 0.003, rot=r)
 
 
+# ================================================================== TORRE DE CANILLAS (sesion 25)
+# Antes: columna de 16 lados con tapa en cono, picos rectos de 8 lados hacia los clientes y manijas que eran cajas; y una
+# segunda torre igual en x +0,45, encima de la de bronce en T de BarShell.Taps (dos torres y dos rejillas superpuestas).
+# Ahora: base y columna torneadas con cupula, dos picos en cuello de cisne hacia el cantinero (como la de bronce), cuerpo
+# de valvula y manijas torneadas (negra y bordo), y la rejilla de goteo con sus ranuras del lado del cantinero.
+def tap_tower(p, tx, z=0.12):
+    C = "RS_Chrome"
+    p.lathe((tx, 1.08, z), [(0.0, 0.0), (0.062, 0.0), (0.062, 0.008), (0.056, 0.014), (0.046, 0.022), (0.043, 0.04),
+                            (0.043, 0.27), (0.046, 0.28), (0.046, 0.29), (0.04, 0.305), (0.026, 0.318), (0.0, 0.324)], C, seg=28)
+    p.cyl((tx - 0.078, 1.315, z), (tx + 0.078, 1.315, z), 0.021, C, seg=20)             # travesaño que lleva las dos valvulas
+    for dx, hmat in ((-0.055, "RS_Black"), (0.055, "RS_BottleRed")):
+        x = tx + dx; y = 1.315
+        p.cyl((x, y, z), (x, y, z + 0.068), 0.017, C, seg=20)                           # cuerpo de la valvula, sale del travesaño
+        p.tube([(x, y - 0.005, z + 0.06), (x, y - 0.005, z + 0.1), (x, y - 0.045, z + 0.115)], 0.0085, C, corner=0.02, seg=14, n=6)
+        p.lathe((x, y - 0.062, z + 0.115), [(0.0, 0.0), (0.0075, 0.0), (0.0095, 0.012), (0.0085, 0.02), (0.0, 0.02)], C, seg=14)
+        p.lathe((x, y + 0.017, z + 0.05), [(0.0, 0.0), (0.011, 0.0), (0.011, 0.012), (0.008, 0.016)], C, seg=16)   # cuello de la manija
+        p.lathe((x, y + 0.033, z + 0.05), [(0.0, 0.0), (0.009, 0.0), (0.012, 0.04), (0.016, 0.1), (0.018, 0.13),
+                                            (0.015, 0.145), (0.0, 0.15)], hmat, seg=20)
+    p.box((tx, 1.087, z + 0.13), (0.24, 0.014, 0.12), "RS_Steel", 0.004)               # rejilla de goteo
+    for k in range(7): p.box((tx - 0.09 + k * 0.03, 1.0945, z + 0.13), (0.012, 0.002, 0.09), "RS_Black", 0.0)
+
 # ================================================================== BARRA + MUEBLE DEL FONDO (origen: centro de la barra en el piso)
 # Colision de la barra: 4,12 x 1,08 x 0,90 m (x +-2,06; z +-0,45; frente hacia -z). Baranda de anclaje: y 0,95, z -0,49, 4 m.
 # Pared del fondo en z local 1,12 (mundo 9,97). Campana en x 1,7 (mundo 6,2) sobre la tapa: queda libre.
@@ -103,20 +124,16 @@ def counter():
         p.box((x, 0.2, fz - 0.085), (0.025, 0.03, 0.17), B, 0.006)
         p.tube([(x, 0.2, fz - 0.17), (x, 0.03, fz - 0.17)], 0.012, B, seg=8)
         p.lathe((x, 0.0, fz - 0.17), [(0.035, 0.0), (0.035, 0.012), (0, 0.016)], B, seg=12)
-    # sobre la tapa: dos torres de canillas, caja registradora, bandeja de vasos y servilletero (lejos de la campana)
-    for tx in (-0.7, 0.45):
-        p.box((tx, 1.08, 0.12), (0.12, 0.03, 0.12), "RS_Chrome", 0.01)
-        p.cyl((tx, 1.08, 0.12), (tx, 1.36, 0.12), 0.045, "RS_Chrome", seg=16)
-        p.lathe((tx, 1.36, 0.12), [(0.045, 0.0), (0.05, 0.02), (0, 0.035)], "RS_Chrome", seg=16)
-        for dx in (-0.06, 0.06):
-            p.cyl((tx + dx, 1.31, 0.12), (tx + dx, 1.31, 0.05), 0.012, "RS_Chrome", seg=8)
-            p.box((tx + dx, 1.4, 0.06), (0.03, 0.12, 0.025), "RS_Black" if dx < 0 else "RS_BottleRed", 0.008)
-        p.box((tx, 1.085, 0.04), (0.22, 0.01, 0.1), "RS_Steel", 0.004)                  # rejilla de goteo
+    # sobre la tapa: torre de canillas, caja registradora, bandeja de vasos y servilletero (lejos de la campana). La otra
+    # torre es la de bronce en T (BarShell.Taps, x +0,55 de la barra).
+    tap_tower(p, -0.7)
     till(p, -1.6)                                                                      # caja registradora
     p.box((-0.15, 1.09, 0.22), (0.34, 0.02, 0.24), "RS_Black", 0.004)                   # bandeja con vasos
     for i in range(6): p.lathe((-0.27 + (i % 3) * 0.12, 1.1, 0.16 + (i // 3) * 0.12), [(0.03, 0.0), (0.036, 0.11), (0.0, 0.11)], "RS_GlassClear", seg=12)
-    p.box((1.05, 1.13, -0.1), (0.1, 0.09, 0.06), "RS_Chrome", 0.006)                    # servilletero
-    p.box((1.05, 1.14, -0.1), (0.08, 0.08, 0.04), "RS_Paper", 0.0)
+    # servilletero: base y dos placas cromadas con las servilletas paradas entre ellas (antes, una caja con un bloque blanco)
+    p.box((1.05, 1.084, -0.1), (0.15, 0.008, 0.07), "RS_Chrome", 0.003)
+    for dz in (-0.031, 0.031): p.box((1.05, 1.136, -0.1 + dz), (0.14, 0.096, 0.004), "RS_Chrome", 0.0015)
+    p.box((1.05, 1.148, -0.1), (0.13, 0.12, 0.054), "RS_Paper", 0.004)
     # ---- mueble del fondo (contra la pared, z 0,80 .. 1,12): bajo mesada, espejo, estantes de vidrio y botellas
     cz = 0.97
     p.box((0, 0.45, cz), (4.1, 0.9, 0.3), W, 0.01)
@@ -261,7 +278,9 @@ if PREVIEW:
     views = [("counter_front", U(1.2, 1.5, -3.2), U(0, 0.9, 0.2), "bar_counter", 26), ("counter_back", U(-1.0, 1.7, -1.6), U(0, 1.5, 0.95), "bar_counter", 24),
              ("stool", U(0.8, 1.0, -1.0), U(0, 0.45, 0), "bar_stool", 35), ("table", U(1.6, 1.5, -1.8), U(0, 0.5, 0), "bar_table", 30),
              ("stage", U(1.8, 1.6, -3.6), U(0, 0.6, 0), "bar_stage", 26), ("chair", U(0.7, 0.6, -0.9), U(0, 0, 0), "bar_chair", 35),
-             ("pint", U(0.15, 0.08, -0.25), U(0, 0, 0), "bar_pint", 50)]
+             ("pint", U(0.15, 0.08, -0.25), U(0, 0, 0), "bar_pint", 50),
+             ("tap_cliente", U(-0.5, 1.42, -0.4), U(-0.7, 1.27, 0.14), "bar_counter", 50),
+             ("tap_cantinero", U(-0.9, 1.5, 0.75), U(-0.7, 1.25, 0.16), "bar_counter", 50)]
     for name, pos, tgt, show, lens in views:
         for n, o in objs.items(): o.hide_render = n != show
         cam.location = pos; cam.rotation_euler = (tgt - pos).to_track_quat("-Z", "Y").to_euler(); cam.data.lens = lens
