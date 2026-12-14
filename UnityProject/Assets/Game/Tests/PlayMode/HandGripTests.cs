@@ -80,6 +80,34 @@ namespace UncleExtraction.Tests
             hands.ReleaseAll(ReleaseReason.Debug); hands.DebugHoldRight = null;
         }
 
+        /// Sesion 25: el punto de la silla, el vaso y el antebrazo del tio esta dentro de su collider, y la mano visible quedaba
+        /// adentro (la silla la tapaba entera; los dedos salian por el otro lado del vaso). Agarrando, la mano queda afuera del
+        /// collider que contiene el punto y cerca de su superficie. En la manija de la puerta (el punto esta dentro de la hoja,
+        /// de 6 cm) la mano sigue en el punto, como antes: si se apoyara en la hoja quedaria detras del canto.
+        [UnityTest]
+        public IEnumerator Grabbing_RestsTheHandOnTheSurface_NotInsideTheObject()
+        {
+            foreach (var id in new[] { "chair", "glass", "forearm_r" })
+            {
+                yield return GrabWithRight(id);
+                var s = GrabSocket.ById(id); Vector3 hand = hands.HandVisual(1).position;
+                var cols = (s.body ? s.body.GetComponentsInChildren<Collider>() : s.GetComponentsInParent<Collider>())
+                    .Where(c => c.enabled && !c.isTrigger && PlayerHands.HalfThickness(c) >= PlayerHands.GripThinHalf && (c.ClosestPoint(s.Position) - s.Position).sqrMagnitude < 1e-6f).ToList();
+                Assert.IsNotEmpty(cols, $"{id}: el punto esta dentro de un collider grueso del objeto");
+                foreach (var c in cols)
+                {
+                    float gap = Vector3.Distance(c.ClosestPoint(hand), hand);
+                    Debug.Log($"[Grip] {id}: mano a {gap:0.000} m de la superficie de {c.name} (punto a {Vector3.Distance(hand, s.Position):0.000} m)");
+                    Assert.Greater(gap, 0.001f, $"{id}: la mano visible no queda dentro de {c.name} (adentro la distancia es 0)");
+                    Assert.Less(gap, 0.15f, $"{id}: la mano queda contra la superficie de {c.name}");
+                }
+            }
+            yield return GrabWithRight("door_handle");
+            float off = Vector3.Distance(hands.HandVisual(1).position, GrabSocket.ById("door_handle").Position);
+            Assert.Less(off, 0.06f, $"manija: la mano sigue en el punto ({off:0.000} m)");
+            hands.DebugHoldRight = false; hands.ReleaseAll(ReleaseReason.Debug); hands.DebugHoldRight = null;
+        }
+
         /// Desde los ojos del propio jugador el puño de la manga tapaba la mano al agarrar: agarrando, la mano apunta desde el
         /// hombro y la manga se corre hacia atras (la muñeca queda a la vista); al soltar vuelve a la pose de reposo.
         [UnityTest]
