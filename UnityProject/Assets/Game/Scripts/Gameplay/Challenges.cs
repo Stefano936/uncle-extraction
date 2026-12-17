@@ -66,7 +66,16 @@ namespace UncleExtraction
         static void Store(TransportCart cart)
         {
             var rb = cart.GetComponent<Rigidbody>();
-            if (rb) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; rb.isKinematic = true; rb.position = CartStorage; }
+            if (rb)
+            {
+                if (!rb.isKinematic)
+                {
+                    rb.linearVelocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                    rb.isKinematic = true;
+                }
+                rb.position = CartStorage;
+            }
             cart.transform.position = CartStorage; TransportCart.Teleport(cart, CartStorage, cart.transform.rotation);
         }
 

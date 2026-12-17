@@ -17,6 +17,8 @@ namespace UncleExtraction
         readonly TextMesh sign;
         readonly AudioSource ambience;
         Transform moving;
+        Transform[] belt;
+        Material waves;
         Light spot;
         float lastCue;
         bool open;
@@ -292,6 +294,9 @@ namespace UncleExtraction
             var coral = Paint(0xd8402e);
             var sky = Paint(0x361944,.1f,new Color(.43f,.2f,.27f));
             Pattern(sky,false);
+            Grain(sea,true);
+            waves=sea;
+            waves.SetTextureScale("_BaseMap",new Vector2(7,12));
             Box(sea,0,-.73f,5,120,.15f,96);
             for (int i = 0; i < 28; i++)
             {
@@ -487,8 +492,21 @@ namespace UncleExtraction
             Label("CARGA   /   04",0,3.15f,9.45f,.061f);
             Box(black,1,.014f,5.85f,9,.006f,1.5f);
             for(int i=0;i<36;i++) Tube(steel,-3.38f+i*.25f,-.08f,5.85f,.214f,1.38f,0,90);
-            for(int j=0;j<9;j++)
-                foreach (int s in new[]{-1,1}) Shape(cube,glow,new(-3+j,.031f,5.85f+s*.19f),new(.08f,.012f,.57f),Quaternion.Euler(0,s*42,0));
+            belt = new Transform[9];
+            for(int j=0;j<belt.Length;j++)
+            {
+                belt[j]=Node("Belt",new(-3+j,.04f,5.85f));
+                foreach (int s in new[]{-1,1})
+                {
+                    var strip=Node("Direction",Vector3.zero);
+                    strip.SetParent(belt[j],false);
+                    strip.localPosition=new Vector3(0,0,s*.19f);
+                    strip.localScale=new Vector3(.08f,.012f,.57f);
+                    strip.localRotation=Quaternion.Euler(0,s*42,0);
+                    strip.gameObject.AddComponent<MeshFilter>().sharedMesh=cube;
+                    strip.gameObject.AddComponent<MeshRenderer>().sharedMaterial=glow;
+                }
+            }
             foreach (float z in new[]{5.13f,6.57f}) Box(gold,1,.02f,z,9,.01f,.075f);
         }
         void Casino()
@@ -642,7 +660,14 @@ namespace UncleExtraction
         public void Tick(float t)
         {
             ambience.volume=GameSettings.EffectsVolume*.56f;
-            if (Index==1) moving.localRotation=Quaternion.Euler(0,90-85*Sin(t*PI/4),0);
+            if (Index==1)
+            {
+                moving.localRotation=Quaternion.Euler(0,90-85*Sin(t*PI/4),0);
+                if (!GameSettings.ReduceMotion) waves.SetTextureOffset("_BaseMap",new Vector2(.03f*t,.065f*t));
+            }
+            if (Index==3 && !GameSettings.ReduceMotion)
+                for (int i=0;i<belt.Length;i++)
+                    belt[i].position=new Vector3(-3.48f+Repeat(i+.5f-t*1.65f,9),.04f,5.85f);
             if (Index==2)
             {
                 var p=new Vector3(-4.5f+3.1f*Cos(t*PI/5),4.4f,5.85f);

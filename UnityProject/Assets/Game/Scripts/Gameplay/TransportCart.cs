@@ -237,7 +237,7 @@ namespace UncleExtraction
             if (npc) npc.SetKinematic(false);
             if (strap) DestroyImmediate(strap); strap = null; parking = null;
             foreach (var j in GetComponents<ConfigurableJoint>()) DestroyImmediate(j);
-            rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero;
+            if (!rb.isKinematic) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
             rb.position = spawnPos; rb.rotation = spawnRot; transform.SetPositionAndRotation(spawnPos, spawnRot);
             Teleport(this, spawnPos, spawnRot);
         }
