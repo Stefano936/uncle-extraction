@@ -23,17 +23,17 @@ namespace UncleExtraction
         }
 
         public static readonly Night[] Tour = {
-            new("La primera ronda", "First round", "Buscá al tío en la barra.", "Find Uncle at the bar.",
+            new("La última ronda", "Last round", "Tocá la campana de la barra para distraerlo.", "Ring the bar bell to distract Uncle.",
                 ChallengeMode.Standard, Difficulty.Relaxed, 600, 180, new(3.2f,4.6f), new(.3f,1), new(.1f,1,.76f)),
-            new("A puro pulso", "Heavy lifting", "Sin carrito. Tironeá de espaldas.", "No cart. Pull while walking backwards.",
+            new("Muelle del faro", "Lighthouse pier", "Sin carrito. Agachate para resistir el viento.", "No cart. Crouch against the wind.",
                 ChallengeMode.NoCart, Difficulty.Normal, 480, 150, new(4.4f,3.7f), new(1,1), new(1,.52f,.09f)),
-            new("Otra canción", "Encore", "El tío está en el karaoke, a la izquierda.", "Find Uncle at karaoke on the left.",
+            new("Teatro Luna", "Moon Theatre", "A la izquierda. El foco distrae al tío.", "Look left. The spotlight distracts Uncle.",
                 ChallengeMode.Karaoke, Difficulty.Normal, 420, 150, new(-5.5f,5.1f), new(-2.5f,2.5f), new(1,.19f,.62f)),
-            new("El depósito", "Stockroom", "Rodeá los cajones por la izquierda.", "Go left around the crates.",
+            new("Fábrica Sur", "South Works", "La cinta te lleva al paso izquierdo.", "Ride the belt to the left gap.",
                 ChallengeMode.Narrow, Difficulty.Normal, 390, 140, new(-2.6f,4), new(-1.1f,1.5f), new(.18f,.68f,1)),
-            new("Zona VIP", "VIP lounge", "Cruzá los dos pasos en zigzag.", "Weave through both VIP gates.",
-                ChallengeMode.Standard, Difficulty.Hard, 330, 120, new(3.4f,4.4f), new(-1.8f,1.65f), new(1,.77f,.15f)),
-            new("El último bis", "Last call", "Karaoke sin carrito. Cruzá entre los cajones.", "Karaoke without a cart. Slip through the crates.",
+            new("Gran Casino", "Grand Casino", "Pisá la ficha dorada para abrir el atajo.", "Step on the gold chip to open a shortcut.",
+                ChallengeMode.Standard, Difficulty.Hard, 330, 120, new(3.4f,4.4f), new(-2.2f,1.04f), new(1,.77f,.15f)),
+            new("Orbital 06", "Orbital 06", "Buscalo a la izquierda. Los discos azules te aceleran.", "Look left. Blue pads boost your speed.",
                 ChallengeMode.Karaoke, Difficulty.Hard, 270, 100, new(-2.6f,4), new(1.65f,1.5f), new(.67f,.32f,1))
         };
 
@@ -52,7 +52,7 @@ namespace UncleExtraction
         public int Earned { get; private set; }
         public bool HasNext => Index + 1 < Tour.Length;
         public bool SkipCart => Current.mode == ChallengeMode.NoCart || Index == 5;
-        public bool Crates => Current.mode == ChallengeMode.Narrow || Index == 5;
+        public bool Crates => Current.mode == ChallengeMode.Narrow;
         public float Limit => Current.seconds + Seals * 15;
         public string Hint => $"{Name(Index)}  ·  {Seals}/2\n{T(Current.hintEs,Current.hintEn)} " +
             (Seals < 2 ? T("Pasá al tío por los aros (+15 s).", "Pull Uncle through rings (+15 s).")

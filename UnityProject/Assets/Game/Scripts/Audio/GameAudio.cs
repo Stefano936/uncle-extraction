@@ -121,7 +121,7 @@ namespace UncleExtraction
             float wall = Mathf.Lerp(ambLp.cutoffFrequency, ListenerOutside ? 900f : 22000f, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime));
             ambLp.cutoffFrequency = wall;
             amb.volume = (ListenerOutside ? 0.13f : 0.22f) * GameSettings.EffectsVolume; if (live && !amb.isPlaying) amb.Play();
-            Jukebox();
+            if (Venue.Away) amb.volume = 0f; else Jukebox();
             StreetAndVan(live);
             var cart = TransportCart.Instance; if (!cart) return;
             if (!roll)

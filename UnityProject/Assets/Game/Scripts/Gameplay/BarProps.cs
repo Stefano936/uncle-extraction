@@ -34,6 +34,7 @@ namespace UncleExtraction
         {
             if (root) Destroy(root);
             glasses.Clear(); fallen = false;
+            if (Venue.Away) return;
             var L = LevelLayout.Current; if (!L || L.displayName != "The Last Round") return;
             Barman.Ensure(transform); // sesion 25: el barman que reacciona a la campana y a los vasos (solo se ve)
             root = new GameObject("Glass_Tower");

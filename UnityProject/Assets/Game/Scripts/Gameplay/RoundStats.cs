@@ -101,7 +101,7 @@ namespace UncleExtraction
         {
             bool win = round.State == RoundState.Success;
             if (win && lastCloser) { Of(lastCloser).closes++; AddMoment("close", lastCloser); }
-            var r = new Report { round = round.Restarts, win = win, time = round.Elapsed, challenge = round.CurrentChallenge.ToString() };
+            var r = new Report { round = round.Restarts, win = win, time = round.Elapsed, challenge = round.Tour == null ? round.CurrentChallenge.ToString() : "Standard" };
             r.falls = PlayerMotor.All.Where(p => p).Sum(p => p.FallCount);
             r.left = round.TimeLimit > 0f ? round.TimeLimit - round.Elapsed : -1f;
             var npc = NpcBrain.Instance; if (npc) { r.attacks = npc.AttacksStarted; r.hits = npc.HitsLanded; r.cut = npc.Interrupted; }

@@ -123,6 +123,11 @@ namespace UncleExtraction
                 var layout = LevelLayout.Current;
                 spawnPos = layout ? layout.Spawn(OwnerClientId) : transform.position;
                 if (layout) { spawnRot = Quaternion.Euler(0f, layout.playerSpawnYaw, 0f); yaw = layout.playerSpawnYaw; rb.rotation = spawnRot; }
+                if (RoundDirector.Instance && RoundDirector.Instance.Tour?.Current.mode == ChallengeMode.Karaoke)
+                {
+                    yaw = -61f;
+                    rb.rotation = Quaternion.Euler(0,yaw,0);
+                }
                 rb.position = spawnPos; transform.position = spawnPos;
             }
             if (!IsOwner)
@@ -233,6 +238,9 @@ namespace UncleExtraction
             float loadedLimit = Mathf.Lerp(LabBalance.WalkSpeed, LabBalance.LoadedSpeed, SoftLoadBrake ? loadRamp : 1f);
             float speed = crouching ? LabBalance.CrouchSpeed : loaded ? loadedLimit : LabBalance.WalkSpeed;
             Vector3 wish = (Quaternion.Euler(0, yaw, 0) * new Vector3(input.x, 0, input.y)) * speed;
+            var round = RoundDirector.Instance;
+            if (round && round.Tour != null && state == PlayerState.Active && round.State == RoundState.Running)
+                wish = Venue.Motion(round.Tour.Index, rb.position, wish, round.Elapsed, crouching);
             Vector3 v = rb.linearVelocity; Vector3 hv = new Vector3(v.x, 0, v.z);
             bool grounded = IsGrounded();
             float accel = acceleration * (grounded ? 1f : airControl);
@@ -402,7 +410,8 @@ namespace UncleExtraction
             if (crouching) SetCrouch(false);
             rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero;
             rb.position = spawnPos; rb.rotation = spawnRot; transform.SetPositionAndRotation(spawnPos, spawnRot);
-            yaw = spawnRot.eulerAngles.y; pitch = 0f; roll = 0f; DebugMove = null; dodgeBufferedUntil = -1f;
+            yaw = RoundDirector.Instance && RoundDirector.Instance.Tour?.Current.mode == ChallengeMode.Karaoke ? -61f : spawnRot.eulerAngles.y;
+            pitch = 0f; roll = 0f; DebugMove = null; dodgeBufferedUntil = -1f;
             if (IsSpawned && !IsOwner) ResetLookRpc(yaw);
         }
 

@@ -1,6 +1,6 @@
 # Cómo probar UNCLE EXTRACTION (prototipo)
 
-## Campaña de Windows 0.20.0
+## Campaña de Windows 0.21.0
 
 Elegí **Jugar solo → Campaña / Seis noches**. Cada noche tiene dificultad y reloj propios. Podés volver a cualquier noche desbloqueada. Si perdés, reintentá desde el resultado o volvé al menú.
 
@@ -11,12 +11,12 @@ Elegí **Jugar solo → Campaña / Seis noches**. Cada noche tiene dificultad y 
 
 | Noche | Ruta | Reloj inicial | Objetivo |
 | --- | --- | --- | --- |
-| La primera ronda | Barra, dificultad relajada | 10:00 | 3:00 |
-| A puro pulso | Sin carrito | 8:00 | 2:30 |
-| Otra canción | El tío arranca en el karaoke | 7:00 | 2:30 |
-| El depósito | Paso entre cajones | 6:30 | 2:20 |
-| Zona VIP | Dos pasos en zigzag | 5:30 | 2:00 |
-| El último bis | Karaoke, cajones, zona VIP y sin carrito | 4:30 | 1:40 |
+| La última ronda | Bar. Tocá la campana para distraer al tío y soltarlo de la barra. | 10:00 | 3:00 |
+| Muelle del faro | Sin carrito. El viento cambia de dirección cada cuatro segundos. Agachate para resistirlo y esquivá los barriles. | 8:00 | 2:30 |
+| Teatro Luna | Buscá al tío a la izquierda. Aprovechá el foco móvil para distraerlo y salí por el pasillo entre las butacas. | 7:00 | 2:30 |
+| Fábrica Sur | La cinta mueve al jugador hacia la izquierda. Usala para alinear la extracción con el paso entre los cajones. | 6:30 | 2:20 |
+| Gran Casino | Pisá la ficha dorada a la izquierda para bajar la barrera central o tomá el recorrido largo para juntar los dos aros. | 5:30 | 2:00 |
+| Orbital 06 | Sin carrito. Rodeá los reactores y cruzá los discos azules para avanzar un 55 % más rápido sobre ellos. | 4:30 | 1:40 |
 
 ## Abrir
 

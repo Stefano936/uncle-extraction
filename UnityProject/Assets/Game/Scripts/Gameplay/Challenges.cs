@@ -23,7 +23,8 @@ namespace UncleExtraction
         public const float BarricadeZ = 4.0f;
 
         void Awake() { Instance = this; }
-        void OnDestroy() { if (Instance == this) Instance = null; }
+        Venue venue;
+        void OnDestroy() { venue?.Dispose(); if (Instance == this) Instance = null; }
         public void ResetState() { applied = (ChallengeMode)255; }
 
         int appliedRound = -1;
@@ -37,7 +38,10 @@ namespace UncleExtraction
             if (mode != applied || r.Restarts != appliedRound) { Apply(mode); applied = mode; appliedRound = r.Restarts; }
             else if (mode == ChallengeMode.NoCart || r.Tour?.SkipCart == true) KeepStored();
             if (r.Tour != null && r.State == RoundState.Running && NpcBrain.Instance)
+            {
                 r.Tour.Tick(NpcBrain.Instance.transform.position, r.Elapsed);
+                venue?.Tick(r.Elapsed);
+            }
         }
 
         /// Sin carrito: en todos los pares el carrito no se ve, no choca y no se puede agarrar; el anfitrion lo deja guardado.
@@ -110,7 +114,16 @@ namespace UncleExtraction
             // barricada
             var tour = RoundDirector.Instance.Tour;
             if (decor) { decor.SetActive(false); Destroy(decor); }
-            if (tour != null && bar) Dress(tour);
+            if (tour != null && bar)
+            {
+                if (tour.Index > 0 && venue?.Index != tour.Index)
+                {
+                    venue?.Dispose();
+                    venue = new Venue(transform, tour.Index);
+                }
+                venue?.Reset();
+                Dress(tour);
+            }
             if (barricade) { barricade.SetActive(false); Destroy(barricade); barricade = null; }
             if ((mode == ChallengeMode.Narrow || tour?.Crates == true) && bar) barricade = BuildBarricade(tour != null);
             if (L) L.uncleDragPath = mode == ChallengeMode.Narrow && bar ? NarrowDragPath : mode == ChallengeMode.Karaoke && bar ? KaraokeDragPath : stdDragPath;
@@ -178,9 +191,9 @@ namespace UncleExtraction
             if (tour.Index == 4)
             {
                 Gate(4.4f, 3.4f, neon);
-                Gate(1.65f, -1.8f, neon);
+                Gate(1.04f, -2.2f, neon);
             }
-            if (tour.Index == 5) Gate(1.5f, 1.65f, neon);
+
         }
 
         // Two padded partitions with an open 2.4 m lane between them.
@@ -190,7 +203,7 @@ namespace UncleExtraction
             var brass = MatColor("Vip_Brass", new Color(.76f,.48f,.2f), .68f);
             foreach (int side in new[] { -1, 1 })
             {
-                float edge = gap + side * 1.2f;
+                float edge = z < 2 && side > 0 ? 1f : gap + side * 1.2f;
                 float end = side * (side < 0 && z > 4 ? 5.95f : 6.45f);
                 float width = Mathf.Abs(end - edge);
                 float x = (edge + end) / 2;

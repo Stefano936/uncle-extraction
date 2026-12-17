@@ -2,7 +2,7 @@
 
 Juego cooperativo de comedia física en primera persona, de 1 a 4 jugadores: sacar de un bar a un tío controlado por el juego, que se resiste, se aferra, escapa, golpea y empuja, y meterlo en una camioneta. Unity 6.3 LTS, C#, Windows; Steam más adelante.
 
-**Windows 0.20.0 · Protocolo 2**. Entrá en **Jugar solo → Campaña / Seis noches**. Cada noche cambia la ruta, el tiempo o las condiciones de extracción en The Last Round. La campaña guarda el progreso localmente. [Guía y controles](docs/COMO_PROBAR.md)
+**Windows 0.21.0 · Protocolo 2**. Entrá en **Jugar solo → Campaña / Seis noches**. La campaña recorre un bar, un muelle, un teatro, una fábrica, un casino y una estación orbital. Cada lugar tiene sus propias reglas y obstáculos. La campaña guarda el progreso localmente. [Guía y controles](docs/COMO_PROBAR.md)
 
 El proyecto Unity (`UnityProject/`) genera builds de Windows que incluyen:
 - Escenario **The Last Round** (`Bar_LastRound`): bar nocturno con techo, luces cálidas, neones, vereda y calle; tío articulado de 11 cuerpos con ropa y gorro de fiesta; carrito y camioneta con modelos propios sobre la geometría funcional.
