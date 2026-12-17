@@ -73,6 +73,13 @@ namespace UncleExtraction.Tests
         {
             var fill = Object.FindAnyObjectByType<CharacterFill>(); Assert.IsNotNull(fill, "el bar tiene la luz de relleno del tio");
             var lamp = fill.GetComponent<Light>(); var cam = Camera.main;
+            var bounce = cam.transform.Find("Hands_Bounce");
+            Assert.IsNotNull(bounce);
+            var palm = hands.Rig(1).transform.Find("GripPose/Palm").GetComponent<Renderer>();
+            int layer = RenderingLayerMask.NameToRenderingLayer("Manos");
+            Assert.Greater(layer, 0);
+            Assert.AreNotEqual(0u, palm.renderingLayerMask & (1u << layer));
+            Assert.AreEqual(0u, palm.renderingLayerMask & CharacterFill.UncleLayer);
             var rt = new RenderTexture(640, 360, 24); var tex = new Texture2D(640, 360, TextureFormat.RGBA32, false);
             var camData = UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam);
             var idMat = new Material(Shader.Find("Universal Render Pipeline/Unlit")); idMat.SetColor("_BaseColor", Color.magenta);

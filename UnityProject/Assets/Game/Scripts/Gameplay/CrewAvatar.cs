@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace UncleExtraction
 {
@@ -384,12 +385,29 @@ namespace UncleExtraction
         /// Primera persona: las mangas y la piel que ve cada uno son las de su personaje (antes, azul marino para todos).
         void DressOwnArms(Material skin, Material sleeve)
         {
+            int layer = RenderingLayerMask.NameToRenderingLayer("Manos");
+            uint mask = layer > 0 ? 1u << layer : 0u;
+            if (mask != 0u && hands.cam)
+            {
+                // Rebote desde arriba y a la izquierda de la vista, limitado a los brazos propios.
+                var fill = new GameObject("Hands_Bounce").AddComponent<Light>();
+                fill.transform.SetParent(hands.cam.transform, false);
+                fill.transform.localPosition = new Vector3(-0.19f, 0.38f, 0.12f);
+                fill.type = LightType.Point;
+                fill.color = new Color(1f, 0.89f, 0.76f);
+                fill.intensity = 0.16f;
+                fill.range = 1.65f;
+                fill.shadows = LightShadows.None;
+                fill.GetUniversalAdditionalLightData().renderingLayers = mask;
+            }
             for (int h = 0; h < 2; h++)
             {
                 var rig = hands.Rig(h); if (!rig) continue;
                 foreach (var r in rig.GetComponentsInChildren<Renderer>(true))
-                    if (r == rig.Cuff) continue;
-                    else r.sharedMaterial = r.name.StartsWith("Sleeve") ? sleeve : skin;
+                {
+                    r.renderingLayerMask |= mask;
+                    if (r != rig.Cuff) r.sharedMaterial = r.name.StartsWith("Sleeve") ? sleeve : skin;
+                }
             }
         }
         /// Mano relajada de la vitrina (sin PlayerHands): palma, dedos juntos a medio cerrar y pulgar.

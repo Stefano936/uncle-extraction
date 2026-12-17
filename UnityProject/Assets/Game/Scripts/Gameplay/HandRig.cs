@@ -93,12 +93,35 @@ namespace UncleExtraction
             var sr = new GameObject("SleeveRoot").transform; sr.SetParent(pose, false); rig.sleeveRoot = sr;
             var arm = new GameObject("ArmPivot").transform; arm.SetParent(sr, false); arm.localPosition = new Vector3(0, -0.004f, -0.085f);
             arm.localRotation = Quaternion.Euler(-28f, 18f * inner, 0f);
-            Part(PrimitiveType.Capsule, "Sleeve", arm, new Vector3(0, 0, -0.15f), Quaternion.Euler(90, 0, 0), new Vector3(0.095f, 0.14f, 0.088f), fabric);
-            // manga arremangada: rollo de tela mas grueso donde termina, con el mismo jean
-            Part(PrimitiveType.Capsule, "Sleeve_Roll", arm, new Vector3(0, 0, -0.03f), Quaternion.Euler(90, 0, 0), new Vector3(0.112f, 0.028f, 0.104f), fabric);
+            if (!sleeveMesh) sleeveMesh = ToonMesh.Loft("Sleeve", new[]
+            {
+                new Vector4(-0.295f, 0f, 0f, 0f), new Vector4(-0.275f, 0.047f, 0.044f, 0f),
+                new Vector4(-0.19f, 0.051f, 0.048f, 0f), new Vector4(-0.12f, 0.047f, 0.044f, 0.002f),
+                new Vector4(-0.096f, 0.049f, 0.046f, 0.001f), new Vector4(-0.081f, 0.045f, 0.041f, -0.002f),
+                new Vector4(-0.066f, 0.048f, 0.045f, 0f), new Vector4(-0.025f, 0.042f, 0.04f, 0f),
+                new Vector4(-0.022f, 0f, 0f, 0f)
+            }, 24, 3);
+            if (!foldMesh) foldMesh = ToonMesh.Loft("RolledDenim", new[]
+            {
+                new Vector4(-0.059f, 0.044f, 0.042f, 0f), new Vector4(-0.055f, 0.053f, 0.05f, 0f),
+                new Vector4(-0.047f, 0.055f, 0.052f, 0f), new Vector4(-0.041f, 0.052f, 0.049f, 0f),
+                new Vector4(-0.032f, 0.056f, 0.052f, 0.001f), new Vector4(-0.014f, 0.054f, 0.051f, 0f),
+                new Vector4(-0.009f, 0.049f, 0.046f, 0f), new Vector4(-0.008f, 0.032f, 0.03f, 0f)
+            }, 28, 3);
+            Sculpt(arm, "Sleeve", fabric, sleeveMesh);
+            Sculpt(arm, "Sleeve_Roll", fabric, foldMesh);
             rig.cuff = Part(PrimitiveType.Capsule, "Cuff", sr, new Vector3(0, -0.002f, -0.088f), Quaternion.Euler(90, 0, 0), new Vector3(0.104f, 0.03f, 0.096f), sleeve);
             rig.forearm = Part(PrimitiveType.Capsule, "Forearm", pose, new Vector3(0, 0f, -0.06f), Quaternion.Euler(90, 0, 0), new Vector3(0.066f, 0.03f, 0.056f), skin).transform;
-            Part(PrimitiveType.Sphere, "Palm", pose, new Vector3(0, 0, -0.005f), Quaternion.identity, new Vector3(0.088f, 0.034f, 0.1f), skin);
+            if (!palmMesh) palmMesh = ToonMesh.Loft("Palm", new[]
+            {
+                new Vector4(-0.058f, 0f, 0f, 0f), new Vector4(-0.046f, 0.031f, 0.017f, 0f),
+                new Vector4(-0.023f, 0.038f, 0.018f, 0.001f), new Vector4(0.005f, 0.043f, 0.016f, 0f),
+                new Vector4(0.028f, 0.042f, 0.014f, -0.002f), new Vector4(0.04f, 0.038f, 0.011f, -0.003f),
+                new Vector4(0.044f, 0f, 0f, -0.003f)
+            }, 24, 3, 2.5f);
+            Sculpt(pose, "Palm", skin, palmMesh);
+            Part(PrimitiveType.Sphere, "ThumbBase", pose, new Vector3(0.029f * inner, -0.006f, -0.014f),
+                Quaternion.Euler(0f, 23f * inner, 0f), new Vector3(0.032f, 0.03f, 0.055f), skin);
             Part(PrimitiveType.Sphere, "Wrist", pose, new Vector3(0, 0.002f, -0.045f), Quaternion.identity, new Vector3(0.07f, 0.04f, 0.05f), skin);
             // sesion 25: cada dedo en dos falanges que reparten el cierre (antes un palito rigido que giraba entero desde el
             // nudillo: al agarrar parecian varillas, no una mano cerrada) y un nudillo marcado en el dorso
@@ -130,6 +153,19 @@ namespace UncleExtraction
             var tip = new GameObject("Tip").transform; tip.SetParent(pivot, false); tip.localPosition = new Vector3(0, 0, a);
             Part(PrimitiveType.Capsule, "Bone", tip, new Vector3(0, 0, b * 0.5f), Quaternion.Euler(90, 0, 0), new Vector3(r * 0.92f, b * 0.5f + r * 0.12f, r * 0.92f), skin);
             return tip;
+        }
+
+        // Perfiles en metros a lo largo del brazo. Una malla compartida por las dos manos y todos los jugadores.
+        static Mesh palmMesh, sleeveMesh, foldMesh;
+        static void Sculpt(Transform parent, string name, Material material, Mesh mesh)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         static Renderer Part(PrimitiveType type, string name, Transform parent, Vector3 pos, Quaternion rot, Vector3 scale, Material m)
