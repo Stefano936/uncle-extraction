@@ -1,5 +1,23 @@
 # Cómo probar UNCLE EXTRACTION (prototipo)
 
+## Campaña de Windows 0.20.0
+
+Elegí **Jugar solo → Campaña / Seis noches**. Cada noche tiene dificultad y reloj propios. Podés volver a cualquier noche desbloqueada. Si perdés, reintentá desde el resultado o volvé al menú.
+
+- Sacá al tío del bar y cerrá la camioneta para ganar una estrella y abrir la noche siguiente.
+- Hacé pasar al tío por ambos aros de luz para sumar otra estrella. Cada aro da 15 segundos adicionales una sola vez. Podés cruzarlos en cualquier orden.
+- Terminá dentro del tiempo objetivo del selector para la tercera estrella. El tiempo extra de los aros ayuda a sobrevivir, pero el récord usa el tiempo real de la ronda.
+- Se guardan por separado la mejor cantidad de estrellas y el tiempo más rápido de cada noche en esta PC.
+
+| Noche | Ruta | Reloj inicial | Objetivo |
+| --- | --- | --- | --- |
+| La primera ronda | Barra, dificultad relajada | 10:00 | 3:00 |
+| A puro pulso | Sin carrito | 8:00 | 2:30 |
+| Otra canción | El tío arranca en el karaoke | 7:00 | 2:30 |
+| El depósito | Paso entre cajones | 6:30 | 2:20 |
+| Zona VIP | Dos pasos en zigzag | 5:30 | 2:00 |
+| El último bis | Karaoke, cajones, zona VIP y sin carrito | 4:30 | 1:40 |
+
 ## Abrir
 
 1. Doble clic en `UncleExtraction.exe` (en la demo, junto a este archivo). La versión y el protocolo de red están en `VERSION.txt` y abajo a la derecha del menú: **para jugar juntos, todos tienen que tener la misma versión** (si no, el juego lo dice y se puede volver a intentar desde la sala).

@@ -16,7 +16,7 @@ namespace UncleExtraction
         public const string LabArticulatedScene = "PhysicsLab_Articulated"; // laboratorio con el tio articulado (ragdoll reducido)
         public static string SelectedScene = GameScene;
         static bool argsForwarded;
-        public enum Page { Main, Solo, Friends, Lan, HowTo, Options }
+        public enum Page { Main, Solo, Friends, Lan, HowTo, Options, Tour }
         /// Ancho de las tarjetas de «Como jugar»; el panel de controles va a su derecha.
         public const float CardWidth = 900f;
         /// Ancho de la columna de botones, notas y campos. Sesion 25: crece con el texto como la pagina (K(620)); con 560 fijos,
@@ -154,7 +154,7 @@ namespace UncleExtraction
                 return;
             }
             if ((LabInput.Pressed(Act.Pause) || GamepadBack()) && Current != Page.Main && options == null && !InputBindings.Listening && !Typing())
-                Show(Current == Page.Lan ? Page.Friends : Page.Main);
+                Show(Current == Page.Tour ? Page.Solo : Current == Page.Lan ? Page.Friends : Page.Main);
         }
 
         public void Show(Page p)
@@ -239,6 +239,25 @@ namespace UncleExtraction
                     B("button.settings", () => Show(Page.Options));
                     B("button.quit", Application.Quit);
                     break;
+                case Page.Tour:
+                    Note(NightRun.T("SEIS NOCHES   /   Una estrella por salir, otra por los dos aros y otra por batir el tiempo indicado.",
+                        "SIX NIGHTS   /   One star for escaping, one for both rings and one for beating the target time."), 88);
+                    for (int i = 0; i < NightRun.Tour.Length; i++)
+                    {
+                        int index = i;
+                        var night = B("Night_" + i, () => { SelectedScene = GameScene; Play(NetMode.Solo, night: index); }, 60);
+                        night.interactable = NightRun.Open(i);
+                        int best = NightRun.Best(i);
+                        string score = best > 0 ? $"   {NightRun.Stars(i)}/3   " + NightRun.T("Récord ", "Best ") + NightRun.Clock(best) : "";
+                        var stripe = Ui.Rect("Neon", night.transform, new Vector2(0, .22f), new Vector2(0, .78f),
+                            new Vector2(0, .5f), new Vector2(13, 0), new Vector2(5, 0)).gameObject.AddComponent<Image>();
+                        stripe.raycastTarget = false;
+                        stripe.color = night.interactable ? NightRun.Tour[i].neon : Ui.Muted;
+                        night.GetComponentInChildren<Text>().text = NightRun.Name(i) + "   /   " +
+                            (night.interactable ? NightRun.Clock(NightRun.Tour[i].par) + score : NightRun.T("Bloqueada", "Locked"));
+                    }
+                    B("button.back", () => Show(Page.Solo));
+                    break;
                 case Page.Solo:
                 case Page.Friends:
                 case Page.Lan:
@@ -251,6 +270,8 @@ namespace UncleExtraction
                     if (p == Page.Solo)
                     {
                         B("button.start", () => { SelectedScene = GameScene; Play(NetMode.Solo); });
+                        B("Tour", () => Show(Page.Tour)).GetComponentInChildren<Text>().text =
+                            NightRun.T("Campaña   /   Seis noches", "Campaign   /   Six nights");
                         float labH = Ui.TextScale > 1.01f ? Ui.ButtonH : 56; // con texto grande, el alto de un boton comun
                         if (RoundDirector.DiagnosticKeys)
                         {   // laboratorios: herramientas de desarrollo (editor, build de desarrollo o -ueDebug), no del menu normal
@@ -412,10 +433,11 @@ namespace UncleExtraction
             y -= 72; return f;
         }
 
-        void Play(NetMode mode, bool online = false)
+        void Play(NetMode mode, bool online = false, int night = -1)
         {
             if (online && mode == NetMode.Client && RelayConnector.NormalizeCode(codeField ? codeField.text : "") == "")
             { NetSession.Say("error.invalid"); return; } // sin red: el codigo no tiene forma de codigo
+            NightRun.Pending = night;
             NetSession.Mode = mode; NetSession.Online = online;
             if (online && mode == NetMode.Client) NetSession.JoinCode = RelayConnector.NormalizeCode(codeField.text);
             if (mode == NetMode.Client && ipField) NetSession.Address = ipField.text.Trim();

@@ -99,7 +99,8 @@ namespace UncleExtraction
             resDetail = Ui.Label(resultsRoot, "Detail", "", Ui.FontBody, Ui.Muted, TextAnchor.UpperCenter); Inset(resDetail, 40, detailTop, 40, 0);
             resStats = Ui.Label(resultsRoot, "Stats", "", Ui.FontBody, Ui.Text, TextAnchor.UpperLeft); Inset(resStats, 120, statsTop, 120, -retryY - statsTop > 0 ? 0 : 0);
             resStats.rectTransform.offsetMin = new Vector2(120, resultsRoot.sizeDelta.y + retryY + 8);
-            resRetry = Btn(resultsRoot, "Retry", "button.retry_same", retryY, () => { if (NetSession.Mode == NetMode.Solo) round.Restart(); else round.BackToLobby(); }); // en red: vuelve a la sala con confirmacion limpia
+            resRetry = Btn(resultsRoot, "Retry", "button.retry_same", retryY, () => { if (round.Tour != null && round.Tour.HasNext && round.State == RoundState.Success) round.Tour.Advance(round);
+                else if (NetSession.Mode == NetMode.Solo) round.Restart(); else round.BackToLobby(); }); // en red: vuelve a la sala con confirmacion limpia
             resMenu = Btn(resultsRoot, "Menu", "button.back_menu", retryY - 90, () => NetSession.LeaveToMenu());
             // vista limpia para capturas: solo el parte, sin botones ni HUD; cualquier tecla o clic vuelve
             resSnapshot = Ui.Button(resultsRoot, "Snapshot", "", new Vector2(1f, 0f), new Vector2(-SnapshotMargin, SnapshotMargin), new Vector2(Ui.K(210), Ui.K(SnapshotH)), () => CleanView(true)); // abajo a la derecha: no pisa el titulo
@@ -330,6 +331,21 @@ namespace UncleExtraction
             bool host = NetAuth.IsServer;
             resRetry.interactable = host;
             resRetry.GetComponentInChildren<Text>().text = Loc.T(host ? "button.retry_same" : "button.wait_host");
+            var tour = round.Tour;
+            if (tour != null)
+            {
+                if (win && !tour.HasNext)
+                {
+                    int stars = 0;
+                    for (int i = 0; i < NightRun.Tour.Length; i++) stars += NightRun.Stars(i);
+                    resTitle.text = NightRun.T("¡Gira completa!", "Tour complete!") + $"   {stars}/{3 * NightRun.Tour.Length}";
+                }
+                resDetail.text = NightRun.Name(tour.Index) + "   /   " +
+                    (win ? $"{tour.Earned}/3 " + NightRun.T("estrellas", "stars") + "   ·   " + NightRun.T("Récord ", "Best ") + NightRun.Clock(NightRun.Best(tour.Index))
+                         : NightRun.T(tour.Current.hintEs, tour.Current.hintEn));
+                if (win && tour.HasNext) resRetry.GetComponentInChildren<Text>().text =
+                    NightRun.T("Siguiente   /   ", "Next   /   ") + NightRun.Name(tour.Index + 1);
+            }
         }
 
         System.Collections.IEnumerator RestoreResultsFocus()

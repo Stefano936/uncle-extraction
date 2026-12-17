@@ -30,7 +30,7 @@ namespace UncleExtraction
         Color promptPanelColor;
         Image promptBar, promptTrack, attackIcon, fallBar; RectTransform attackBox, promptBox, fallBox, toastBox, subBox; Text subtitle;
         public string SubtitleText => subBox && subBox.gameObject.activeSelf ? subtitle.text : "";
-        float objectiveUntil; ChallengeMode shownChallenge = ChallengeMode.Standard;
+        int shownSeals; float objectiveUntil; ChallengeMode shownChallenge = ChallengeMode.Standard;
         HudProfile shownProfile = (HudProfile)(-1);
         int shownRound = -1;
         bool readyAnnounced, energyLow;
@@ -324,6 +324,12 @@ namespace UncleExtraction
         void UpdateObjective(bool contextual)
         {
             var challenge = round.CurrentChallenge;
+            var tour = round.Tour;
+            if (tour != null && tour.Seals != shownSeals)
+            {
+                shownSeals = tour.Seals;
+                objectiveUntil = Time.time + 4f;
+            }
             if (challenge != shownChallenge)
             {
                 shownChallenge = challenge;
@@ -340,7 +346,7 @@ namespace UncleExtraction
             objective.transform.parent.gameObject.SetActive(show);
             if (!show) return;
             bool close = contextual && readyAnnounced && zone && zone.AllPointsInside;
-            ShowObjectiveDetail(Loc.T(close ? "hud.goal_close" : challenge == ChallengeMode.Standard
+            ShowObjectiveDetail(!close && tour != null ? tour.Hint : Loc.T(close ? "hud.goal_close" : challenge == ChallengeMode.Standard
                 ? "hud.objective_detail" : "challenge.hint_" + challenge.ToString().ToLowerInvariant()));
         }
 

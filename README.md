@@ -2,7 +2,7 @@
 
 Juego cooperativo de comedia física en primera persona, de 1 a 4 jugadores: sacar de un bar a un tío controlado por el juego, que se resiste, se aferra, escapa, golpea y empuja, y meterlo en una camioneta. Unity 6.3 LTS, C#, Windows; Steam más adelante.
 
-**Candidata de Windows para playtest** `54b5246bc9e7f3d793ea6ec9faeb0a1c74840eef`, versión **0.17.0**, protocolo **2**. La build de jugadores está en `UncleExtraction_Demo_54b5246_Windows_x64.zip` con su `.sha256`. Incluye los dos perfiles del HUD, el ajuste de desenganche y los materiales del bar. [Resultados y comprobaciones pendientes](PROGRESS.md)
+**Windows 0.20.0 · Protocolo 2**. Entrá en **Jugar solo → Campaña / Seis noches**. Cada noche cambia la ruta, el tiempo o las condiciones de extracción en The Last Round. La campaña guarda el progreso localmente. [Guía y controles](docs/COMO_PROBAR.md)
 
 El proyecto Unity (`UnityProject/`) genera builds de Windows que incluyen:
 - Escenario **The Last Round** (`Bar_LastRound`): bar nocturno con techo, luces cálidas, neones, vereda y calle; tío articulado de 11 cuerpos con ropa y gorro de fiesta; carrito y camioneta con modelos propios sobre la geometría funcional.

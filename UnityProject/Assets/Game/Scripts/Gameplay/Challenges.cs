@@ -35,7 +35,9 @@ namespace UncleExtraction
             // sesion 17: se vuelve a aplicar en CADA ronda (numero de ronda replicado) y en todos los pares, sin estado guardado
             // que pueda quedar viejo (antes «cartStored» impedia volver a guardar el carrito tras un reinicio en Sin carrito)
             if (mode != applied || r.Restarts != appliedRound) { Apply(mode); applied = mode; appliedRound = r.Restarts; }
-            else if (mode == ChallengeMode.NoCart) KeepStored();
+            else if (mode == ChallengeMode.NoCart || r.Tour?.SkipCart == true) KeepStored();
+            if (r.Tour != null && r.State == RoundState.Running && NpcBrain.Instance)
+                r.Tour.Tick(NpcBrain.Instance.transform.position, r.Elapsed);
         }
 
         /// Sin carrito: en todos los pares el carrito no se ve, no choca y no se puede agarrar; el anfitrion lo deja guardado.
@@ -106,14 +108,17 @@ namespace UncleExtraction
             if (L && stdDragPath == null) { stdDragPath = L.uncleDragPath; stdCartPath = L.cartPullPath; }
             ApplyStart(mode, bar);
             // barricada
-            if (barricade) { Destroy(barricade); barricade = null; }
-            if (mode == ChallengeMode.Narrow && bar) barricade = BuildBarricade();
+            var tour = RoundDirector.Instance.Tour;
+            if (decor) { decor.SetActive(false); Destroy(decor); }
+            if (tour != null && bar) Dress(tour);
+            if (barricade) { barricade.SetActive(false); Destroy(barricade); barricade = null; }
+            if ((mode == ChallengeMode.Narrow || tour?.Crates == true) && bar) barricade = BuildBarricade(tour != null);
             if (L) L.uncleDragPath = mode == ChallengeMode.Narrow && bar ? NarrowDragPath : mode == ChallengeMode.Karaoke && bar ? KaraokeDragPath : stdDragPath;
             // carrito: presente o guardado segun el modo de ESTA ronda
             var cart = TransportCart.Instance;
             if (cart)
             {
-                bool stored = mode == ChallengeMode.NoCart;
+                bool stored = mode == ChallengeMode.NoCart || tour?.SkipCart == true;
                 SetCartPresent(cart, !stored);
                 if (NetAuth.IsServer)
                 {
@@ -129,12 +134,94 @@ namespace UncleExtraction
             Debug.Log($"[Challenge] modo {mode}{((mode == ChallengeMode.Narrow || mode == ChallengeMode.Karaoke) && !bar ? " (solo existe en The Last Round)" : "")}");
         }
 
-        static GameObject BuildBarricade()
+        GameObject decor;
+        void Dress(NightRun tour)
+        {
+            decor = new GameObject("Night_" + (tour.Index + 1));
+            decor.transform.SetParent(transform, false);
+            var neon = MatColor("Route_" + tour.Index, tour.Current.neon, .35f);
+            neon.EnableKeyword("_EMISSION");
+            neon.SetColor("_EmissionColor", tour.Current.neon * 2.2f);
+            for (int i = 0; i < 2; i++)
+            {
+                var p = i == 0 ? tour.Current.first : tour.Current.second;
+                var ring = new GameObject("Bonus_" + i).transform;
+                ring.SetParent(decor.transform, false);
+                ring.position = new Vector3(p.x, .034f, p.y);
+                bool narrow = tour.Crates && i == 0;
+                if (narrow) ring.localScale = Vector3.one * .57f;
+                tour.Place(i, ring);
+                for (int arc = 0; arc < 5; arc++)
+                {
+                    var line = new GameObject("Inlay").AddComponent<LineRenderer>();
+                    line.transform.SetParent(ring, false);
+                    line.transform.localRotation = Quaternion.Euler(90, 0, 0);
+                    line.alignment = LineAlignment.TransformZ;
+                    line.useWorldSpace = false;
+                    line.generateLightingData = true;
+                    line.sharedMaterial = neon;
+                    line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    line.widthMultiplier = arc == 4 ? .022f : .073f;
+                    int n = arc == 4 ? 64 : 16;
+                    line.positionCount = n + 1;
+                    float radius = arc == 4 ? .81f : .95f;
+                    for (int j = 0; j <= n; j++)
+                    {
+                        float angle = (arc * 90 + (arc == 4 ? 360f : 78f) * j / n) * Mathf.Deg2Rad;
+                        line.SetPosition(j, radius * new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0));
+                    }
+                }
+                var glow = ring.gameObject.AddComponent<Light>();
+                glow.type = LightType.Point;
+                glow.range = 1.8f; glow.color = tour.Current.neon; glow.intensity = .23f;
+            }
+            if (tour.Index == 4)
+            {
+                Gate(4.4f, 3.4f, neon);
+                Gate(1.65f, -1.8f, neon);
+            }
+            if (tour.Index == 5) Gate(1.5f, 1.65f, neon);
+        }
+
+        // Two padded partitions with an open 2.4 m lane between them.
+        void Gate(float z, float gap, Material trim)
+        {
+            var velvet = MatColor("Velvet", new Color(.36f,.035f,.095f), .23f);
+            var brass = MatColor("Vip_Brass", new Color(.76f,.48f,.2f), .68f);
+            foreach (int side in new[] { -1, 1 })
+            {
+                float edge = gap + side * 1.2f;
+                float end = side * (side < 0 && z > 4 ? 5.95f : 6.45f);
+                float width = Mathf.Abs(end - edge);
+                float x = (edge + end) / 2;
+                void Part(string label, float cx, float y, float w, float h, float depth, Material mat, bool solid = false)
+                {
+                    var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    part.name = label;
+                    part.transform.SetParent(decor.transform, false);
+                    part.transform.position = new Vector3(cx, y, z);
+                    part.transform.localScale = new Vector3(w, h, depth);
+                    part.GetComponent<Renderer>().sharedMaterial = mat;
+                    if (!solid) { var c = part.GetComponent<Collider>(); c.enabled = false; Destroy(c); }
+                }
+                Part("Divider", x, .52f, width, 1.04f, .28f, velvet, true);
+                Part("Plinth", x, .09f, width, .12f, .31f, brass);
+                Part("Cap", x, 1.03f, width, .06f, .31f, brass);
+                Part("Trim", x, .94f, width, .026f, .29f, trim);
+                int bays = Mathf.CeilToInt(width / 1.25f);
+                for (int k = 0; k <= bays; k++)
+                    Part("Rib", Mathf.Lerp(edge, end, (float)k / bays), .54f, .045f, 1, .305f, brass);
+            }
+        }
+
+        static GameObject BuildBarricade(bool campaign)
         {
             var root = new GameObject("Challenge_Narrow");
             var crate = MatColor("Crate", new Color(0.62f, 0.14f, 0.12f), 0.25f);
             var crate2 = MatColor("Crate_Alt", new Color(0.86f, 0.62f, 0.12f), 0.25f);
             var bottle = MatColor("Bottles", new Color(0.18f, 0.32f, 0.16f), 0.75f);
+            var lip = MatColor("Crate_Rim", new Color(.92f,.5f,.13f), .37f);
+            var slot = MatColor("Crate_Slot", new Color(.09f,.035f,.016f), .15f);
             int k = 0;
             foreach (var seg in Segments)
             {
@@ -151,6 +238,20 @@ namespace UncleExtraction
                         c.transform.position = new Vector3(x, 0.17f + lvl * 0.36f, BarricadeZ + ((k + lvl) % 2 == 0 ? 0.03f : -0.03f));
                         c.transform.rotation = Quaternion.Euler(0, ((k * 7 + lvl * 13) % 9) - 4, 0); c.transform.localScale = new Vector3(0.44f, 0.34f, 0.48f);
                         c.GetComponent<Renderer>().sharedMaterial = (k + lvl) % 3 == 0 ? crate2 : crate; k++;
+                        // A projecting lip and recessed grip on both long faces.
+                        void Detail(string name, Vector3 scale, Vector3 offset, Material mat)
+                        {
+                            var d = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                            d.name = name;
+                            var hit = d.GetComponent<Collider>(); hit.enabled = false; Destroy(hit);
+                            d.transform.SetParent(c.transform, false);
+                            d.transform.localScale = scale; d.transform.localPosition = offset;
+                            var mesh = d.GetComponent<Renderer>();
+                            mesh.sharedMaterial = mat;
+                            mesh.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        }
+                        Detail("Rim", new Vector3(1.04f,.085f,1.045f), Vector3.up * .44f, lip);
+                        Detail("Handslot", new Vector3(.47f,.14f,1.018f), Vector3.up * .21f, slot);
                         if (lvl == 2) for (int b = 0; b < 3; b++)
                         {
                             var bt = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Destroy(bt.GetComponent<Collider>());
@@ -159,6 +260,7 @@ namespace UncleExtraction
                         }
                     }
             }
+            if (campaign) return root; // the ring identifies the gap
             // flecha pintada en el piso hacia el paso (orienta sin HUD)
             var arrow = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(arrow.GetComponent<Collider>()); arrow.name = "Gap_Marker";
             arrow.transform.SetParent(root.transform, false); arrow.transform.position = new Vector3(-2.6f, 0.012f, BarricadeZ - 0.9f);

@@ -43,7 +43,8 @@ namespace UncleExtraction
         public float Elapsed { get => Mirror ? nElapsed.Value : elapsed; private set => elapsed = value; }
         public Difficulty CurrentDifficulty => Mirror ? nDifficulty.Value : difficulty;
         public int PartySize => Mirror ? nParty.Value : partySize;
-        public float TimeLimit => AddTime(TimeLimitOverride > 0f ? TimeLimitOverride : LabBalance.RoundTime(PartySize, CurrentDifficulty), Mirror ? nTimeBonus.Value : timeBonus);
+        public NightRun Tour { get; private set; }
+        public float TimeLimit => Tour?.Limit ?? AddTime(TimeLimitOverride > 0f ? TimeLimitOverride : LabBalance.RoundTime(PartySize, CurrentDifficulty), Mirror ? nTimeBonus.Value : timeBonus);
         static float AddTime(float limit, float bonus) => limit < 0f ? limit : limit + bonus;
         /// Transicion tras una desconexion (sesiones 13 y 14). Politica:
         /// - El TIEMPO extra que corresponde a un grupo mas chico (LabBalance: menos jugadores = mas tiempo) se da en el
@@ -74,7 +75,15 @@ namespace UncleExtraction
         public string LastStressReport { get; private set; } = "";
         public bool StressRunning { get; private set; }
 
-        void Start() { if (VanDoors.Instance && !VanDoors.Instance.GetComponent<VanDetails>()) VanDoors.Instance.gameObject.AddComponent<VanDetails>(); if (NetAuth.IsServer && RequestedDifficulty.HasValue) difficulty = RequestedDifficulty.Value; if (NetAuth.IsServer && RequestedChallenge.HasValue) challenge = RequestedChallenge.Value; }
+        void Start() { if (VanDoors.Instance && !VanDoors.Instance.GetComponent<VanDetails>()) VanDoors.Instance.gameObject.AddComponent<VanDetails>(); if (NetAuth.IsServer && RequestedDifficulty.HasValue) difficulty = RequestedDifficulty.Value; if (NetAuth.IsServer && RequestedChallenge.HasValue) challenge = RequestedChallenge.Value;
+            int night = NightRun.Pending;
+            NightRun.Pending = -1;
+            if (night >= 0 && night < NightRun.Tour.Length && NetSession.Mode == NetMode.Solo && NightRun.Open(night))
+            {
+                Tour = new NightRun(night);
+                Tour.Configure(this);
+            }
+        }
         public override void OnNetworkSpawn()
         {
             if (IsServer && NetSession.Mode != NetMode.Solo) { inLobby = true; nLobby.Value = true; Debug.Log("[Lobby] sala abierta"); }
@@ -187,7 +196,7 @@ namespace UncleExtraction
         void Notice(string code) { if (IsSpawned && IsServer) NoticeRpc(new Unity.Collections.FixedString128Bytes(code)); else NetSession.Say(code, 6f); }
         [Rpc(SendTo.Everyone)] void NoticeRpc(Unity.Collections.FixedString128Bytes code) => NetSession.Say(code.ToString(), 6f);
 
-        public void OnExtracted() { if (State == RoundState.Running) { State = RoundState.Success; Debug.Log($"[Round] SUCCESS in {Elapsed:0.0}s rescates={PhysicsWatchdog.RoundRescues}"); } }
+        public void OnExtracted() { if (State == RoundState.Running) { State = RoundState.Success; Tour?.Finish(Elapsed); Debug.Log($"[Round] SUCCESS in {Elapsed:0.0}s rescates={PhysicsWatchdog.RoundRescues}"); } }
 
         /// Cualquier jugador puede pedir reintentar; decide y ejecuta el anfitrion.
         [Rpc(SendTo.Server)]
@@ -209,6 +218,7 @@ namespace UncleExtraction
         {
             if (!NetAuth.IsServer) { RequestRestartRpc(); return; }
             GrabRegistry.ReleaseEverything(ReleaseReason.Reset);
+            Tour?.Configure(this);
             foreach (var mb in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
                 if (mb is IResettable r) r.ResetState();
             State = RoundState.Running; Elapsed = 0f; Restarts++; timeBonus = 0f; dropSince = -1f; dropTimeCredit = 0f;
