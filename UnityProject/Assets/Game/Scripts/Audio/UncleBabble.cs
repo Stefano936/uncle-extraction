@@ -31,7 +31,7 @@ namespace UncleExtraction
             return track[sample / SamplesPerPose];
         }
 
-        public Vector2 Speech => src && src.isPlaying ? MouthAt(src.clip, src.timeSamples) : Vector2.zero;
+        public Vector2 Speech => src && src.clip && src.isPlaying ? MouthAt(src.clip, src.timeSamples) : Vector2.zero;
 
         void Awake() { Instance = this; }
         void OnDestroy() { if (Instance == this) Instance = null; }

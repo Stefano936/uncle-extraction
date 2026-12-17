@@ -67,7 +67,7 @@ namespace UncleExtraction
         void Update()
         {
             var audio = GameAudio.Instance;
-            bool playing = audio && audio.JukeboxPlaying && !GameSettings.ReduceMotion;
+            bool playing = audio && audio.JukeboxPlaying && audio.JukeboxSource.clip && !GameSettings.ReduceMotion;
             float beat = playing ? audio.JukeboxSource.time / JukeboxSynth.Beat : 0f;
             speed = Mathf.MoveTowards(speed, playing ? 200f : 0f, 360f * Time.deltaTime);
             rotation = (rotation + speed * Time.deltaTime) % 360f;

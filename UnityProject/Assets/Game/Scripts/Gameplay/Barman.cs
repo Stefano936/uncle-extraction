@@ -125,7 +125,7 @@ namespace UncleExtraction
                 case Mood.Reply: av.GazeAt = UncleHead(out _) ? UncleAt : (Vector3?)null; av.GazeYaw = Mathf.Sin(now * 5f) * 6f; break;
             }
             // boca: habla mientras dura su linea
-            float speech = voice && voice.isPlaying ? UncleBabble.MouthAt(voice.clip, voice.timeSamples).x : 0f;
+            float speech = voice && voice.clip && voice.isPlaying ? UncleBabble.MouthAt(voice.clip, voice.timeSamples).x : 0f;
             if (!voice && State == Mood.Reply) speech = 0.18f + 0.32f * Mathf.Abs(Mathf.Sin(now * 11f));
             av.Talk = Mathf.Lerp(av.Talk, speech, 1f - Mathf.Exp(-32f * dt));
         }
