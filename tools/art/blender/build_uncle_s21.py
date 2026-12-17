@@ -124,6 +124,10 @@ for z in (0.15, 0.30, 0.52, 0.915, 0.965, 1.20, 1.30, 1.43):
 for x in (-0.55, -0.44, -0.14, -0.085, 0.085, 0.14, 0.44, 0.55):
     seam(0, x)
 seam(1, -0.10)
+# La camiseta asoma en V. Los cortes siguen el pecho y no añaden otra capa de tela.
+for side in (-1.0, 1.0):
+    bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], dist=0.000001,
+                           plane_co=Vector((0, 0, 1.275)), plane_no=Vector((side, 0, -0.625)).normalized())
 bm.to_mesh(me); bm.free()
 
 # ------------------------------------------------------------------ materiales por zona
@@ -142,7 +146,7 @@ def zone(p):
     if 0.915 <= p.z < 0.965: return "belt"
     if p.z >= 0.965:
         # La abertura se limita al cuello, sobre la misma superficie que la camisa.
-        if p.y < -0.10 and p.z > 1.30 and ax < 0.085: return "cream"
+        if p.y < -0.10 and ax < (p.z - 1.275) * 0.625: return "cream"
         return "wine"
     if p.z >= 0.52: return "mustard"
     return "skin"
