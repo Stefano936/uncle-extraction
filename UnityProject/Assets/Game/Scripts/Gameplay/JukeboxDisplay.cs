@@ -8,6 +8,13 @@ namespace UncleExtraction
     {
         readonly Transform[] meters = new Transform[10];
         Transform spindle;
+        Mesh arch;
+
+        void OnDestroy()
+        {
+            if (arch) Destroy(arch);
+        }
+
         float rotation, speed;
 
         void Start()
@@ -28,6 +35,23 @@ namespace UncleExtraction
             var rose = pink.GetComponent<Renderer>().sharedMaterial;
             var chrome = metal.GetComponent<Renderer>().sharedMaterial;
             var dark = record.GetComponent<Renderer>().sharedMaterial;
+            // El arco sigue la curva de la caja y une los dos tubos verticales.
+            var arc = new Vector3[41];
+            for (int i = 0; i < arc.Length; i++)
+            {
+                float angle = Mathf.PI * i / (arc.Length - 1);
+                arc[i] = new Vector3(0.4f * Mathf.Cos(angle), 0.4f * Mathf.Sin(angle), 0f);
+            }
+            arch = ToonMesh.Tube("JukeboxArch", arc, 0.014f, 10);
+            var crown = Detail("Crown", transform, arch, rose, Vector3.one);
+            crown.position = window.position + new Vector3(0f, -0.028f, -0.02f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var rail = Detail("Bezel", transform, block, chrome, new Vector3(0.59f, 0.015f, 0.022f));
+                rail.position = window.position + new Vector3(0f, side * 0.156f, -0.014f);
+                var rim = Detail("Trim", transform, block, chrome, new Vector3(0.015f, 0.3f, 0.022f));
+                rim.position = window.position + new Vector3(side * 0.287f, 0f, -0.014f);
+            }
             var face = Quaternion.Euler(90f, 0f, 0f);
             void Disc(string name, float diameter, float depth, Material material)
             {

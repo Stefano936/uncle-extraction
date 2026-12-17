@@ -113,7 +113,7 @@ namespace UncleExtraction
             // escala del craneo: el frente local es +z; todo se arma en espacio local de 'root' (metros)
             var skinM = Mat("Uncle_Skin", style.skin, 0.35f); var noseM = Tinted(skinM, style.nose, "Uncle_NoseSkin", 0.45f);
             var hairM = Mat("Uncle_Hair", style.hair, 0.25f); var greyM = Tinted(hairM, style.hairGrey, "Uncle_HairGrey", 0.2f);
-            var whiteM = Mat("Uncle_EyeWhite", new Color(0.95f, 0.93f, 0.88f), 0.85f); var pupilM = Mat("Uncle_Pupil", new Color(0.02f, 0.02f, 0.02f), 0.95f);
+            var whiteM = Mat("Uncle_EyeWhite", new Color(0.95f, 0.93f, 0.88f), 0.62f); var pupilM = Mat("Uncle_Pupil", new Color(0.02f, 0.02f, 0.02f), 0.95f);
             var irisM = Tinted(whiteM, style.iris, "Uncle_Iris", 0.8f); var mouthM = Tinted(skinM, style.mouthIn, "Uncle_MouthIn", 0.2f);
             var lipM = Tinted(skinM, Color.Lerp(style.skin, style.nose, 0.55f) * 0.9f, "Uncle_Lip", 0.4f);
 
@@ -122,23 +122,24 @@ namespace UncleExtraction
             // cada rasgo se apoya en la superficie REAL del craneo esculpido (mofletes y papada incluidos)
             Vector3 F = Vector3.forward;
             // nariz bulbosa (de borracho) y su punta
-            Part("Nose", Ellipsoid(new Vector3(R * style.noseSize * 0.85f, R * style.noseSize * 0.75f, R * style.noseSize), 14, 10, (d) => 1f + 0.15f * Mathf.Max(0f, -d.y)), noseM, root, Surf(0f, -0.08f) + F * R * style.noseSize * 0.45f);
+            float nose = R * style.noseSize;
+            Part("Nose", Ellipsoid(new Vector3(nose * 0.78f, nose * 0.78f, nose * 0.83f), 18, 12, (d) => 1f + 0.15f * Mathf.Max(0f, -d.y)), noseM, root, Surf(0f, -0.08f) + F * nose * 0.27f);
             Part("Nose_Bridge", Ellipsoid(new Vector3(R * 0.11f, R * 0.22f, R * 0.12f), 10, 8), skinM, root, Surf(0f, 0.12f) + F * R * 0.02f);
             // orejas grandes
             for (int s = 0; s < 2; s++)
             {
                 float sx = s == 0 ? -1f : 1f;
-                var ear = Part("Ear", Ellipsoid(new Vector3(R * 0.08f, R * 0.3f, R * 0.2f), 12, 10, (d) => 1f - 0.35f * Mathf.Max(0f, -d.x * sx)), skinM, root, SurfDir(new Vector3(sx, 0.02f, -0.08f)) + new Vector3(sx * R * 0.02f, 0f, 0f));
+                var ear = Part("Ear", Ellipsoid(new Vector3(R * 0.11f, R * 0.25f, R * 0.17f), 16, 12, (d) => 1f - 0.35f * Mathf.Max(0f, -d.x * sx)), skinM, root, SurfDir(new Vector3(sx, 0.02f, -0.08f)) - new Vector3(sx * R * 0.035f, 0f, 0f));
                 ear.localRotation = Quaternion.Euler(0f, sx * 18f, sx * -8f);
             }
             // ojos: blanco, iris y pupila; parpados superior e inferior (cascaras que giran)
-            float er = R * style.eyeSize * 1.6f;
+            float er = R * style.eyeSize * 1.4f;
             for (int s = 0; s < 2; s++)
             {
                 float sx = s == 0 ? -1f : 1f;
-                Vector3 ep = Surf(sx * 0.34f, 0.2f) - F * er * 0.25f;
+                Vector3 ep = Surf(sx * 0.34f, 0.2f) - F * er * 0.42f;
                 eye[s] = new GameObject(s == 0 ? "Eye_L" : "Eye_R").transform; eye[s].SetParent(root, false); eye[s].localPosition = ep;
-                Part("Sclera", Ellipsoid(Vector3.one * er, 16, 12), whiteM, eye[s]);
+                Part("Sclera", Ellipsoid(Vector3.one * er, 24, 16), whiteM, eye[s]);
                 iris[s] = new GameObject("Iris").transform; iris[s].SetParent(eye[s], false);
                 Part("Iris_Disc", Ellipsoid(new Vector3(er * 0.55f, er * 0.55f, er * 0.18f), 14, 8), irisM, iris[s], new Vector3(0, 0, er * 0.9f));
                 Part("Pupil", Ellipsoid(new Vector3(er * 0.26f, er * 0.26f, er * 0.1f), 10, 6), pupilM, iris[s], new Vector3(0, 0, er * 1.0f));
@@ -456,13 +457,13 @@ namespace UncleExtraction
             Vector3 target = Vector3.zero; bool has = false; float best = 6f;
             foreach (var pm in PlayerMotor.All) { if (!pm) continue; Vector3 e = pm.EyePosition; float d = Vector3.Distance(e, root.position); if (d < best) { best = d; target = e; has = true; } }
             Vector3 want = has ? root.InverseTransformDirection((target - root.position).normalized) : Vector3.forward;
-            if (mood == "aturdido") want = new Vector3(Mathf.Sin(wobble) * 0.5f, Mathf.Cos(wobble) * 0.35f, 1f).normalized;
+            if (mood == "aturdido" && !GameSettings.ReduceMotion) want = new Vector3(Mathf.Sin(wobble) * 0.5f, Mathf.Cos(wobble) * 0.35f, 1f).normalized;
             want.z = Mathf.Max(0.45f, want.z); want = want.normalized;
             lookDir = Vector3.Slerp(lookDir, want, Smooth.Factor(0.08f));
             for (int s = 0; s < 2; s++)
             {
                 if (!eye[s]) continue;
-                iris[s].localRotation = Quaternion.FromToRotation(Vector3.forward, Vector3.Slerp(Vector3.forward, lookDir, 0.7f));
+                iris[s].localRotation = Quaternion.FromToRotation(Vector3.forward, Vector3.Slerp(Vector3.forward, lookDir, 0.53f));
                 // parpado superior: 0 = abierto (gira hacia arriba), 1 = cerrado (baja hasta el ecuador del ojo)
                 lidUp[s].localRotation = Quaternion.Euler(Mathf.Lerp(-80f, -2f, upper), 0f, 0f);
                 lidLo[s].localRotation = Quaternion.Euler(180f + Mathf.Lerp(80f, 30f, Mathf.Max(lidLow, upper * 0.6f)), 0f, 0f);

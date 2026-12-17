@@ -6,10 +6,8 @@ Uso (Windows):
 Que hace:
 - Importa el FBX del kit SOLO para tomar su esqueleto (mismos nombres, misma pose de reposo): la malla nueva se liga a
   esos huesos y Unity la monta sobre el rig fisico existente (sin tocar colliders, joints, masas ni puntos de agarre).
-- Cuerpo continuo con modificador Piel (skin) + subdivision: cuello, torso con panza, brazos, manos con cinco dedos,
-  piernas y pies en una sola malla, sin uniones a la vista. Ropa por zonas de material (camisa abierta, camiseta, bermuda,
-  medias, zapatos, piel) y piezas con volumen ajustadas a la superficie: cinturon con hebilla, ruedo de camisa, cuello y
-  puños de manga, suela.
+- Cuerpo continuo con modificador Piel (skin) + subdivisión. La ropa usa la misma superficie deformable del cuerpo:
+  camisa, camiseta en el cuello, bermuda, medias, zapatos y cinturón. Solo la hebilla tiene malla aparte.
 - Pesos propios por region (brazo, pierna, torso): ninguna mano toma peso de un muslo; el cuello va con el pecho (la
   cabeza la dibuja UncleHead en Unity) y una esfera guia de la cabeza va 100 % al hueso «head» (marca el tamaño de la
   cabeza nueva y se oculta con el).
@@ -47,21 +45,19 @@ F = -1.0  # frente = -Y
 # tronco: entrepierna -> cadera -> panza -> pecho -> cuello
 crotch = V((0, 0.0, 0.80), 0.22, 0.19)
 hips   = V((0, 0.0, 0.92), 0.37, 0.27)
-belly  = V((0, 0.07 * F, 1.07), 0.41, 0.38)
-chest  = V((0, 0.02 * F, 1.24), 0.38, 0.29)
-upch   = V((0, 0.0, 1.35), 0.33, 0.23)
+belly  = V((0, 0.06 * F, 1.07), 0.38, 0.34)
+chest  = V((0, 0.02 * F, 1.24), 0.35, 0.27)
+upch   = V((0, -0.035, 1.35), 0.33, 0.272)
 neck0  = V((0, 0.01, 1.45), 0.105, 0.10)
 neck1  = V((0, 0.02, 1.54), 0.095, 0.09)
 for a, b in [(crotch, hips), (hips, belly), (belly, chest), (chest, upch), (upch, neck0), (neck0, neck1)]: E(a, b)
 
 def side(sx):
-    trap   = V((0.14 * sx, 0.01, 1.43), 0.10, 0.09); E(neck0, trap)          # trapecio: hombro que cae desde el cuello
-    # sesion 25: el trapecio ya no se une al hombro. Cuello, trapecio, hombro y pecho cerraban un lazo y el modificador
-    # Piel no admite lazos: hacia superficies que se cruzaban (solapas sueltas en la espalda y en los hombros)
-    sh_in  = V((0.25 * sx, 0.0, 1.385), 0.135, 0.125); E(upch, sh_in)
-    sh     = V((0.355 * sx, 0.0, 1.355), 0.12, 0.115); E(sh_in, sh)
+    # Skin needs a tree. A second connection from the neck to this branch opens a loop at the shoulder.
+    sh_in  = V((0.25 * sx, 0.0, 1.37), 0.132, 0.121); E(upch, sh_in)
+    sh     = V((0.355 * sx, 0.0, 1.355), 0.12, 0.11); E(sh_in, sh)
     ua, fa = B["upper_arm." + ("L" if sx > 0 else "R")], B["forearm." + ("L" if sx > 0 else "R")]
-    mid_u  = V(tuple((ua[0] + ua[1]) * 0.5), 0.135, 0.125); E(sh, mid_u)
+    mid_u  = V(tuple((ua[0] + ua[1]) * 0.5), 0.118, 0.109); E(sh, mid_u)
     elbow  = V(tuple(ua[1]), 0.10, 0.095); E(mid_u, elbow)
     mid_f  = V(tuple(fa[0] * 0.5 + fa[1] * 0.5), 0.092, 0.082); E(elbow, mid_f)
     d = (fa[1] - fa[0]).normalized()
@@ -78,7 +74,7 @@ def side(sx):
         p3 = base + d * length + inward * 0.032
         ids = chain([(tuple(base), 0.0135), (tuple(p1), 0.0125), (tuple(p2), 0.011), (tuple(p3), 0.0085)])
         E(palm, ids[0])
-    tb = palm_c + side_v * (-0.045) * (1 if sx > 0 else 1) + d * 0.005
+    tb = palm_c - side_v * 0.045 + d * 0.005
     t_ids = chain([(tuple(tb), 0.016), (tuple(tb + d * 0.03 + side_v * -0.02 + inward * 0.01), 0.014), (tuple(tb + d * 0.06 + side_v * -0.025 + inward * 0.022), 0.011)])
     E(palm, t_ids[0])
     # pierna
@@ -93,13 +89,14 @@ def side(sx):
     toe   = V((cf[1].x + 0.012 * sx, -0.20, 0.046), 0.064, 0.046); E(ball, toe)
 
 side(1.0); side(-1.0)
+assert len(edges) == len(verts) - 1, "El esqueleto auxiliar de Skin debe ser un árbol"
 
 me = bpy.data.meshes.new("UncleBodySkel"); me.from_pydata([tuple(v) for v in verts], edges, [])
 body = bpy.data.objects.new("Uncle_S21_Body", me); bpy.context.collection.objects.link(body)
 sk = body.modifiers.new("Skin", "SKIN"); sk.use_smooth_shade = True; sk.branch_smoothing = 0.6
 for i, r in enumerate(radii): me.skin_vertices[0].data[i].radius = r
 me.skin_vertices[0].data[hips].use_root = True
-sub = body.modifiers.new("Sub", "SUBSURF"); sub.levels = 2; sub.render_levels = 2
+sub = body.modifiers.new("Sub", "SUBSURF"); sub.levels = 3; sub.render_levels = 3
 bpy.context.view_layer.objects.active = body; body.select_set(True)
 bpy.ops.object.modifier_apply(modifier="Skin"); bpy.ops.object.modifier_apply(modifier="Sub")
 bpy.ops.object.shade_smooth()
@@ -111,35 +108,22 @@ bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); bm.normal_up
 for v in bm.verts:
     p = v.co
     if in_shirt(p):   # arrugas horizontales de la camisa sobre la panza y en la espalda baja
-        k = 0.006 * math.sin(p.z * 70.0 + p.x * 9.0) * max(0.0, 1.0 - abs(p.z - 1.06) * 4.0)
+        k = 0.004 * math.sin(p.z * 55.0 + p.x * 7.0) * max(0.0, 1.0 - abs(p.z - 1.06) * 4.0)
         v.co += v.normal * k
     elif 0.55 < p.z < 0.96 and abs(p.x) < 0.42:   # bermuda: pliegues verticales en las piernas
         k = 0.004 * math.sin(math.atan2(p.y, p.x - math.copysign(0.18, p.x)) * 6.0)
         v.co += v.normal * k
-bm.to_mesh(me); bm.free()
+# Coloca aristas exactamente en las costuras para que el color no siga un zigzag entre caras.
+def seam(axis, value):
+    normal = Vector(tuple(float(i == axis) for i in range(3)))
+    bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], dist=0.00001,
+                          plane_co=normal * value, plane_no=normal)
 
-# ------------------------------------------------------------------ abertura de la camisa en V (sesion 25)
-# Antes la camiseta era un rectangulo de 30 cm elegido cara por cara (|x| < 0,15, de 0,98 a 1,38): bordes escalonados de
-# 3-4 cm, arriba en serrucho, y tapetas verticales que no seguian ese borde. Ahora es una V desde el cuello (x +-0,09 en
-# z 1,41, donde abre el cuello) hasta el primer boton (z 1,14), y la malla se corta por esos planos: el borde es una linea.
-# Arriba llega hasta el cuello (z 1,45; desde 1,43 manda la piel del cuello), sin franja de camisa bajo la abertura.
-V_TOP_Z, V_TOP_X, V_BOT_Z, V_CUT_Z = 1.41, 0.09, 1.14, 1.45
-V_PLANES = [(Vector((sx * V_TOP_X, 0.0, V_TOP_Z)), Vector((sx * (V_TOP_Z - V_BOT_Z), 0.0, -V_TOP_X)).normalized()) for sx in (1.0, -1.0)]
-def in_v(p):
-    return p.y < 0.0 and p.z < V_CUT_Z and all(n.dot(p - c) < 0.0 for c, n in V_PLANES)
-bm = bmesh.new(); bm.from_mesh(me)
-for co, no in V_PLANES + [(Vector((0.0, 0.0, V_CUT_Z)), Vector((0.0, 0.0, 1.0)))]:
-    faces = [f for f in bm.faces if (lambda c: c.y < -0.02 and abs(c.x) < 0.3 and 1.0 < c.z < 1.46)(f.calc_center_median())]
-    geom = list({v for f in faces for v in f.verts}) + list({e for f in faces for e in f.edges}) + faces
-    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, clear_inner=False, clear_outer=False)
-# borde de la manga: corte exacto perpendicular al hueso, al 55 % (donde va el puño). Sesion 25: por centro de cara, una
-# cara de piel que cruzaba el corte asomaba sobre el puño en la parte de atras del brazo (una cuña clara)
-SLEEVE_T = 0.55
-for s in ("L", "R"):
-    ua = B["upper_arm." + s]; d = ua[1] - ua[0]; co = ua[0] + d * SLEEVE_T; no = d.normalized()
-    faces = [f for f in bm.faces if (lambda c: (c - co).length < 0.2 and abs((c - co).dot(no)) < 0.05)(f.calc_center_median())]
-    geom = list({v for f in faces for v in f.verts}) + list({e for f in faces for e in f.edges}) + faces
-    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, clear_inner=False, clear_outer=False)
+for z in (0.15, 0.30, 0.52, 0.915, 0.965, 1.20, 1.30, 1.43):
+    seam(2, z)
+for x in (-0.55, -0.44, -0.14, -0.085, 0.085, 0.14, 0.44, 0.55):
+    seam(0, x)
+seam(1, -0.10)
 bm.to_mesh(me); bm.free()
 
 # ------------------------------------------------------------------ materiales por zona
@@ -148,87 +132,26 @@ for n in MATS:
     m = bpy.data.materials.get(n) or bpy.data.materials.new(n)
     me.materials.append(m)
 MI = {n: i for i, n in enumerate(MATS)}
-def sleeve_t(p):
-    """Posicion de p a lo largo del hueso del brazo (0 hombro, 1 codo)."""
-    ua = B["upper_arm." + ("L" if p.x > 0 else "R")]; d = ua[1] - ua[0]
-    return (p - ua[0]).dot(d) / d.length_squared
 def zone(p):
     if p.z < 0.15: return "shoe"
     if p.z < 0.30 and abs(p.x) > 0.06: return "sock"
-    # cuello: radial alrededor de su eje, por dentro del anillo del cuello de la camisa (radio 0,158), que tapa el borde.
-    # Sesion 25: era |x| < 0,14 desde z 1,43, y tomaba la parte de arriba del trapecio (una franja de piel de hombro a hombro)
-    if p.z > 1.43 and p.x * p.x + (p.y - 0.01) ** 2 < 0.135 ** 2: return "skin"
+    if p.z > 1.43 and abs(p.x) < 0.14: return "skin"                      # cuello
     ax = abs(p.x)
-    if ax > 0.44:   # brazos: manga corta hasta el puño (55 % del hueso). Sesion 25: el corte iba por x y z fijos y el brazo
-        # esta inclinado: el borde salia escalonado, cara por cara, y quedaban caras de camisa sueltas sobre la piel (una
-        # cruz roja bajo el puño). Ahora corta perpendicular al hueso, como el puño, que tapa el borde.
-        return "wine" if sleeve_t(p) < SLEEVE_T else "skin"
-    # camisa y bermuda: el corte va al centro del cinturon (0,909 a 0,961), que tapa el escalon de caras (antes en 0,965,
-    # justo bajo el ruedo, y asomaban triangulos de bermuda sobre la camisa)
-    if p.z >= 0.935:
-        if in_v(p): return "cream"   # camiseta en la abertura en V de la camisa
+    if ax > 0.44:                                                       # brazos: manga corta hasta mitad del brazo
+        return "wine" if (p.z > 1.20 and ax < 0.55) else "skin"
+    if 0.915 <= p.z < 0.965: return "belt"
+    if p.z >= 0.965:
+        # La abertura se limita al cuello, sobre la misma superficie que la camisa.
+        if p.y < -0.10 and p.z > 1.30 and ax < 0.085: return "cream"
         return "wine"
     if p.z >= 0.52: return "mustard"
     return "skin"
 for f in me.polygons:
     f.material_index = MI[zone(body.matrix_world @ f.center)]
 
-# ------------------------------------------------------------------ piezas con volumen ajustadas a la superficie
+# ------------------------------------------------------------------ hebilla sobre la superficie del cinturón
 bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
-def ring(center, axis, ref, n=48):
-    """Puntos de la superficie alrededor de un eje (rayos desde adentro hacia afuera)."""
-    axis = axis.normalized(); u = ref - axis * ref.dot(axis); u.normalize(); w = axis.cross(u)
-    pts = []
-    for i in range(n):
-        a = 2 * math.pi * i / n; d = u * math.cos(a) + w * math.sin(a)
-        hit = bvh.ray_cast(center, d, 0.45)       # desde adentro del miembro: el primer impacto es SU superficie
-        pts.append((hit[0] if hit[0] else center + d * 0.1, d))
-    return pts, axis
 pieces = []
-def band(name, center, axis, ref, height, thick, mat, flare=0.0, n=48):
-    pts, axis = ring(center, axis, ref, n)
-    bm = bmesh.new(); rows = []
-    for k, (h, out) in enumerate([(-height / 2, thick), (height / 2, thick + flare)]):
-        rows.append([bm.verts.new(p + axis * h + d * out) for p, d in pts])
-    inner = [[bm.verts.new(p + axis * h + d * 0.001) for p, d in pts] for h in (-height / 2, height / 2)]
-    for i in range(n):
-        j = (i + 1) % n
-        bm.faces.new((rows[0][i], rows[0][j], rows[1][j], rows[1][i]))
-        bm.faces.new((rows[1][i], rows[1][j], inner[1][j], inner[1][i]))
-        bm.faces.new((inner[0][i], inner[0][j], rows[0][j], rows[0][i]))
-    m = bpy.data.meshes.new(name); bm.to_mesh(m); bm.free()
-    o = bpy.data.objects.new(name, m); bpy.context.collection.objects.link(o)
-    o.data.materials.append(bpy.data.materials[mat]); pieces.append(o); return o
-up = Vector((0, 0, 1)); fwd = Vector((0, -1, 0))
-band("Belt", Vector((0, 0, 0.935)), up, fwd, 0.052, 0.012, "belt")
-band("Shirt_Hem", Vector((0, 0, 0.975)), up, fwd, 0.026, 0.016, "wine", flare=0.008)
-# cuello de la camisa: anillo fijo alrededor del cuello (los rayos se escapaban entre trapecio y cabeza)
-bm = bmesh.new(); rings = []
-for h, rad in ((1.415, 0.158), (1.47, 0.18)):
-    rings.append([bm.verts.new((math.cos(2 * math.pi * i / 32) * rad, 0.01 + math.sin(2 * math.pi * i / 32) * rad * 0.92, h)) for i in range(32)])
-for i in range(32):
-    j = (i + 1) % 32
-    # abierto adelante (-Y), entre 236 y 304 grados. Sesion 25: decia 5..10 (56 a 124 grados, +Y): quedaba abierto atras
-    if not (21 <= i <= 26): bm.faces.new((rings[0][i], rings[0][j], rings[1][j], rings[1][i]))
-bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.008)
-cm = bpy.data.meshes.new("Collar"); bm.to_mesh(cm); bm.free()
-co = bpy.data.objects.new("Collar", cm); bpy.context.collection.objects.link(co); co.data.materials.append(bpy.data.materials["wine"]); pieces.append(co)
-for sx, s in ((1, "L"), (-1, "R")):
-    ua = B["upper_arm." + s]; c = ua[0] + (ua[1] - ua[0]) * SLEEVE_T
-    band("Cuff_" + s, c, ua[1] - ua[0], fwd, 0.03, 0.01, "wine", flare=0.006, n=32)
-    cf = B["calf." + s]
-    band("Sock_Top_" + s, Vector((cf[1].x, 0.01, 0.30)), up, fwd, 0.02, 0.004, "sock", n=32)
-    band("Sole_" + s, Vector((cf[1].x, -0.07, 0.022)), up, fwd, 0.02, 0.008, "belt", n=40)
-# botones bajo la V (sesion 25). Antes habia tapetas verticales en x +-0,155 que no seguian el borde de la camiseta y,
-# donde un rayo no pegaba, dejaban astillas largas. Se probaron solapas de 3 cm a lo largo de la V: entre muestras la tira
-# se despegaba o se hundia en el pliegue entre pecho y panza (astillas oscuras) y en la punta asomaban dos lenguetas.
-# El corte limpio de la V se lee mejor.
-for z in (V_BOT_Z - 0.03, V_BOT_Z - 0.12):
-    hit = bvh.ray_cast(Vector((0.0, 0.0, z)), Vector((0.0, -1.0, 0.0)), 0.6)
-    if hit[0]:
-        hn = hit[1].normalized()
-        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.011, depth=0.005, location=hit[0] + hn * 0.003, rotation=Vector((0, 0, 1)).rotation_difference(hn).to_euler())
-        bt = bpy.context.active_object; bt.name = "Button"; bt.data.materials.append(bpy.data.materials["cream"]); pieces.append(bt)
 # hebilla (adelante, -Y) y presillas
 bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.935))
 bk = bpy.context.active_object; bk.name = "Buckle"; bk.scale = (0.07, 0.012, 0.055)
@@ -243,12 +166,6 @@ for o in pieces + [guide]: o.select_set(True)
 body.select_set(True); bpy.context.view_layer.objects.active = body
 bpy.ops.object.join()
 me = body.data
-# sesion 25: caras ordenadas por material, para que las submallas en Unity salgan siempre en el orden de MATS. Unity las
-# ordena por la primera cara de cada material: al sacar piezas cambio ese orden y la escena (que guarda los materiales por
-# indice) le puso bermuda a los brazos hasta regenerarla
-bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.mesh.sort_elements(type="MATERIAL", elements={"FACE"})
-bpy.ops.object.mode_set(mode="OBJECT")
 
 # ------------------------------------------------------------------ UV (tela con textura de trama en Unity)
 bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
@@ -283,10 +200,20 @@ for v in me.vertices:
         if n.startswith("forearm"): b = b + (b - a).normalized() * 0.24   # mano y dedos van con el antebrazo
         d = seg_dist(p, a, b); ws.append((n, 1.0 / (d ** 4 + 1e-5)))
     ws.sort(key=lambda x: -x[1]); ws = ws[:2]; tot = sum(w for _, w in ws)
+    ws = [(n, w) for n, w in ws if w / tot > 0.02]
+    tot = sum(w for _, w in ws)
     for n, w in ws:
-        if w / tot > 0.02: groups[n].add([v.index], w / tot, "REPLACE")
+        groups[n].add([v.index], w / tot, "REPLACE")
 body.parent = arm
 mod = body.modifiers.new("Armature", "ARMATURE"); mod.object = arm
+
+# Comprueba la malla que se exportará, incluidas la hebilla y la guía de cabeza.
+bm = bmesh.new()
+bm.from_mesh(me)
+non_manifold = sum(not edge.is_manifold for edge in bm.edges)
+bm.free()
+assert non_manifold == 0, f"{non_manifold} aristas abiertas o no manifold"
+assert all(abs(sum(g.weight for g in v.groups) - 1.0) < 0.001 for v in me.vertices), "Pesos sin normalizar"
 
 # ------------------------------------------------------------------ exportar
 bpy.ops.object.select_all(action="DESELECT"); body.select_set(True); arm.select_set(True)
