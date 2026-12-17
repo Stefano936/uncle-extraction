@@ -45,7 +45,22 @@ namespace UncleExtraction
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             glassM = new Material(lit) { name = "Barman_Glass" }; glassM.SetColor("_BaseColor", new Color(0.72f, 0.86f, 0.9f)); glassM.SetFloat("_Smoothness", 0.92f);
             ragM = new Material(lit) { name = "Barman_Rag" }; ragM.SetColor("_BaseColor", new Color(0.86f, 0.84f, 0.76f)); ragM.SetFloat("_Smoothness", 0.08f);
-            glass = Prop(PrimitiveType.Cylinder, "Barman_Glass", transform, new Vector3(0.075f, 0.065f, 0.075f), glassM);
+            // La malla del vaso del bar tiene el origen en el pie. La mano lo sostiene por el centro.
+            var pint = GameObject.Find("Glass_Upside");
+            if (pint && pint.TryGetComponent<MeshFilter>(out var original) && original.sharedMesh)
+            {
+                glass = new GameObject("Barman_Glass").transform;
+                glass.SetParent(transform, false);
+                var cup = new GameObject("Crystal");
+                cup.transform.SetParent(glass, false);
+                cup.AddComponent<MeshFilter>().sharedMesh = original.sharedMesh;
+                cup.AddComponent<MeshRenderer>().sharedMaterial = original.GetComponent<MeshRenderer>().sharedMaterial;
+                var bounds = original.sharedMesh.bounds;
+                float scale = 0.13f / bounds.size.y;
+                cup.transform.localScale = Vector3.one * scale;
+                cup.transform.localPosition = -bounds.center * scale;
+            }
+            else glass = Prop(PrimitiveType.Cylinder, "Barman_Glass", transform, new Vector3(0.075f, 0.065f, 0.075f), glassM);
             rag = Prop(PrimitiveType.Sphere, "Barman_Rag", av.ShowHand(1), new Vector3(0.085f, 0.03f, 0.075f), ragM);
             rag.localPosition = new Vector3(0f, -0.032f, 0.03f); rag.localRotation = Quaternion.Euler(0f, 25f, 10f);
             for (int s = 0; s < 2; s++) { Pose(s, State, 0f, out hand[s], out handRot[s]); av.PoseWeight[s] = 1f; }
@@ -110,7 +125,9 @@ namespace UncleExtraction
                 case Mood.Reply: av.GazeAt = UncleHead(out _) ? UncleAt : (Vector3?)null; av.GazeYaw = Mathf.Sin(now * 5f) * 6f; break;
             }
             // boca: habla mientras dura su linea
-            av.Talk = State == Mood.Reply ? 0.18f + 0.32f * Mathf.Abs(Mathf.Sin(now * 11f)) * (0.6f + 0.4f * Mathf.Sin(now * 3.1f)) : 0f;
+            float speech = voice && voice.isPlaying ? UncleBabble.MouthAt(voice.clip, voice.timeSamples).x : 0f;
+            if (!voice && State == Mood.Reply) speech = 0.18f + 0.32f * Mathf.Abs(Mathf.Sin(now * 11f));
+            av.Talk = Mathf.Lerp(av.Talk, speech, 1f - Mathf.Exp(-32f * dt));
         }
 
         void LateUpdate()

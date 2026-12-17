@@ -175,9 +175,12 @@ namespace UncleExtraction
             if (fingers != null)
                 for (int i = 0; i < fingers.Length; i++)
                 {
-                    float angle = Mathf.LerpUnclamped(8f, shape.finger, curl) + i * shape.step * curl;
+                    // El cierre se escalona desde el meñique y converge en la pose de contacto.
+                    float transit = Mathf.Clamp01(curl) * (1f - Mathf.Clamp01(curl));
+                    float flex = curl + (1.5f - i) * 0.22f * transit;
+                    float angle = Mathf.LerpUnclamped(8f, shape.finger + i * shape.step, flex);
                     if (fingers[i]) fingers[i].localRotation = Quaternion.Euler(angle * 0.55f, 0, 0);
-                    if (tips != null && tips[i]) tips[i].localRotation = Quaternion.Euler(angle * 0.5f, 0, 0);
+                    if (tips != null && tips[i]) tips[i].localRotation = Quaternion.Euler(angle * 0.5f - 14f * transit, 0, 0);
                 }
             float thumbClose = Mathf.Lerp(0f, shape.thumb, curl);
             if (thumb) thumb.localRotation = Quaternion.Euler(thumbClose * 0.7f, Mathf.Lerp(38f, shape.thumbYaw, curl) * inner, 0);

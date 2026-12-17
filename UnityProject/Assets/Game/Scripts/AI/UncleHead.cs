@@ -71,6 +71,7 @@ namespace UncleExtraction
         Transform[] eye = new Transform[2], iris = new Transform[2], lidUp = new Transform[2], lidLo = new Transform[2], browT = new Transform[2];
         Transform mouthT, jawT, mustacheT;
         Vector3[] browPos0 = new Vector3[2];
+        Vector2 speech;
         float lid, lidLow, browUp, browAngle, mouthOpen, mouthWide, blinkAt, blinkT, wobble;
         Vector3 lookDir = Vector3.forward;
 
@@ -445,12 +446,15 @@ namespace UncleExtraction
             browAngle = Mathf.Lerp(browAngle, tBrowAng, k); mouthOpen = Mathf.Lerp(mouthOpen, tOpen, k); mouthWide = Mathf.Lerp(mouthWide, tWide, k);
             // parpadeo (lento de borracho); no parpadea al anticipar un golpe
             if (Time.time >= blinkAt && st != NpcState.Windup) { blinkT = 0.22f; blinkAt = Time.time + Random.Range(2.2f, 5.5f); }
-            float blink = blinkT > 0f ? Mathf.Sin(Mathf.Clamp01(1f - blinkT / 0.22f) * Mathf.PI) : 0f; blinkT -= dt;
+            float blinkPhase = Mathf.Clamp01(1f - blinkT / 0.22f);
+            float blink = blinkPhase < 0.32f ? Mathf.SmoothStep(0f, 1f, blinkPhase / 0.32f)
+                : Mathf.SmoothStep(1f, 0f, (blinkPhase - 0.32f) / 0.68f);
+            blinkT -= dt;
             float upper = Mathf.Clamp01(Mathf.Max(lid, blink)); Lid01 = upper;
             wobble += dt * (mood == "aturdido" ? 9f : 1.3f);
             // mirada: al jugador mas cercano (o a lo que lo distrae); aturdido = ojos que giran
             Vector3 target = Vector3.zero; bool has = false; float best = 6f;
-            foreach (var pm in PlayerMotor.All) { if (!pm) continue; Vector3 e = pm.transform.position + Vector3.up * 1.6f; float d = Vector3.Distance(e, root.position); if (d < best) { best = d; target = e; has = true; } }
+            foreach (var pm in PlayerMotor.All) { if (!pm) continue; Vector3 e = pm.EyePosition; float d = Vector3.Distance(e, root.position); if (d < best) { best = d; target = e; has = true; } }
             Vector3 want = has ? root.InverseTransformDirection((target - root.position).normalized) : Vector3.forward;
             if (mood == "aturdido") want = new Vector3(Mathf.Sin(wobble) * 0.5f, Mathf.Cos(wobble) * 0.35f, 1f).normalized;
             want.z = Mathf.Max(0.45f, want.z); want = want.normalized;
@@ -466,9 +470,12 @@ namespace UncleExtraction
                 browT[s].localPosition = browPos0[s] + new Vector3(0f, browUp * R * 0.12f, 0f);
                 browT[s].localRotation = Quaternion.Euler(0f, 0f, -sx * browAngle);
             }
-            float open = Mathf.Clamp01(mouthOpen + (mood == "golpea" ? 0.1f * Mathf.Sin(Time.time * 30f) : 0f));
+            var voice = UncleBabble.Instance;
+            Vector2 targetSpeech = voice && st != NpcState.Secured ? voice.Speech : Vector2.zero;
+            speech = Vector2.Lerp(speech, targetSpeech, 1f - Mathf.Exp(-32f * dt));
+            float open = Mathf.Clamp01(mouthOpen + (1f - mouthOpen) * speech.x + (mood == "golpea" ? 0.1f * Mathf.Sin(Time.time * 30f) : 0f));
             jawT.localRotation = Quaternion.Euler(open * 16f, 0f, 0f);
-            mouthT.localScale = new Vector3(1f + 0.35f * mouthWide, 0.35f + 1.9f * open, 1f);
+            mouthT.localScale = new Vector3(1f + 0.35f * mouthWide - speech.y, 0.35f + 1.9f * open, 1f);
             mustacheT.localRotation = Quaternion.Euler(-open * 6f, 0f, Mathf.Sin(wobble * 0.7f) * (mood == "borracho" ? 2f : 0.5f));
         }
     }

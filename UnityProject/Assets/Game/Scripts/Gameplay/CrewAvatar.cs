@@ -518,21 +518,28 @@ namespace UncleExtraction
             t.localRotation = Quaternion.LookRotation(d / l, Mathf.Abs(d.y / l) > 0.95f ? Vector3.forward : Vector3.up); t.localScale = new Vector3(1f, 1f, l);
         }
 
+        float eyeClosure, browHeight, browTilt, jawOpen;
+
         void Expression(PlayerState st, float dt)
         {
             if (!Visible) return;
             if (Time.time >= blinkAt) { blinkT = 0.15f; blinkAt = Time.time + Random.Range(2.2f, 5.2f); }
             float blink = blinkT > 0f ? Mathf.Sin(Mathf.Clamp01(1f - blinkT / 0.15f) * Mathf.PI) : 0f; blinkT -= dt;
             bool down = st == PlayerState.Fallen, shock = st == PlayerState.Stumble;
-            float close = Mathf.Max(blink, down ? 0.75f : shock ? 0f : 0.22f + 0.3f * effort), up = shock ? 1f : down ? 0.4f : -0.5f * effort, ang = effort * 16f - (down ? 14f : 0f);
+            float response = 1f - Mathf.Exp(-(shock ? 32f : 14f) * dt);
+            eyeClosure = Mathf.Lerp(eyeClosure, down ? 0.75f : shock ? 0f : 0.22f + 0.3f * effort, response);
+            browHeight = Mathf.Lerp(browHeight, shock ? 1f : down ? 0.4f : -0.5f * effort, response);
+            browTilt = Mathf.Lerp(browTilt, effort * 16f - (down ? 14f : 0f), response);
+            float close = Mathf.Max(blink, eyeClosure);
             for (int s = 0; s < 2; s++)
             {
                 float sx = s == 0 ? -1f : 1f;
                 lid[s].localRotation = Quaternion.Euler(Mathf.Lerp(-78f, 62f, close), 0f, 0f);
-                brow[s].localPosition = browAt[s] + Vector3.up * (0.012f * up); brow[s].localRotation = Quaternion.Euler(0f, sx * 20f, sx * ang);
+                brow[s].localPosition = browAt[s] + Vector3.up * (0.012f * browHeight); brow[s].localRotation = Quaternion.Euler(0f, sx * 20f, sx * browTilt);
                 pupil[s].localRotation = down ? Quaternion.Euler(Mathf.Sin(idle * 7f + s) * 16f, Mathf.Cos(idle * 7f + s) * 18f, 0f) : Quaternion.Euler(Mathf.Sin(idle * 0.9f) * 3f, Mathf.Sin(idle * 0.53f) * 7f, 0f);
             }
-            float open = Mathf.Max(shock ? 1f : down ? 0.5f : effort * 0.6f, Talk); mouth.localScale = new Vector3(1f - 0.25f * open, 1f + 2.2f * open, 1f);
+            jawOpen = Mathf.Lerp(jawOpen, shock ? 1f : down ? 0.5f : effort * 0.6f, response);
+            float open = Mathf.Max(jawOpen, Talk); mouth.localScale = new Vector3(1f - 0.25f * open, 1f + 2.2f * open, 1f);
         }
     }
 }

@@ -20,6 +20,19 @@ namespace UncleExtraction
         AudioSource src; int lastSaid; NpcBody body; NpcBrain brain;
         static readonly Dictionary<string, AudioClip> cache = new Dictionary<string, AudioClip>();
 
+        // Apertura y redondeo a 100 Hz, con el mismo reloj y vocales del sintetizador.
+        const int SamplesPerPose = Rate / 100;
+        static readonly Dictionary<AudioClip, Vector2[]> poses = new Dictionary<AudioClip, Vector2[]>();
+
+        public static Vector2 MouthAt(AudioClip clip, int sample)
+        {
+            if (!clip || sample < 0 || sample >= clip.samples || !poses.TryGetValue(clip, out var track))
+                return Vector2.zero;
+            return track[sample / SamplesPerPose];
+        }
+
+        public Vector2 Speech => src && src.isPlaying ? MouthAt(src.clip, src.timeSamples) : Vector2.zero;
+
         void Awake() { Instance = this; }
         void OnDestroy() { if (Instance == this) Instance = null; }
 
@@ -49,8 +62,9 @@ namespace UncleExtraction
         {
             string key = id + ":" + Syllables(textLength);
             if (cache.TryGetValue(key, out var c) && c) return c;
-            var data = Render(id, Syllables(textLength));
+            var data = Render(id, Syllables(textLength), out var track);
             c = AudioClip.Create("babble_" + id, data.Length, 1, Rate, false); c.SetData(data, 0);
+            poses[c] = track;
             cache[key] = c; return c;
         }
 
@@ -61,7 +75,9 @@ namespace UncleExtraction
         static readonly float[,] Vowels = { { 730f, 1090f, 2440f }, { 530f, 1840f, 2480f }, { 300f, 2200f, 2950f }, { 570f, 840f, 2410f }, { 330f, 870f, 2240f } };
 
         /// Muestras mono en [-0,9; 0,9]. Determinista: misma linea, mismo balbuceo.
-        public static float[] Render(string id, int syllables)
+        public static float[] Render(string id, int syllables) => Render(id, syllables, out _);
+
+        static float[] Render(string id, int syllables, out Vector2[] track)
         {
             var rng = new System.Random(Hash(id)); float R() => (float)rng.NextDouble();
             // plan de silabas: duracion, vocal, consonante de entrada, acento, estirada, hipo
@@ -75,6 +91,7 @@ namespace UncleExtraction
                 t += dur + (R() < 0.55f ? 0.01f : 0.04f + 0.08f * R()); // casi todo ligado (arrastra las palabras)
             }
             int n = (int)((t + 0.12f) * Rate); var o = new float[n];
+            track = new Vector2[(n + SamplesPerPose - 1) / SamplesPerPose];
             float f1 = 500f, f2 = 1500f, f3 = 2500f, phase = 0f, wob = R() * 6f, amp = 0f;
             float[] y1 = new float[4], y2 = new float[4], fs = new float[4]; float tilt = 0f, last = 0f, nh = 0f, nl = 0f;
             float[] bw = { 90f, 110f, 160f, 250f }; fs[3] = 3400f;
@@ -95,6 +112,12 @@ namespace UncleExtraction
                 // envolvente de la silaba (consonante nasal: entra suave y baja)
                 float env = inSyl ? Mathf.Clamp01(local / 0.025f) * Mathf.Clamp01((p.dur - local) / 0.05f) : 0f;
                 amp += (env - amp) * (1f - Mathf.Exp(-2f * Mathf.PI * 30f / Rate));
+                if (i % SamplesPerPose == 0)
+                {
+                    float opening = Mathf.Lerp(0.22f, 0.68f, Mathf.InverseLerp(300f, 730f, f1));
+                    float rounding = v >= 3 ? 0.24f : -0.12f;
+                    track[i / SamplesPerPose] = new Vector2(opening, rounding) * amp;
+                }
                 // fuente: pulso de la garganta (Rosenberg: abre despacio y cierra de golpe) con un poco de aire
                 phase += f0 / Rate; if (phase >= 1f) phase -= 1f;
                 float pulse = phase < 0.4f ? 0.5f * (1f - Mathf.Cos(Mathf.PI * phase / 0.4f)) : phase < 0.56f ? Mathf.Cos(Mathf.PI * (phase - 0.4f) / 0.32f) : 0f;

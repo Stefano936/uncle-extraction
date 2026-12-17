@@ -234,7 +234,22 @@ namespace UncleExtraction
     public class FocusRing : MonoBehaviour
     {
         public Image ring;
-        void Update() { if (ring) ring.enabled = EventSystem.current && EventSystem.current.currentSelectedGameObject == gameObject; }
+        float focus;
+        void OnDisable() { focus = 0f; }
+
+        void Update()
+        {
+            if (!ring) return;
+            bool selected = EventSystem.current && EventSystem.current.currentSelectedGameObject == gameObject;
+            ring.enabled = selected;
+            if (!selected) { focus = 0f; return; }
+            focus = GameSettings.ReduceMotion ? 1f : Mathf.MoveTowards(focus, 1f, Time.unscaledDeltaTime * 8f);
+            float ease = 1f - (1f - focus) * (1f - focus);
+            var margin = Vector2.one * Mathf.Lerp(10f, 6f, ease);
+            ring.rectTransform.offsetMin = -margin;
+            ring.rectTransform.offsetMax = margin;
+            ring.canvasRenderer.SetAlpha(Mathf.Lerp(0.6f, 1f, ease));
+        }
     }
 
     /// Reduce una pagina solo cuando su contenido (alto en unidades de canvas) no entra en el alto disponible.

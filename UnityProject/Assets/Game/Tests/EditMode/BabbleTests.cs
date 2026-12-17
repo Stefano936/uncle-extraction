@@ -8,6 +8,19 @@ namespace UncleExtraction.Tests
     public class BabbleTests
     {
         [Test]
+        public void SpeechPose_FollowsTheClipAndReturnsToRest()
+        {
+            var clip = UncleBabble.Clip("DLG_017", 35);
+            Assert.AreEqual(Vector2.zero, UncleBabble.MouthAt(clip, 0));
+            Assert.AreEqual(Vector2.zero, UncleBabble.MouthAt(clip, clip.samples));
+            float widest = 0f;
+            for (int i = 0; i < clip.samples; i += 441)
+                widest = Mathf.Max(widest, UncleBabble.MouthAt(clip, i).x);
+            Assert.Greater(widest, 0.2f);
+            Assert.Less(UncleBabble.MouthAt(clip, clip.samples - 1).x, 0.01f);
+        }
+
+        [Test]
         public void Babble_IsSyllabicVoice_ScalesWithTheLine_AndRepeatsPerLine()
         {
             Assert.AreEqual(3, UncleBabble.Syllables(4), "linea corta: minimo 3 silabas");

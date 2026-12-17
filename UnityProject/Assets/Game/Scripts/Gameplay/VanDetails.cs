@@ -13,6 +13,12 @@ namespace UncleExtraction
     {
         const float RearZ = -9.25f, FloorY = 0.30f, RoofY = 2.3f, HalfW = 1.25f, CabZ = -12.4f;
 
+        readonly Renderer[] loadSegments = new Renderer[4];
+        readonly System.Collections.Generic.List<Material> ownedMaterials = new System.Collections.Generic.List<Material>();
+        Material lensOff, lensAmber, lensGreen;
+        int displayedSegments = -1;
+        bool displayedReady;
+
         void Start()
         {
             var doors = GetComponent<VanDoors>(); if (!doors) { enabled = false; return; }
@@ -24,6 +30,17 @@ namespace UncleExtraction
             {
                 Leaf(doors.leftLeaf, 1f, rubber, chrome, glass);
                 Leaf(doors.rightLeaf, -1f, rubber, chrome, glass);
+            }
+            var housing = Solid("Load_Gauge_Case", new Color(0.075f, 0.08f, 0.085f), 0.42f, 0.65f);
+            lensOff = Solid("Load_Gauge_Off", new Color(0.16f, 0.14f, 0.11f), 0.65f, 0.12f);
+            lensAmber = Lens("Load_Gauge_Amber", new Color(1f, 0.48f, 0.08f));
+            lensGreen = Lens("Load_Gauge_Ready", new Color(0.22f, 0.85f, 0.48f));
+            Vector3 gauge = doors.closePoint + new Vector3(0f, RoofY - doors.closePoint.y - 0.08f, 0.12f);
+            Box(null, "Load_Gauge", gauge, new Vector3(0.86f, 0.13f, 0.07f), housing);
+            for (int i = 0; i < loadSegments.Length; i++)
+            {
+                var offset = new Vector3((i - 1.5f) * 0.195f, 0f, 0.041f);
+                loadSegments[i] = Box(null, "Load_Lens", gauge + offset, new Vector3(0.16f, 0.07f, 0.02f), lensOff).GetComponent<Renderer>();
             }
             // nervaduras del piso de carga
             for (int i = -3; i <= 3; i++) Box(null, "Floor_Rib", new Vector3(i * 0.3f, FloorY + 0.012f, (RearZ + CabZ) * 0.5f), new Vector3(0.05f, 0.024f, (RearZ - CabZ) - 0.2f), rubber);
@@ -68,9 +85,36 @@ namespace UncleExtraction
             if (parent) { g.transform.SetParent(parent, false); g.transform.localPosition = pos; } else { g.transform.SetParent(transform, false); g.transform.position = pos; }
             g.transform.localScale = size; var r = g.GetComponent<Renderer>(); r.sharedMaterial = m; r.shadowCastingMode = ShadowCastingMode.Off; return g;
         }
-        static Material Solid(string n, Color c, float smooth, float metal)
+        void LateUpdate()
+        {
+            var zone = ExtractionZone.Instance;
+            if (!zone || !loadSegments[0]) return;
+            bool ready = zone.PoseReady || zone.Secured;
+            int count = ready ? loadSegments.Length : Mathf.Min(3, Mathf.CeilToInt(zone.Progress01 * 4f));
+            if (count == displayedSegments && ready == displayedReady) return;
+            displayedSegments = count;
+            displayedReady = ready;
+            for (int i = 0; i < loadSegments.Length; i++)
+                loadSegments[i].sharedMaterial = i >= count ? lensOff : ready ? lensGreen : lensAmber;
+        }
+
+        Material Lens(string name, Color color)
+        {
+            var material = Solid(name, color, 0.75f, 0.1f);
+            material.EnableKeyword("_EMISSION");
+            material.SetColor("_EmissionColor", color * 1.6f);
+            return material;
+        }
+
+        void OnDestroy()
+        {
+            foreach (var material in ownedMaterials) Destroy(material);
+        }
+
+        Material Solid(string n, Color c, float smooth, float metal)
         {
             var sh = Shader.Find("Universal Render Pipeline/Lit"); var m = new Material(sh ? sh : Shader.Find("Standard")) { name = n, color = c };
+            ownedMaterials.Add(m);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth); if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal); return m;
         }
     }

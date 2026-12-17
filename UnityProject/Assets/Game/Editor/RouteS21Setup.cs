@@ -127,7 +127,7 @@ namespace UncleExtraction.EditorTools
             M("RS_VanStripe", new Color(0.68f, 0.27f, 0.12f), 0.4f, 0.05f);
             M("RS_VanInner", new Color(0.42f, 0.39f, 0.35f), 0.2f, 0f, wood, woodN, 0.35f, 0.7f); // gris calido: con la luz del techo el terciado viraba a rojo
             M("RS_Black", new Color(0.045f, 0.045f, 0.05f), 0.3f, 0f);
-            M("RS_Chrome", new Color(0.85f, 0.86f, 0.88f), 0.85f, 1f);
+            M("RS_Chrome", new Color(0.85f, 0.86f, 0.88f), 0.75f, 1f);
             M("RS_Glass", new Color(0.05f, 0.07f, 0.09f), 0.93f, 0.4f);
             M("RS_Tail", new Color(0.5f, 0.05f, 0.03f), 0.7f, 0f, glow: new Color(1f, 0.08f, 0.05f) * 0.9f);
             M("RS_Head", new Color(0.9f, 0.88f, 0.8f), 0.8f, 0f, glow: new Color(1f, 0.95f, 0.8f) * 2.2f);

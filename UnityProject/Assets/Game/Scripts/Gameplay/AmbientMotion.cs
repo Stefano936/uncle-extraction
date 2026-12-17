@@ -19,6 +19,9 @@ namespace UncleExtraction
         Color baseEmission; Material instMat;
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
 
+        float rotorAngle, motionWeight = 1f;
+        System.Random flicker;
+
         void Start()
         {
             basePos = transform.localPosition; baseRot = transform.localRotation;
@@ -28,6 +31,9 @@ namespace UncleExtraction
             {
                 instMat = linkedRenderer.material; baseEmission = instMat.GetColor(EmissionId);
             }
+            rotorAngle = Time.time * amount;
+            motionWeight = GameSettings.ReduceMotion ? 0f : 1f;
+            if (kind == Kind.Flicker) flicker = new System.Random(Mathf.RoundToInt(phase * 10000f));
             nextGlitch = Time.time + 2f + Mathf.Abs(phase);
         }
 
@@ -36,14 +42,16 @@ namespace UncleExtraction
         void Update()
         {
             bool calm = GameSettings.ReduceMotion;
+            motionWeight = Mathf.MoveTowards(motionWeight, calm ? 0f : 1f, Time.deltaTime * 3f);
             float t = Time.time * speed + phase;
             switch (kind)
             {
                 case Kind.Spin:
-                    transform.localRotation = baseRot * Quaternion.Euler(0f, (Time.time * amount * (calm ? 0.25f : 1f)) % 360f, 0f);
+                    rotorAngle = Mathf.Repeat(rotorAngle + amount * Mathf.Lerp(0.25f, 1f, motionWeight) * Time.deltaTime, 360f);
+                    transform.localRotation = baseRot * Quaternion.Euler(0f, rotorAngle, 0f);
                     break;
                 case Kind.Bob:
-                    float k = calm ? 0.3f : 1f;
+                    float k = Mathf.Lerp(0.3f, 1f, motionWeight);
                     transform.localPosition = basePos + new Vector3(Mathf.Sin(t * 0.7f) * amount * 0.4f, Mathf.Sin(t) * amount, Mathf.Cos(t * 0.55f) * amount * 0.4f) * k;
                     transform.localRotation = baseRot * Quaternion.Euler(Mathf.Sin(t * 0.8f) * 6f * k, Mathf.Sin(t * 0.3f) * 20f * k, Mathf.Cos(t * 0.9f) * 6f * k);
                     break;
@@ -53,8 +61,12 @@ namespace UncleExtraction
                     float v = 1f;
                     if (!calm)
                     {
-                        if (Time.time >= nextGlitch) { glitchUntil = Time.time + Random.Range(0.15f, 0.6f); nextGlitch = glitchUntil + Random.Range(2.5f, 7f); }
-                        if (Time.time < glitchUntil) v = Random.value < 0.5f ? amount : 1f;
+                        if (Time.time >= nextGlitch)
+                        {
+                            glitchUntil = Time.time + Mathf.Lerp(0.15f, 0.6f, (float)flicker.NextDouble());
+                            nextGlitch = glitchUntil + Mathf.Lerp(2.5f, 7f, (float)flicker.NextDouble());
+                        }
+                        if (Time.time < glitchUntil) v = Mathf.Sin((glitchUntil - Time.time) * 43f) < 0f ? amount : 1f;
                     }
                     Apply(v);
                     break;

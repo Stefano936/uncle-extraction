@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 namespace UncleExtraction
@@ -9,6 +10,29 @@ namespace UncleExtraction
     public class ScenePostFx : MonoBehaviour
     {
         Camera last;
+        ColorAdjustments grade;
+        float originalExposure, exterior;
+        Color whitePoint;
+
+        void Start()
+        {
+            var volume = GetComponent<Volume>();
+            if (!volume || !volume.profile || !volume.profile.TryGet(out grade)) return;
+            originalExposure = grade.postExposure.value;
+            whitePoint = grade.colorFilter.value;
+        }
+
+        void LateUpdate()
+        {
+            if (!grade || !last || !LevelLayout.Current) return;
+            float distance = LevelLayout.Current.doorZ - last.transform.position.z;
+            float target = Mathf.InverseLerp(-1.5f, 1.5f, distance);
+            float rate = target > exterior ? 1.8f : 3f;
+            exterior = Mathf.Lerp(exterior, target, 1f - Mathf.Exp(-rate * Time.deltaTime));
+            grade.postExposure.value = originalExposure + 0.25f * exterior;
+            grade.colorFilter.value = Color.Lerp(whitePoint, new Color(0.93f, 0.97f, 1f), exterior);
+        }
+
         void Update()
         {
             var cam = Camera.main;

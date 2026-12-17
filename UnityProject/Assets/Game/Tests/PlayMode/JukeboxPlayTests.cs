@@ -21,6 +21,8 @@ namespace UncleExtraction.Tests
             Assert.IsTrue(src.loop); Assert.Greater(src.spatialBlend, 0.5f, "se escucha de donde esta");
             Assert.AreEqual(JukeboxSynth.Length, src.clip.length, 0.01f);
             var box = GameObject.Find("Jukebox"); Assert.IsNotNull(box);
+            Assert.IsNotNull(box.transform.Find("Turntable/Label"));
+            Assert.IsNotNull(box.transform.Find("Level"));
             var rs = box.GetComponentsInChildren<Renderer>(); var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
             Assert.Less(Vector3.Distance(src.transform.position, b.center), 0.01f, "el parlante esta en el aparato");
             Assert.Greater(b.center.z, 3f, "el aparato esta contra el fondo del salon, no en el origen");

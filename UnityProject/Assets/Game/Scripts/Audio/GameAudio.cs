@@ -42,6 +42,7 @@ namespace UncleExtraction
             if (!jukeBox)
             {
                 var go = GameObject.Find("Jukebox"); if (!go) return; jukeBox = go.transform;
+                if (!go.GetComponent<JukeboxDisplay>()) go.AddComponent<JukeboxDisplay>();
                 if (QaArgs.Has("-ueNoJukebox")) return;
                 if (jukeRender == null || jukeRender.IsFaulted) jukeRender = System.Threading.Tasks.Task.Run(() => JukeboxSynth.Render());
                 jukeTask = jukeRender;

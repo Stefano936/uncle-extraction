@@ -82,6 +82,8 @@ namespace UncleExtraction
 
         Rigidbody rb; CapsuleCollider col; PlayerHands hands; PlayerControls controls;
         float yaw, pitch, invulnUntil, stateUntil, composureRegenAt, energyRegenAt, dodgeReadyAt, dodgeUntil;
+        float dodgeBufferedUntil = -1f;
+        Vector2 dodgeInput;
         float roll; Vector3 spawnPos; Quaternion spawnRot;
 
         /// Jugadores presentes (se generan y se van con la red): la IA no puede cachearlos en Start.
@@ -174,7 +176,20 @@ namespace UncleExtraction
                 {
                     bool wantCrouch = Ctrl(Act.Crouch);
                     if (wantCrouch != crouching) SetCrouch(wantCrouch);
-                    if (controls != null ? controls.Pressed(Act.Dodge) : LabInput.Pressed(Act.Dodge)) TryDodge();
+                    if (controls != null ? controls.Pressed(Act.Dodge) : LabInput.Pressed(Act.Dodge))
+                    {
+                        dodgeInput = MoveInput();
+                        dodgeBufferedUntil = Time.time + 0.12f;
+                    }
+                    if (Time.time <= dodgeBufferedUntil && Time.time >= dodgeReadyAt)
+                    {
+                        if (dodgeInput.sqrMagnitude < 0.01f) dodgeInput = MoveInput();
+                        if (dodgeInput.sqrMagnitude >= 0.01f)
+                        {
+                            dodgeBufferedUntil = -1f;
+                            TryDodge(dodgeInput);
+                        }
+                    }
                 }
                 UpdateStateTimers();
                 UpdateRegen(dt);
@@ -253,14 +268,13 @@ namespace UncleExtraction
             return false;
         }
 
-        void TryDodge()
+        void TryDodge(Vector2 input)
         {
             if (Time.time < dodgeReadyAt) return;
-            Vector2 input = MoveInput();
-            if (input.sqrMagnitude < 0.01f) return; // el paso evasivo necesita direccion
             Vector3 dir = Quaternion.Euler(0, yaw, 0) * new Vector3(input.x, 0, input.y).normalized;
             float dist = LabBalance.DodgeDistance;
             if (rb.SweepTest(dir, out RaycastHit hit, dist, QueryTriggerInteraction.Ignore)) dist = Mathf.Max(0f, hit.distance - 0.05f);
+            if (dist < 0.12f) return;
             const float dur = 0.18f;
             rb.linearVelocity = dir * (dist / dur) + Vector3.up * rb.linearVelocity.y;
             dodgeUntil = Time.time + dur; dodgeReadyAt = Time.time + LabBalance.DodgeCooldown;
@@ -388,7 +402,7 @@ namespace UncleExtraction
             if (crouching) SetCrouch(false);
             rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero;
             rb.position = spawnPos; rb.rotation = spawnRot; transform.SetPositionAndRotation(spawnPos, spawnRot);
-            yaw = spawnRot.eulerAngles.y; pitch = 0f; roll = 0f; DebugMove = null;
+            yaw = spawnRot.eulerAngles.y; pitch = 0f; roll = 0f; DebugMove = null; dodgeBufferedUntil = -1f;
             if (IsSpawned && !IsOwner) ResetLookRpc(yaw);
         }
 
